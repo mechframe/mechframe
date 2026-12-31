@@ -7,7 +7,7 @@
     {
       "id": "audio-player",
       "name": "Audio player",
-      "version": "0.1.3",
+      "version": "0.1.4",
       "status": "experimental",
       "category": "media",
       "summary": "One player for the site's own audio: waveforms, a queue, one thing at a time, and plays counted with no personal data.",
@@ -51,7 +51,7 @@
     {
       "id": "blog",
       "name": "Blog",
-      "version": "0.1.16",
+      "version": "0.1.17",
       "status": "stable",
       "category": "content",
       "summary": "Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.",
@@ -146,7 +146,7 @@
     {
       "id": "contact",
       "name": "Contact",
-      "version": "0.1.5",
+      "version": "0.1.6",
       "status": "experimental",
       "category": "content",
       "summary": "The site's contact form, and an Inbox where its people read each message, reply from their own email and set spam aside.",
@@ -336,9 +336,34 @@
       "conflicts": []
     },
     {
+      "id": "galleries",
+      "name": "Photo galleries",
+      "version": "0.1.0",
+      "status": "experimental",
+      "category": "content",
+      "summary": "Photo albums by event: a whole shoot uploaded at once, put in order, captioned, and looked through full screen.",
+      "use_when": [
+        "The site shows many photos of one thing: a show, a finished job, an open day, a trip",
+        "Photos come eighty at a time from a phone or a camera, and should go up in one go and be put in order after",
+        "Visitors should go through photos full screen, by swipe, arrow key or button, and send a friend the link to one"
+      ],
+      "avoid_when": [
+        "Each picture is a piece of work with its artist, its own page and its own words; use portfolio",
+        "One or two pictures belong in a page's or a post's words; the media library places those",
+        "People need the original files back: the site keeps each photo at 2,400 pixels at most"
+      ],
+      "requires": {
+        "kernel": "^0.1.0-dev.15",
+        "modules": {
+          "media": ">=0.2.22 <0.3"
+        }
+      },
+      "conflicts": []
+    },
+    {
       "id": "licensing",
       "name": "Licensing",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "status": "experimental",
       "category": "commerce",
       "summary": "Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.",
@@ -387,7 +412,7 @@
     {
       "id": "media",
       "name": "Media library",
-      "version": "0.2.19",
+      "version": "0.2.22",
       "status": "experimental",
       "category": "media",
       "summary": "Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.",
@@ -436,7 +461,7 @@
     {
       "id": "pages",
       "name": "Pages",
-      "version": "0.1.5",
+      "version": "0.1.6",
       "status": "experimental",
       "category": "content",
       "summary": "The site's fixed pages, About to Privacy, written in Markdown and placed in the header's and footer's menus.",
@@ -459,7 +484,7 @@
     {
       "id": "payments",
       "name": "Payments",
-      "version": "0.1.10",
+      "version": "0.1.11",
       "status": "stable",
       "category": "commerce",
       "summary": "Takes money for any module through Stripe's own hosted Checkout, with signed notices and whole refunds.",
@@ -482,7 +507,7 @@
     {
       "id": "portfolio",
       "name": "Portfolio",
-      "version": "0.1.8",
+      "version": "0.1.11",
       "status": "experimental",
       "category": "content",
       "summary": "Paintings, design, animation and video by discipline, each with its picture, artist and page.",
@@ -529,7 +554,7 @@
     {
       "id": "roster",
       "name": "Roster",
-      "version": "0.1.7",
+      "version": "0.1.8",
       "status": "experimental",
       "category": "community",
       "summary": "A page per member of a collective, band or team: photo, what they do, bio, links and their work.",
@@ -575,7 +600,7 @@
     {
       "id": "shop",
       "name": "Shop",
-      "version": "0.1.14",
+      "version": "0.1.15",
       "status": "experimental",
       "category": "commerce",
       "summary": "Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.",

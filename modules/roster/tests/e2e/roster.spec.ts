@@ -78,6 +78,50 @@ for (const [name, canvas] of Object.entries(THEMES)) {
   });
 }
 
+// On a phone narrower than the board's 390, a member's name has a line of its own: whole words,
+// clear of the buttons.
+for (const [name, canvas] of Object.entries(THEMES)) {
+  test(`a member's name keeps its words whole on a small phone (${name})`, async ({ page }) => {
+    const editor = await makeUser(page.request, "roster-small", { totp: true, roles: ["member", "editor"] });
+    const member = `Anneliese Hollingsworth ${randomBytes(3).toString("hex")}`;
+    await signInTo(page, editor, "/admin/roster");
+    await page.getByRole("button", { name: "Add a member" }).click();
+    const adding = page.getByRole("dialog", { name: "Add a member" });
+    await adding.getByRole("textbox", { name: "Name" }).fill(member);
+    await adding.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: member })).toBeVisible();
+    await page.goto("/admin/roster");
+    const row = page.getByRole("list", { name: "Members, in order" }).getByRole("listitem").filter({ hasText: member });
+    for (const width of [320, 360, 383]) {
+      await page.setViewportSize({ width, height: 720 });
+      await theme(page, name, canvas);
+      const at = `${String(width)}px`;
+      const broken = await row.locator(".mf-roster-row-name").evaluate((found) => {
+        const text = found.firstChild as Text;
+        return [...text.data.matchAll(/\S+/g)]
+          .filter((word) => {
+            const range = document.createRange();
+            range.setStart(text, word.index);
+            range.setEnd(text, word.index + word[0].length);
+            return range.getClientRects().length > 1;
+          })
+          .map((word) => word[0]);
+      });
+      expect.soft(broken, at).toEqual([]);
+      const [up, words, edit] = await Promise.all([
+        boxOf(row.getByRole("button", { name: `Move ${member} up` }), "Move up"),
+        boxOf(row.locator(".mf-roster-row-member"), "the name"),
+        boxOf(row.getByRole("link", { name: `Edit ${member}` }), "Edit"),
+      ]);
+      // The buttons keep one line, in the order the keyboard takes them, and the name is under them.
+      expect.soft(Math.round(up.y), at).toBe(Math.round(edit.y));
+      expect.soft(words.y, at).toBeGreaterThanOrEqual(up.y + up.height);
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), at).toBeLessThanOrEqual(width);
+    }
+    expect(await axe(page)).toEqual([]);
+  });
+}
+
 // What's written about a member is kept (hook 15, decision 0134; `dev plans/contracts/revisions.md`
 // §7): the bio before the last save, brought back from History; then the profile deleted, and
 // undone from the note, hidden until it's shown again.

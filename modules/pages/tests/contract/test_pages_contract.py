@@ -11,6 +11,8 @@ from typing import Any
 
 import pytest
 
+from kernel import server_copy
+
 from .conftest import Browser, address
 
 pytestmark = pytest.mark.db
@@ -238,7 +240,12 @@ def _json_ld(html: str) -> list[dict[str, Any]]:
     return [json.loads(each) for each in found]
 
 
-async def test_the_server_copy_of_a_live_page_its_moves_and_a_draft(browser: Browser) -> None:
+async def test_the_server_copy_of_a_live_page_its_moves_and_a_draft(
+    browser: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # llms.txt stops at 500 links, and the whole run shares one database: what the other
+    # modules' tests left live comes first and could fill it. The kernel's tests hold the limit.
+    monkeypatch.setattr(server_copy, "MAX_LLMS_LINKS", server_copy.MAX_SITEMAP)
     await browser.as_new("member", "editor")
     page = await _page(browser, title="About us", body="## Who\n\nA crew from **Boston**.")
     draft = await _page(browser)

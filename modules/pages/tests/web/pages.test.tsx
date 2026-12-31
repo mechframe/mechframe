@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderApp, testUser } from "@/kernel/testing";
 
 import type { Full, Listed } from "../../web/api";
+import { addressFor } from "../../web/editing";
 import pages from "../../web/module.web";
 
 type Answer = { status: number; body?: unknown };
@@ -275,6 +276,10 @@ describe("the editor", () => {
 
     expect(await screen.findByText("Live. Saving changes the page on the site at once.")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/admin/pages/${ID}`);
+  });
+
+  it("keeps a letter whose accent goes in the address, a rarer mark too", () => {
+    expect([addressFor("Éditors"), addressFor("Ga\u20d7ther a\u1dc4round")]).toEqual(["/editors", "/gather-around"]);
   });
 
   it("starts the privacy page Needs you asks for with a few headings to fill", async () => {

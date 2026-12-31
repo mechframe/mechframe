@@ -173,7 +173,7 @@ export function agreementName(key: string): string {
 export function keyFrom(name: string): string {
   return name
     .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\p{M}/gu, "") // every combining mark, as the server drops them
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^[^a-z]+/, "")

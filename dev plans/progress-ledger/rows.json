@@ -514,9 +514,9 @@
    "step": "Admin shell: sidebar, top bar, Dashboard and Activity",
    "status": "done",
    "status_label": "Done",
-   "prs": "#84 #361 #363",
+   "prs": "#84 #361 #363 #369",
    "decisions": "0042 0044",
-   "note": "Every dialog that asks has its buttons at the right, the way back first (#361, #363)"
+   "note": "Every dialog that asks has its buttons at the right, the way back first (#361, #363), and on a phone a note's button stands under its words, with nine small faults fixed (#369)"
   },
   {
    "milestone": "MechFrame v1.0",
@@ -2038,11 +2038,11 @@
    "gate": "",
    "step_order": 10,
    "step": "galleries",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "done",
+   "status_label": "Done",
+   "prs": "#368",
+   "decisions": "0151",
+   "note": "Rated a must by the owner, 2026-12-29, and brought forward (dev plans/contracts/galleries.md): photo albums by event at /photos, eighty photos uploaded at once in the order of their names, captions, and a full-screen view. On no site yet"
   },
   {
    "milestone": "After v1.0",

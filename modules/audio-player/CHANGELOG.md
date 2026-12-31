@@ -1,5 +1,12 @@
 # Changelog: audio-player
 
+## 0.1.4
+
+- Fixed: **when a visitor takes back their yes to outside players, SoundCloud's hidden player leaves the page.** It stayed, still loaded, until the page was. A SoundCloud track that's playing stops, and waits at its start for a press of Play, which asks again. A file of the site's own plays on.
+- Changed: the hidden player goes too when the page that played it is left, and is made again at the next press of Play. An output may give `close`, which takes what it put on the page away.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.1.3
 
 - Fixed: when someone else saved the player's settings first, Settings says to choose which values to keep and draws the choice, as every other section does. It said so and drew nothing, so the only way on was to reload.

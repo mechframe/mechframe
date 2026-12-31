@@ -225,6 +225,7 @@ No user ids, addresses or browser names anywhere: `data_hooks` stay false.
 ## Changes after approval
 
 - **2026-11-28, the owner: the live check moves to the site's deploy.** §7's check in Safari on an iPhone no longer comes before step 2's close. An upload can't be made yet: discography answers 503 `discography.storage_off` while storage is off, and no bucket is set up. The phone also needs an HTTPS address: the site's media consent gate needs its `__Host-mf_consent` cookie, a secure one, before it loads SoundCloud's widget. The check runs on the site's deploy (VM Website's staging) once its audio uploads are set up. If Safari won't start the hidden widget, §8's fallback is a fix here: the widget shows itself in the bar for that track.
+- **2026-12-30, taking a yes back (0.1.4).** When a visitor withdraws `media`, SoundCloud's widget leaves the page: its frame is removed, not only paused. A SoundCloud item that's playing stops and waits at its start, unloaded, for a press of Play, which grants again as before. A file plays on. Since only the player's parts hear a withdrawal, the widget also goes when the page that played it is left; the next Play makes a new one. `Output` gains an optional `close` for this.
 
 ## Changes as built (audio-player 0.1.0, `feat/audio-player`)
 

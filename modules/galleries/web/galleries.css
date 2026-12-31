@@ -1,0 +1,534 @@
+/* galleries' screens (`dev plans/contracts/galleries.md`), on the theme's tokens
+   only. Every control is at least 24px each way (WCAG 2.2's target size). */
+
+/* --- the site: the list, a card and an album's page ------------------------- */
+
+.mf-galleries,
+.mf-galleries-album {
+  display: grid;
+  gap: var(--mf-space-6);
+  justify-items: start;
+  min-width: 0;
+}
+
+.mf-galleries h1,
+.mf-galleries-one h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mf-galleries-cards {
+  display: grid;
+  gap: var(--mf-space-6);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 40rem) {
+  .mf-galleries-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 60rem) {
+  .mf-galleries-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.mf-galleries-card {
+  min-width: 0;
+}
+
+.mf-galleries-card-link {
+  display: grid;
+  gap: var(--mf-space-2);
+  border-radius: var(--mf-radius-md);
+  color: var(--mf-color-text-strong);
+  text-decoration: none;
+}
+
+.mf-galleries-card-picture {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: var(--mf-radius-md);
+}
+
+.mf-galleries-card-plain {
+  border: 1px solid var(--mf-color-border);
+  background: var(--mf-color-well);
+}
+
+.mf-galleries-card-title {
+  margin: 0;
+  font: var(--mf-type-section-title);
+  letter-spacing: var(--mf-type-section-title-tracking);
+  overflow-wrap: anywhere;
+}
+
+.mf-galleries-card-link:hover .mf-galleries-card-title {
+  text-decoration: underline;
+}
+
+.mf-galleries-line {
+  margin: 0;
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.mf-galleries-empty {
+  margin: 0;
+  color: var(--mf-color-text-muted);
+}
+
+.mf-galleries-one {
+  display: grid;
+  gap: var(--mf-space-5);
+  min-width: 0;
+}
+
+.mf-galleries-one > * {
+  margin: 0;
+  min-width: 0;
+}
+
+.mf-galleries-head {
+  display: grid;
+  gap: var(--mf-space-2);
+}
+
+.mf-galleries-words {
+  max-width: 50rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* Rows of one height: each photo starts as wide as its shape makes it, and a
+   row's spare width is shared out by the same shapes, so the heights stay equal.
+   The filler takes what the last row has left, so its photos aren't blown up. */
+.mf-galleries-rows {
+  --mf-galleries-row: 6.5rem;
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 40rem) {
+  .mf-galleries-rows {
+    --mf-galleries-row: 14rem;
+  }
+}
+
+.mf-galleries-rows::after {
+  flex: 1000000 1 0;
+  content: "";
+}
+
+.mf-galleries-cell {
+  flex: var(--mf-galleries-shape) 1 calc(var(--mf-galleries-shape) * var(--mf-galleries-row));
+  min-width: 2rem;
+  max-width: 100%;
+}
+
+.mf-galleries-open {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--mf-radius-sm);
+  background: var(--mf-color-well);
+  cursor: zoom-in;
+}
+
+.mf-galleries-cell-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--mf-radius-sm);
+}
+
+/* --- a photo full screen ---------------------------------------------------- */
+
+.mf-galleries-viewer {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--mf-color-canvas);
+}
+
+.mf-galleries-viewer > .mf-dialog-title {
+  overflow: hidden;
+  padding: var(--mf-space-3) var(--mf-space-4) 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mf-galleries-viewer[open] {
+  gap: var(--mf-space-2);
+}
+
+.mf-galleries-viewer-body {
+  display: grid;
+  flex: 1;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--mf-space-3);
+  min-height: 0;
+  padding: 0 var(--mf-space-4) var(--mf-space-4);
+}
+
+.mf-galleries-viewer-bar,
+.mf-galleries-viewer-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+.mf-galleries-viewer-place {
+  flex: 1;
+  margin: 0;
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}
+
+/* A finger sideways is the viewer's; up and down, and two of them, the browser's. */
+.mf-galleries-viewer-stage {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  min-height: 0;
+  touch-action: pan-y pinch-zoom;
+}
+
+.mf-galleries-viewer-picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  user-select: none;
+}
+
+.mf-galleries-viewer-foot {
+  justify-content: space-between;
+}
+
+.mf-galleries-viewer-caption {
+  flex: 1;
+  overflow: auto;
+  min-width: 0;
+  max-height: 6rem;
+  margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.mf-galleries-viewer-previous .mf-icon {
+  transform: rotate(180deg);
+}
+
+.mf-galleries-viewer-next {
+  flex-direction: row-reverse;
+}
+
+.mf-galleries-viewer-foot [aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* A phone keeps the caption over the two buttons, with the width to itself. */
+@media (max-width: 40rem) {
+  .mf-galleries-viewer-foot {
+    flex-wrap: wrap;
+  }
+
+  .mf-galleries-viewer-caption {
+    order: -1;
+    flex-basis: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mf-galleries-viewer-picture {
+    animation: mf-galleries-in 160ms var(--mf-motion-easing-out);
+  }
+}
+
+@keyframes mf-galleries-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* --- the admin: Content › Photo albums --------------------------------------- */
+
+.mf-galleries-admin,
+.mf-galleries-stack,
+.mf-galleries-photos,
+.mf-galleries-add {
+  display: grid;
+  gap: var(--mf-space-4);
+  min-width: 0;
+}
+
+.mf-galleries-admin {
+  justify-items: start;
+}
+
+.mf-galleries-admin > * {
+  max-width: 100%;
+}
+
+.mf-galleries-admin > .mf-table-scroll,
+.mf-galleries-admin > .mf-table-empty {
+  width: 100%;
+}
+
+.mf-galleries-stack {
+  gap: var(--mf-space-6);
+}
+
+.mf-galleries-actions,
+.mf-galleries-ticked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--mf-space-2);
+}
+
+.mf-galleries-actions p,
+.mf-galleries-ticked p {
+  margin: 0;
+}
+
+.mf-galleries-row {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-3);
+}
+
+.mf-galleries-row-picture {
+  flex: none;
+  box-sizing: border-box;
+  width: 72px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: var(--mf-radius-sm);
+}
+
+.mf-galleries-row-plain {
+  border: 1px dashed var(--mf-color-border-strong);
+}
+
+.mf-galleries-row-title {
+  color: var(--mf-color-text-strong);
+  overflow-wrap: anywhere;
+}
+
+.mf-galleries-hint {
+  margin: 0;
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-galleries-editor,
+.mf-galleries-fields {
+  display: grid;
+  gap: var(--mf-space-5);
+  min-width: 0;
+  max-width: 40rem;
+}
+
+.mf-galleries-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* The card takes files dropped anywhere on it, and says so while they're over it. */
+.mf-galleries-photos {
+  border-radius: var(--mf-radius-md);
+}
+
+.mf-galleries-photos--over {
+  outline: 2px dashed var(--mf-color-accent);
+  outline-offset: var(--mf-space-2);
+}
+
+.mf-galleries-going {
+  display: grid;
+  gap: var(--mf-space-2);
+}
+
+.mf-galleries-going > .mf-galleries-actions {
+  align-items: center;
+}
+
+.mf-galleries-progress {
+  width: 100%;
+  max-width: 24rem;
+  accent-color: var(--mf-color-accent);
+}
+
+.mf-galleries-failed {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-galleries-failed > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-2);
+  padding: var(--mf-space-2) 0;
+  border-top: 1px solid var(--mf-color-border);
+}
+
+.mf-galleries-failed-words {
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mf-galleries-ticked {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  align-items: center;
+  padding: var(--mf-space-2) var(--mf-space-3);
+  border: 1px solid var(--mf-color-border-strong);
+  border-radius: var(--mf-radius-md);
+  background: var(--mf-color-surface-raised);
+}
+
+.mf-galleries-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: var(--mf-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-galleries-tile {
+  position: relative;
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  border: 1px solid var(--mf-color-border);
+  border-radius: var(--mf-radius-md);
+  background: var(--mf-color-surface);
+  cursor: grab;
+}
+
+.mf-galleries-tile--ticked {
+  border-color: var(--mf-color-accent);
+  box-shadow: 0 0 0 1px var(--mf-color-accent);
+}
+
+.mf-galleries-tile--dragged {
+  opacity: 0.5;
+}
+
+/* Where a dragged photo lands: a bar in the gap on that side. */
+.mf-galleries-tile--before::before,
+.mf-galleries-tile--after::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  border-radius: var(--mf-radius-full);
+  background: var(--mf-color-accent);
+  content: "";
+}
+
+.mf-galleries-tile--before::before {
+  left: calc(var(--mf-space-3) / -2 - 2px);
+}
+
+.mf-galleries-tile--after::before {
+  right: calc(var(--mf-space-3) / -2 - 2px);
+}
+
+.mf-galleries-tile-open {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--mf-radius-md) var(--mf-radius-md) 0 0;
+  background: var(--mf-color-well);
+  color: var(--mf-color-text-muted);
+  font: var(--mf-type-small);
+  cursor: pointer;
+}
+
+.mf-galleries-tile-picture {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.mf-galleries-tile-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-1);
+  padding: var(--mf-space-1) var(--mf-space-2);
+}
+
+.mf-galleries-tile-tick {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  min-height: 1.75rem;
+  cursor: pointer;
+}
+
+.mf-galleries-tile-tick input {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--mf-color-accent);
+}
+
+.mf-galleries-photo {
+  display: grid;
+  gap: var(--mf-space-4);
+  min-width: 0;
+}
+
+.mf-galleries-photo-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 45vh;
+  object-fit: contain;
+  border-radius: var(--mf-radius-sm);
+  background: var(--mf-color-well);
+}

@@ -18,7 +18,7 @@ The Art page, `/art`, shows the live pieces newest first, with a chip for each d
 - Use when: each piece needs its own address, credited to the artist who made it.
 - Use when: artists add and edit their own pieces, and staff edit all of them.
 - Avoid when: pieces are only for sale and need no showcase; use shop.
-- Avoid when: it's an uncurated photo dump; a gallery block on a page is enough.
+- Avoid when: it's many photos of one event or job, looked through rather than read about; use `galleries`.
 - Avoid when: the work is music or writing: that's discography or blog.
 
 ## What it adds

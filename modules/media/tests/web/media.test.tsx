@@ -336,8 +336,11 @@ describe("unsaved alt text (CodeRabbit on #116)", () => {
     const keep = screen.getByRole("button", { name: "Keep writing" });
     expect(keep.nextElementSibling).toBe(screen.getByRole("button", { name: "Leave it" }));
     expect(keep.parentElement).toHaveClass("mf-dialog-actions");
+    // The form is away while it asks, so the keyboard is on the question, then back where it was.
+    expect(keep).toHaveFocus();
     await userEvent.click(screen.getByRole("button", { name: "Keep writing" }));
     expect(screen.getByRole("textbox", { name: /Alt text/ })).toHaveValue("A red");
+    expect(screen.getByRole("button", { name: "Back to the library" })).toHaveFocus();
 
     await userEvent.click(screen.getByRole("button", { name: "Back to the library" }));
     await userEvent.click(screen.getByRole("button", { name: "Leave it" }));

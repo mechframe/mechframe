@@ -123,7 +123,7 @@ export function slugFor(title: string): string {
   return title
     .replace(/['’]/g, "")
     .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/\p{M}/gu, "") // every combining mark, as the server drops them
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")

@@ -153,7 +153,10 @@ function OpenMessage({ id, tab }: { id: string; tab: Tab }) {
       <div className="mf-contact-open-head">
         <h2>{message.name}</h2>
         <p className="mf-contact-meta">
-          <a href={`mailto:${encodeURIComponent(message.email)}`}>{message.email}</a>, received {when(message.received_at)}
+          {/* One run of words, so the comma stays with the address however the line breaks. */}
+          <span className="mf-contact-from">
+            <a href={`mailto:${encodeURIComponent(message.email)}`}>{message.email}</a>, received {when(message.received_at)}
+          </span>
         </p>
         <p className="mf-contact-meta">
           <Pill tone={TONE[message.status]}>{STATUS_WORDS[message.status]}</Pill> {message.topic_label}

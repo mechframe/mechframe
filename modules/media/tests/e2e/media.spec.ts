@@ -581,3 +581,21 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     expect(await axe(page)).toEqual([]);
   });
 }
+
+// The image picker asks before it drops alt text that isn't saved, and its form is away while it
+// asks: with the form still drawn, the question was scrolled out of sight above it.
+test("the image picker shows its question alone, not over its form", async ({ page }) => {
+  const editor = await makeUser(page.request, "media-asks", { totp: true, roles: ["member", "editor"] });
+  await signInTo(page, editor, "/admin/blog/new");
+  await page.getByRole("button", { name: "Choose a cover" }).click();
+  const picker = page.getByRole("dialog");
+  await picker.getByLabel("Upload an image").setInputFiles({ name: "asks.png", mimeType: "image/png", buffer: await drawPng(page) });
+  await picker.getByRole("textbox", { name: /Alt text/ }).fill("A red door");
+  await picker.getByRole("button", { name: "Back to the library" }).click();
+  await expect(picker.getByText("Your alt text isn't saved. Leave it?")).toBeInViewport();
+  await expect(picker.getByRole("textbox", { name: /Alt text/ })).toBeHidden();
+  await expect(picker.getByRole("button", { name: "Keep writing" })).toBeFocused();
+  await picker.getByRole("button", { name: "Keep writing" }).click();
+  await expect(picker.getByRole("textbox", { name: /Alt text/ })).toHaveValue("A red door");
+  await expect(picker.getByRole("button", { name: "Back to the library" })).toBeFocused();
+});

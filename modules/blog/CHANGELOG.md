@@ -1,5 +1,12 @@
 # Changelog: blog
 
+## 0.1.17
+
+- Fixed: a new post says a change isn't saved only once something is typed. Its writer, filled in as the author, counted as one, so the bar said "1 change not saved" over an empty page and leaving it asked first. Discard brings the writer back.
+- Fixed: a rarer accent mark in a title goes from its address and its letter stays, as the server does it. Such a mark cut the word in two with a hyphen.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.1.16
 
 - Fixed: the cards beside a post in its editor are as wide as their column. The search for related posts pushed all of them 46px past it, so the page slid sideways: by 2px on a computer's wide screen, 28px on a small laptop's, 9px on a 375px phone and 64px on a 320px one. Posts slid by 18px at 320px, for its own search, and doesn't.

@@ -141,6 +141,8 @@ describe("the helpers", () => {
 
   it("checks a piece before a save, as the server would", () => {
     expect(slugFor("Don't stop: the mural")).toBe("dont-stop-the-mural");
+    // Marks past the common ones go too, as the server drops them.
+    expect(slugFor("Ga\u20d7ther a\u1dc4round")).toBe("gather-around");
     const found = problems({ ...blank(null, ME), year: "999" }, true, new Date("2026-11-28"));
     expect(Object.keys(found).sort()).toEqual(["discipline", "picture", "title", "year"]);
     expect(problems({ ...blank(PICTURE, ME), title: "A", discipline: "paintings", year: "2027" }, true, new Date("2026-11-28"))).toEqual({});

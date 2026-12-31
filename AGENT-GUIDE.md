@@ -59,6 +59,7 @@ The five tools that write answer with a plan first and write only when called ag
 | Customers designing their own printed products | nothing yet: name it as a gap | `shop` alone |
 | Any money at all | `payments` | |
 | Visual work by discipline | `portfolio` | `blog` |
+| Many photos from one event or job, uploaded at once and looked through full screen | `galleries` | `portfolio` |
 | A page for each video the site puts out on YouTube | `episodes` | `featured` |
 | Instructions people look things up in, kept as files beside the code: docs, a manual, a help section | `docs` | `pages` |
 | What's in one serving of a dish or product, in the US label's format | `nutrition-facts` | |

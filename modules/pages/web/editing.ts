@@ -114,7 +114,7 @@ export function body(form: Form, fields: readonly FormField[]): Omit<Change, "ve
 export function addressFor(title: string): string {
   const words = title
     .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/\p{M}/gu, "") // every combining mark, not only the common ones
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")

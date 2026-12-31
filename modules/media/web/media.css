@@ -207,6 +207,11 @@ textarea.mf-input.mf-media-alt {
   gap: 0.75rem;
 }
 
+/* The picker's form is away while its question is asked: `grid` beat the browser's own `hidden`. */
+.mf-media-describe[hidden] {
+  display: none;
+}
+
 /* The video panel's one-line fields: the words 1px higher than the kit's 9px above and below, as
    the board's fields draw them (VM Website's ask V3); the box stays 40px. */
 .mf-media-describe--video input.mf-input {

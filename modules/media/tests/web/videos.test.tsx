@@ -298,6 +298,11 @@ describe("the Video tab", () => {
     expect(within(bare).getByText("No captions")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "3:12 video-2.mp4, Live at the Paradise" }));
+    // An example of a link, faint in the empty box, and never a value a save could send.
+    const link = await screen.findByRole("textbox", { name: "YouTube link (optional)" });
+    expect(link).toHaveAttribute("placeholder", "https://youtu.be/…");
+    expect(link).toHaveValue("");
+    expect(screen.queryByText(/not saved/)).toBeNull();
 
     expect(await screen.findByRole("link", { name: "Videos player" })).toHaveAttribute("href", "/admin/featured?slot=videos");
     expect(screen.getByText("MP4: H.264 and AAC")).toBeInTheDocument();

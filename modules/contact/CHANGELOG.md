@@ -1,5 +1,11 @@
 # Changelog: contact
 
+## 0.1.6
+
+- Fixed: in an open message, the comma stays with the address before it. On a phone the line under the name began with a comma, and on a computer there was a gap before it. A long address breaks inside the card.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: seen failing first, in a browser at 1440, 390 and 320px.
+
 ## 0.1.5
 
 - Changed: "Delete this message?" has its buttons as the other modules' dialogs do: at the right, Keep it first, then Delete it. They were at the left, the other way round.

@@ -1,5 +1,17 @@
 # Changelog: media
 
+## 0.2.22
+
+- Added, for a module that takes many images at once, such as an album's photos (decision 0151). Its web gets `uploadImage(file)`, `imageTooLarge(file)`, `IMAGE_ACCEPT`, `describeImage(image, { alt, decorative })`, `useImage(id)` and `IMAGE_LIBRARY` from `public.ts`: each file goes up through the library's own upload, and the tab is held while it does. Its backend gets `media.public.use_all(db, image_ids, owner=, label=, link=)`, which is `use` for many images in one statement.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+
+## 0.2.21
+
+- Fixed: while the image picker asks "Your alt text isn't saved. Leave it?", its form is away, as it was meant to be. It stayed under the question, which could be scrolled out of sight. The keyboard goes to Keep writing, and back to what it was on after it.
+- Added (the owner's pick, 2026-12-30): the video form's YouTube link shows a faint example, `https://youtu.be/…`, while it's empty. It's never saved.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.2.19
 
 - Changed: the image picker's last two pairs of buttons stand as the other modules' dialogs do, at the right with the way back first: Back to the library, then Place it, and in "Your alt text isn't saved", Keep writing, then Leave it. They were at the left, the other way round.

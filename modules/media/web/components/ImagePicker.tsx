@@ -41,9 +41,23 @@ export function ImagePicker({ title, onPick, onClose }: ImagePickerProps) {
   const [dirty, setDirty] = useState(false);
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  // The form is away while the question is asked, and the keyboard with it: it goes to the
+  // question's first button, then back to what it was on.
+  const keep = useRef<HTMLButtonElement>(null);
+  const was = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (leaving) {
+      keep.current?.focus();
+      return;
+    }
+    if (was.current?.isConnected) was.current.focus();
+    was.current = null;
+  }, [leaving]);
 
   function askToLeave(then: () => void) {
     if (chosen && dirty) {
+      if (!leaving) was.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setLeaving(() => then);
       return;
     }
@@ -95,6 +109,7 @@ export function ImagePicker({ title, onPick, onClose }: ImagePickerProps) {
           <p className="mf-dialog-lead">Your alt text isn&apos;t saved. Leave it?</p>
           <div className="mf-dialog-actions">
             <Button
+              ref={keep}
               onClick={() => {
                 setLeaving(null);
               }}

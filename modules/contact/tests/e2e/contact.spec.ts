@@ -63,6 +63,22 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await expect(page.getByRole("heading", { level: 2, name: sender })).toBeVisible();
     await expect(page.getByRole("link", { name: "Reply by email" })).toHaveAttribute("href", /^mailto:rae-/);
     expect(await axe(page)).toEqual([]);
+    // The comma stays with the address, on a phone too, where the line breaks after it.
+    for (const width of [1440, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const gap = await page.locator(".mf-contact-open-head").getByRole("link", { name: `rae-${tag}@example.com` }).evaluate((link) => {
+        const after = link.nextSibling as Text;
+        const range = document.createRange();
+        range.setStart(after, 0);
+        range.setEnd(after, 1);
+        const [comma] = range.getClientRects();
+        const ends = [...link.getClientRects()].at(-1);
+        if (!comma || !ends) throw new Error("not drawn");
+        return { said: range.toString(), across: Math.round(comma.left - ends.right), down: Math.round(comma.bottom - ends.bottom) };
+      });
+      expect(gap, `${String(width)}px`).toEqual({ said: ",", across: 0, down: 0 });
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.getByRole("button", { name: "Mark as replied" }).click();
     await expect(page.getByText("Marked as replied.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Mark as replied" })).toHaveCount(0);

@@ -9,8 +9,8 @@ Updated 2026-12-30, `main` at `f9de81f2`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 11 | 2 | 0 | 149 | 0 | 3 | ░░░░░░░░░░ 6% (11 of 165) |
-| Everything | 69 | 2 | 1 | 150 | 0 | 5 | ███░░░░░░░ 30% (69 of 227) |
+| After v1.0 | 12 | 2 | 0 | 148 | 0 | 3 | ░░░░░░░░░░ 7% (12 of 165) |
+| Everything | 70 | 2 | 1 | 149 | 0 | 5 | ███░░░░░░░ 30% (70 of 227) |
 
 ## MechFrame v1.0
 
@@ -106,7 +106,7 @@ Gate: Component tests, axe with no serious violations, Playwright runs of every 
 | Themes: Machined Light and Vibrant Mindz on the kernel's tokens | Done | [#80](https://github.com/mechframe/mechframe/pull/80), [#322](https://github.com/mechframe/mechframe/pull/322) | [0042](decisions/0042-web-kernel.md) | new-release, a light, flat theme of bright color blocks, is the third (#322) |
 | UI kit, moved to React 19 and tokens | Done | [#82](https://github.com/mechframe/mechframe/pull/82), [#101](https://github.com/mechframe/mechframe/pull/101), [#303](https://github.com/mechframe/mechframe/pull/303), [#305](https://github.com/mechframe/mechframe/pull/305), [#359](https://github.com/mechframe/mechframe/pull/359) | [0042](decisions/0042-web-kernel.md) | A date field's icon is drawn for a dark theme (#303), a note breaks a word wider than it is (#305), and nine small faults in lists, settings, dialogs and themes are fixed (#359) |
 | Auth and account screens, with the device routes | Done | [#83](https://github.com/mechframe/mechframe/pull/83) | [0042](decisions/0042-web-kernel.md), [0043](decisions/0043-sign-in-and-account-screens.md) |  |
-| Admin shell: sidebar, top bar, Dashboard and Activity | Done | [#84](https://github.com/mechframe/mechframe/pull/84), [#361](https://github.com/mechframe/mechframe/pull/361), [#363](https://github.com/mechframe/mechframe/pull/363) | [0042](decisions/0042-web-kernel.md), [0044](decisions/0044-admin-shell.md) | Every dialog that asks has its buttons at the right, the way back first (#361, #363) |
+| Admin shell: sidebar, top bar, Dashboard and Activity | Done | [#84](https://github.com/mechframe/mechframe/pull/84), [#361](https://github.com/mechframe/mechframe/pull/361), [#363](https://github.com/mechframe/mechframe/pull/363), [#369](https://github.com/mechframe/mechframe/pull/369) | [0042](decisions/0042-web-kernel.md), [0044](decisions/0044-admin-shell.md) | Every dialog that asks has its buttons at the right, the way back first (#361, #363), and on a phone a note's button stands under its words, with nine small faults fixed (#369) |
 | Admin people and roles, with role editing | Done | [#85](https://github.com/mechframe/mechframe/pull/85), [#88](https://github.com/mechframe/mechframe/pull/88), [#89](https://github.com/mechframe/mechframe/pull/89) | [0042](decisions/0042-web-kernel.md), [0045](decisions/0045-people-and-roles.md) |  |
 | Admin settings: Site, Features and System | Done | [#87](https://github.com/mechframe/mechframe/pull/87) | [0042](decisions/0042-web-kernel.md), [0046](decisions/0046-settings-features-system.md) |  |
 | Depth theme | Later |  |  | The owner, 2026-11-18: when a site wants it |
@@ -261,11 +261,27 @@ docs/plans/module-roadmap.md
 | stock-room | To do |  |  |  |
 | auctions | To do |  |  |  |
 
-### Wave 2b: fans and community · 0 of 15 done
+### Wave 2b: fans and community · 1 of 15 done
 
 docs/plans/module-roadmap.md
 
-To do: `profiles`, `follows`, `feed`, `groups`, `polls`, `bookmarks`, `reviews`, `submissions`, `open-calls`, `galleries`, `contests`, `live`, `rooms`, `giveaways`, `find-a-time`.
+| Step | Status | PRs | Decisions | Note |
+| --- | --- | --- | --- | --- |
+| profiles | To do |  |  |  |
+| follows | To do |  |  |  |
+| feed | To do |  |  |  |
+| groups | To do |  |  |  |
+| polls | To do |  |  |  |
+| bookmarks | To do |  |  |  |
+| reviews | To do |  |  |  |
+| submissions | To do |  |  |  |
+| open-calls | To do |  |  |  |
+| galleries | Done | [#368](https://github.com/mechframe/mechframe/pull/368) | [0151](decisions/0151-galleries.md) | Rated a must by the owner, 2026-12-29, and brought forward (dev plans/contracts/galleries.md): photo albums by event at /photos, eighty photos uploaded at once in the order of their names, captions, and a full-screen view. On no site yet |
+| contests | To do |  |  |  |
+| live | To do |  |  |  |
+| rooms | To do |  |  |  |
+| giveaways | To do |  |  |  |
+| find-a-time | To do |  |  |  |
 
 ### Wave 2c: music and media · 1 of 21 done
 

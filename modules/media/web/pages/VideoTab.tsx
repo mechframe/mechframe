@@ -686,6 +686,7 @@ function VideoPanel({ id, onHold, onKeep, onGone, onChanged }: PanelProps) {
         <Field id={`${fields}-youtube`} label="YouTube link (optional)" hint="With a link, the site plays YouTube's, and this file if the link goes." error={problem.link}>
           <Input
             type="url"
+            placeholder="https://youtu.be/…"
             value={shownLink}
             maxLength={500}
             disabled={busy}

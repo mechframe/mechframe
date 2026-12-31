@@ -115,7 +115,7 @@
         {"name": "Themes: Machined Light and Vibrant Mindz on the kernel's tokens", "status": "done", "prs": [80, 322], "decisions": ["0042"], "note": "new-release, a light, flat theme of bright color blocks, is the third (#322)"},
         {"name": "UI kit, moved to React 19 and tokens", "status": "done", "prs": [82, 101, 303, 305, 359], "decisions": ["0042"], "note": "A date field's icon is drawn for a dark theme (#303), a note breaks a word wider than it is (#305), and nine small faults in lists, settings, dialogs and themes are fixed (#359)"},
         {"name": "Auth and account screens, with the device routes", "status": "done", "prs": [83], "decisions": ["0042", "0043"]},
-        {"name": "Admin shell: sidebar, top bar, Dashboard and Activity", "status": "done", "prs": [84, 361, 363], "decisions": ["0042", "0044"], "note": "Every dialog that asks has its buttons at the right, the way back first (#361, #363)"},
+        {"name": "Admin shell: sidebar, top bar, Dashboard and Activity", "status": "done", "prs": [84, 361, 363, 369], "decisions": ["0042", "0044"], "note": "Every dialog that asks has its buttons at the right, the way back first (#361, #363), and on a phone a note's button stands under its words, with nine small faults fixed (#369)"},
         {"name": "Admin people and roles, with role editing", "status": "done", "prs": [85, 88, 89], "decisions": ["0042", "0045"]},
         {"name": "Admin settings: Site, Features and System", "status": "done", "prs": [87], "decisions": ["0042", "0046"]},
         {"name": "Depth theme", "status": "later", "note": "The owner, 2026-11-18: when a site wants it"}
@@ -308,7 +308,7 @@
         {"name": "reviews", "status": "todo"},
         {"name": "submissions", "status": "todo"},
         {"name": "open-calls", "status": "todo"},
-        {"name": "galleries", "status": "todo"},
+        {"name": "galleries", "status": "done", "prs": [368], "decisions": ["0151"], "note": "Rated a must by the owner, 2026-12-29, and brought forward (dev plans/contracts/galleries.md): photo albums by event at /photos, eighty photos uploaded at once in the order of their names, captions, and a full-screen view. On no site yet"},
         {"name": "contests", "status": "todo"},
         {"name": "live", "status": "todo"},
         {"name": "rooms", "status": "todo"},
