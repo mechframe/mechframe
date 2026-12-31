@@ -1,7 +1,7 @@
 {
   "id": "kernel",
-  "version": "0.1.0-dev.30",
-  "spec": "1.25",
+  "version": "0.1.0-dev.31",
+  "spec": "1.26",
   "status": "experimental",
   "services": [
     "auth",

@@ -254,7 +254,7 @@ No host variables of its own.
 
 **From the kernel:** Covers come from media, so storage too; Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.
 
-### `campaigns` 0.1.10 (experimental)
+### `campaigns` 0.1.11 (experimental)
 
 The site's newsletter: sign-ups confirmed by email, emails sent with one-click unsubscribe, bounces set aside.
 
@@ -444,7 +444,7 @@ What's in one serving, in the US label's format: typed in, rounded for visitors,
 
 No host variables of its own.
 
-### `pages` 0.1.6 (experimental)
+### `pages` 0.1.7 (experimental)
 
 The site's fixed pages, About to Privacy, written in Markdown and placed in the header's and footer's menus.
 
@@ -471,7 +471,7 @@ Set in the site's admin on Marketplace → Payments, not on the host (Admin → 
 | `seller_address` | string | blank | The seller's postal address, on receipts |
 | `policies_url` | string | blank | The page of the site's shipping, returns and refund policies, on receipts and Stripe's page |
 
-### `portfolio` 0.1.11 (experimental)
+### `portfolio` 0.1.12 (experimental)
 
 Paintings, design, animation and video by discipline, each with its picture, artist and page.
 
@@ -499,7 +499,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `palette` | json | `["fire", "love", "mind_blown"]` | The reactions offered, in the row's order: built-in keys only (fire, love, mind_blown), each once |
 
-### `review-requests` 0.1.1 (experimental)
+### `review-requests` 0.1.2 (experimental)
 
 One email asking a customer for a review after the work is done. Nothing goes out until the site's owner says so.
 
@@ -560,7 +560,7 @@ Products with variants and stock, paid on Stripe's page through payments, and or
 
 No host variables of its own.
 
-### `social` 0.1.2 (experimental)
+### `social` 0.1.3 (experimental)
 
 Shares a published post, release or product to the site's social channels through Buffer, from its own admin page.
 

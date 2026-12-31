@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3
+
+- Changed: when a post goes out is picked with the kit's `DatePicker` (decision 0158): Tomorrow at 9 AM, Friday, Monday, or a day and time of its own, then the whole of it in words, the weekday and the time zone with it. A time that's gone by, or one the clocks skip, is refused in the page.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.31` or later, so upgrade the kernel first.
+
 ## 0.1.2 (2026-12-14)
 
 - Changed: every date is in US order, "November 24, 2026 at 09:00 AM", whatever order the reader's browser writes dates in (decision 0107; the owner's pick), and so is the day in "This already went to @you on November 24".

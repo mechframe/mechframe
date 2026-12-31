@@ -7,7 +7,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { ApiProblem, Button, Dialog, Field, History, Input, SaveConflict, TextArea, UnsavedDialog, buttonClass, failureWords, useToast, useTrashNote, useUnsavedGuard, when, type SettingsConflict } from "@/kernel";
+import { ApiProblem, Button, DatePicker, Dialog, Field, History, Input, SaveConflict, TextArea, UnsavedDialog, buttonClass, failureWords, useToast, useTrashNote, useUnsavedGuard, when, type SettingsConflict } from "@/kernel";
 
 import { ONE, albumPath, api, oneKey, type AdminAlbum, type AdminAlbumPage } from "../api";
 import { LABELS, MAX_ABOUT, MAX_LINE, MAX_SLUG, MAX_TITLE, body, changed, conflictOf, formOf, merged, problems, said, type Form, type FormField } from "../editing";
@@ -219,15 +219,15 @@ export function AlbumEditor({ album, onDeleted }: AlbumEditorProps) {
               }}
             />
           </Field>
-          <Field label={LABELS.date} hint="The day it happened. The list runs newest first." error={errorOf("date")}>
-            <Input
-              type="date"
-              value={form.date}
-              onChange={(event) => {
-                set("date", event.target.value);
-              }}
-            />
-          </Field>
+          <DatePicker
+            label={LABELS.date}
+            hint="The day it happened. The list runs newest first."
+            error={errorOf("date")}
+            value={form.date}
+            onChange={(value) => {
+              set("date", value);
+            }}
+          />
           <Field label={LABELS.place} hint="Optional. Where it was." error={errorOf("place")}>
             <Input
               value={form.place}
@@ -312,15 +312,7 @@ export function AlbumEditor({ album, onDeleted }: AlbumEditorProps) {
         </div>
         {scheduling && !live ? (
           <div className="mf-galleries-actions">
-            <Field label="Goes live at">
-              <Input
-                type="datetime-local"
-                value={at}
-                onChange={(event) => {
-                  setAt(event.target.value);
-                }}
-              />
-            </Field>
+            <DatePicker time ahead label="Goes live at" value={at} onChange={setAt} />
             <Button disabled={busy || !at} onClick={() => void act(() => publish(true), "It's scheduled.")}>
               Schedule it
             </Button>

@@ -3,7 +3,7 @@
 // over sample things kept here. Nothing on this page asks a server.
 import { useState } from "react";
 
-import { Button, ItemPicker, SortList, UploadBar, UploadBox, type FoundItem, type ItemAsk, type ItemPage } from "@/kernel";
+import { Button, DatePicker, ItemPicker, SortList, UploadBar, UploadBox, type FoundItem, type ItemAsk, type ItemPage } from "@/kernel";
 
 import art from "./art.svg";
 
@@ -171,6 +171,25 @@ function Uploading() {
   );
 }
 
+// --- a day or a time, picked (decision 0158) ----------------------------------
+
+function Dates() {
+  const [goes, setGoes] = useState("");
+  const [done, setDone] = useState("");
+  return (
+    <div className="kit-grid" data-kit="dates">
+      <div>
+        <DatePicker time ahead label="Goes live at" hint="The page is on the site from then." value={goes} onChange={setGoes} />
+        <p>{`Given: ${goes || "nothing"}.`}</p>
+      </div>
+      <div>
+        <DatePicker label="The day it was done" value={done} onChange={setDone} />
+        <p>{`Day given: ${done || "none"}.`}</p>
+      </div>
+    </div>
+  );
+}
+
 export function SharedParts() {
   return (
     <>
@@ -183,6 +202,8 @@ export function SharedParts() {
       </div>
       <h3>Files put in</h3>
       <Uploading />
+      <h3>A day or a time, picked</h3>
+      <Dates />
     </>
   );
 }

@@ -16,7 +16,7 @@
     "The posts are mailed out rather than read on the site: that's campaigns"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.28",
+    "kernel": "^0.1.0-dev.31",
     "modules": {
       "media": ">=0.2.15 <0.3"
     }

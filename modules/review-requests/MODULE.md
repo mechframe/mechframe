@@ -63,7 +63,7 @@ No variables of its own. The site's mail variables are the kernel's, and the sit
 
 ## Install notes
 
-`mechframe add review-requests`, migrate, deploy. Nothing goes out. It needs the kernel at `0.1.0-dev.27`.
+`mechframe add review-requests`, migrate, deploy. Nothing goes out. It needs the kernel at `0.1.0-dev.31`.
 
 1. In Settings › Review requests, paste the Google link: signed in to Google with the business's account, search for the business, then Read reviews, then Get more reviews.
 2. Fill in the postal address, and read the email's words. Leave out anything given in return for a review, and don't ask for a good one.

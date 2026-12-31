@@ -3,7 +3,8 @@
 ## 0.1.6
 
 - Changed: a beat's files on their way have the kit's bar (`UploadBar`, decision 0157), the file's name over it and its percent under. The name and the percent stood on one line. Nothing about selling changes.
-- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.30` or later, so upgrade the kernel first.
+- Changed: when a beat goes on sale is picked with the kit's `DatePicker` (decision 0158): Tomorrow at 9 AM, Friday, Monday, or a day and time of its own, then the whole of it in words, the weekday and the time zone with it. A time that's gone by, or one the clocks skip, is refused in the page. Nothing about selling changes.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.31` or later, so upgrade the kernel first.
 
 ## 0.1.5
 

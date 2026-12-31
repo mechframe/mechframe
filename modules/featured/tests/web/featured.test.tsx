@@ -12,11 +12,11 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { isoOf, localOf } from "@/kernel";
 import { dragRow, renderApp, testUser } from "@/kernel/testing";
 
 import type { AdminPlacement, AdminSlot, FullSlot, Row } from "../../web/api";
 import { capitalised, changesOf, datesWords, day, dayTime, intro, liveLine, oneOf, rowOf, singular, statesOf, stripOf, takesOf } from "../../web/api";
-import { exists, isoOf, localOf } from "../../web/components/DatesDialog";
 import { keyOf } from "../../web/components/SlotSettings";
 import featured from "../../web/module.web";
 import { useFeatured } from "../../web/public";
@@ -188,32 +188,10 @@ describe("featured's words", () => {
     expect(cardOf({ ...summary(SPOTLIGHT), now: null, counts: { live: 0, scheduled: 0 } })).toMatchObject({ value: "Nothing", line: "The Spotlight is empty on the site", state: { tone: "warning", label: "Not live" } });
   });
 
-  it("makes keys from words, and a local time and back", () => {
+  it("makes keys from words", () => {
     expect(keyOf("  Music Vidéo!! ")).toBe("music-video");
-    const local = localOf("2026-11-17T05:00:00.000Z");
-    expect(isoOf(local)).toBe("2026-11-17T05:00:00.000Z");
-    expect(isoOf("")).toBeNull();
   });
 
-  it("knows a time the spring's change skips (cubic on #157)", () => {
-    const zone = process.env.TZ;
-    process.env.TZ = "America/New_York";
-    try {
-      expect(exists("2026-03-08T02:30")).toBe(false);
-      expect(exists("2026-03-08T03:30")).toBe(true);
-      expect(exists("2026-11-01T01:30")).toBe(true);
-      expect(exists("")).toBe(false);
-    } finally {
-      // Unset, it's deleted: assigning undefined would set the string "undefined" (cubic on #157).
-      if (zone === undefined) delete process.env.TZ;
-      else process.env.TZ = zone;
-    }
-  });
-});
-
-// --- Players ----------------------------------------------------------------------------------
-
-describe("Players", () => {
   it("draws the tabs with their counts, the strip, the rows and their pills", async () => {
     routed({});
     const list = await players();

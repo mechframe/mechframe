@@ -7,7 +7,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 
-import { ApiProblem, Button, Dialog, Field, History, Input, SaveConflict, TextArea, UnsavedDialog, buttonClass, failureWords, useToast, useTrashNote, useUnsavedGuard, when, type SettingsConflict } from "@/kernel";
+import { ApiProblem, Button, DatePicker, Dialog, Field, History, Input, SaveConflict, TextArea, UnsavedDialog, buttonClass, failureWords, useToast, useTrashNote, useUnsavedGuard, when, type SettingsConflict } from "@/kernel";
 import { ImagePicker, Picture as Shown, type Image } from "@/modules/media/public";
 
 import { ABOUT, LIST, ONE, PUBLIC_LIST, api, episodePath, useApiQuery, type AdminEpisode, type Picture } from "../api";
@@ -285,15 +285,15 @@ export function EpisodeEditor({ episode, onSaved, onDeleted }: EpisodeEditorProp
               }}
             />
           </Field>
-          <Field label={LABELS.date} hint="The day it came out. The list runs newest first." error={errorOf("date")}>
-            <Input
-              type="date"
-              value={form.date}
-              onChange={(event) => {
-                set("date", event.target.value);
-              }}
-            />
-          </Field>
+          <DatePicker
+            label={LABELS.date}
+            hint="The day it came out. The list runs newest first."
+            error={errorOf("date")}
+            value={form.date}
+            onChange={(value) => {
+              set("date", value);
+            }}
+          />
           <Field label={LABELS.summary} hint="A few words under the player, and what a search engine shows." error={errorOf("summary")}>
             <TextArea
               value={form.summary}
@@ -426,15 +426,7 @@ export function EpisodeEditor({ episode, onSaved, onDeleted }: EpisodeEditorProp
         </div>
         {scheduling && !live ? (
           <div className="mf-episodes-actions">
-            <Field label="Goes live at">
-              <Input
-                type="datetime-local"
-                value={at}
-                onChange={(event) => {
-                  setAt(event.target.value);
-                }}
-              />
-            </Field>
+            <DatePicker time ahead label="Goes live at" value={at} onChange={setAt} />
             <Button disabled={busy || !at} onClick={() => void act(() => publish(true), "It's scheduled.")}>
               Schedule it
             </Button>

@@ -2,7 +2,7 @@
 // the day it was finished. The day decides when they're asked.
 import { useId, useState, type SubmitEvent } from "react";
 
-import { Button, Dialog, Field, Input, failureWords, useToast } from "@/kernel";
+import { Button, DatePicker, Dialog, Field, Input, failureWords, useToast } from "@/kernel";
 
 import { MAX_ABOUT, MAX_EMAIL, MAX_NAME, REQUESTS, api, dayWords, fieldError, today, type Request } from "../api";
 import { useReadAgain } from "../reads";
@@ -92,9 +92,15 @@ export function CustomerForm({ request, on, onClose }: { request: Request | null
           <Field label="What you did" hint="Optional: “Kitchen repaint”. It reminds them what the email is about." error={error("about")}>
             <Input maxLength={MAX_ABOUT} autoComplete="off" {...input("about")} />
           </Field>
-          <Field label="Day it was finished" error={error("done_on")}>
-            <Input required type="date" {...input("done_on")} />
-          </Field>
+          <DatePicker
+            required
+            label="Day it was finished"
+            error={error("done_on")}
+            value={values.done_on}
+            onChange={(done_on) => {
+              setValues((before) => ({ ...before, done_on }));
+            }}
+          />
         </fieldset>
         {problem && !FIELDS.some((field) => fieldError(problem, field)) ? (
           <p role="alert" className="mf-dialog-error">

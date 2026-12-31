@@ -16,7 +16,7 @@
     "People need the original files back: the site keeps each photo at 2,400 pixels at most"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.30",
+    "kernel": "^0.1.0-dev.31",
     "modules": {
       "media": ">=0.2.23 <0.3"
     }

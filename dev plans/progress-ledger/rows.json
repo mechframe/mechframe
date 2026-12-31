@@ -1058,11 +1058,11 @@
    "gate": "",
    "step_order": 4,
    "step": "date-picker",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "done",
+   "status_label": "Done",
+   "prs": "#376",
+   "decisions": "0158",
+   "note": "Rated a must by the owner, 2026-12-30 (dev plans/contracts/date-picker.md): a day or a time from plain choices, always saying whose time zone. Sixteen fields in twelve modules moved to it. On no site yet"
   },
   {
    "milestone": "After v1.0",

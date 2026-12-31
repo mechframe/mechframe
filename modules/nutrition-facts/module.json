@@ -16,7 +16,7 @@
     "The site's visitors expect another country's format (per 100 g, kilojoules, salt)"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.28",
+    "kernel": "^0.1.0-dev.31",
     "modules": {}
   },
   "conflicts": [],

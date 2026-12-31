@@ -1044,7 +1044,7 @@ describe("the album editor", () => {
     renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
 
     await userEvent.click(await screen.findByRole("radio", { name: "On its release day" }));
-    await userEvent.type(screen.getByLabelText("Goes live at"), "2026-12-01T12:00");
+    await userEvent.type(screen.getByLabelText("Goes live at"), "2099-12-01T12:00");
     await userEvent.click(screen.getByRole("button", { name: "Schedule" }));
     expect(await screen.findAllByText("Scheduled")).not.toHaveLength(0);
     const body = await json(sent.find((each) => each.url.endsWith("/publish")) as Request);

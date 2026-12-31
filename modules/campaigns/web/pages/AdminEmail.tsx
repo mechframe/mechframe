@@ -15,6 +15,7 @@ import {
   Attention,
   Button,
   Card,
+  DatePicker,
   Dialog,
   Field,
   History,
@@ -380,9 +381,7 @@ function Editor({ first, onCreated }: { first: CampaignEmail | null; onCreated: 
               </div>
               {scheduling ? (
                 <div className="mf-newsletter-schedule">
-                  <Field label="When it goes out" id={atId} hint="In your own time zone.">
-                    <Input type="datetime-local" value={at} onChange={(event) => { setAt(event.target.value); }} />
-                  </Field>
+                  <DatePicker time ahead label="When it goes out" id={atId} value={at} onChange={setAt} />
                   <Button
                     variant="primary"
                     disabled={busy || !at}

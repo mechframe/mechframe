@@ -15,6 +15,8 @@ export { Button, LinkButton, buttonClass } from "./Button";
 export type { ButtonLook, ButtonProps, LinkButtonProps } from "./Button";
 export { Card } from "./Card";
 export type { CardProps } from "./Card";
+export { DatePicker, isoOf, localOf, timeProblem } from "./DatePicker";
+export type { DatePickerProps } from "./DatePicker";
 export { Dialog } from "./Dialog";
 export type { DialogProps } from "./Dialog";
 export { EmptyState } from "./EmptyState";

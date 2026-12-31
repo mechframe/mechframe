@@ -16,7 +16,7 @@
     "The site hosts its own video files; use media"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.28",
+    "kernel": "^0.1.0-dev.31",
     "modules": {
       "media": ">=0.2.15 <0.3",
       "embeds": "^0.1.3"

@@ -1,5 +1,10 @@
 # Changelog: review-requests
 
+## 0.1.2
+
+- Changed: the day the work was done offers Today and Yesterday, and says its weekday (the kit's `DatePicker`, decision 0158).
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.31` or later, so upgrade the kernel first.
+
 ## 0.1.1
 
 - Fixed: Stop, its page and a mail app's one click work while the module is switched off on Features (decision 0159), so it can be switched off the day review requests end. They answered Page not found.

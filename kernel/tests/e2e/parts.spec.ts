@@ -271,3 +271,40 @@ test.describe("files put in", () => {
     await context.close();
   });
 });
+
+test.describe("a day or a time, picked", () => {
+  // The browser's own clock and zone, the same on every machine: a Wednesday morning in New York.
+  test.use({ timezoneId: "America/New_York" });
+
+  for (const theme of THEMES) {
+    test(`reads well, on a phone and a computer (${theme})`, async ({ page }) => {
+      await page.clock.setFixedTime(new Date("2026-12-30T15:12:00Z"));
+      await open(page, theme);
+      const part = page.locator('[data-kit="dates"]');
+      await part.getByRole("button", { name: "Friday at 9 AM" }).click();
+      await expect(part.getByText("Friday, January 1, 2027 at 9:00 AM, in your own time, Eastern Standard Time.")).toBeVisible();
+      await expect(part.getByText("Given: 2027-01-01T09:00.")).toBeVisible();
+      await clean(page, part, "one picked");
+      expect.soft(await small(part)).toEqual([]);
+      await part.getByLabel("Goes live at").fill("2026-12-29T09:00");
+      await expect(part.getByText("That's already gone by. Pick a time still to come.")).toBeVisible();
+      await expect(part.getByText("Given: nothing.")).toBeVisible();
+      await clean(page, part, "one gone by");
+    });
+  }
+
+  test("is picked with the keyboard alone, and a day has no time zone", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-12-30T15:12:00Z"));
+    await open(page, "machined-light");
+    const part = page.locator('[data-kit="dates"]');
+    await part.getByRole("button", { name: "Today at 5 PM" }).focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(part.getByRole("button", { name: "Tomorrow at 9 AM" })).toBeFocused();
+    await expect(part.getByRole("button", { name: "Tomorrow at 9 AM" })).toHaveAttribute("aria-pressed", "true");
+    await expect(part.getByLabel("Goes live at")).toHaveValue("2026-12-31T09:00");
+    await part.getByRole("button", { name: "Yesterday" }).press("Enter");
+    await expect(part.getByText("Day given: 2026-12-29.")).toBeVisible();
+    await expect(part.getByText("Tuesday, December 29, 2026.", { exact: true })).toBeVisible();
+  });
+});

@@ -443,7 +443,7 @@ describe("the email editor", () => {
     await user.click(screen.getByRole("button", { name: "Send a test to me" }));
     expect(await screen.findByText("A test is on its way to member@mechframe.test.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Schedule" }));
-    await user.type(screen.getByLabelText("When it goes out"), "2026-12-01T09:00");
+    await user.type(screen.getByLabelText("When it goes out"), "2099-12-01T09:00");
     await user.click(screen.getByRole("button", { name: "Schedule it" }));
     expect(await screen.findByRole("button", { name: "Cancel the schedule" })).toBeInTheDocument();
     const [send] = sentTo(sent, "POST", `${ONE}/send`);

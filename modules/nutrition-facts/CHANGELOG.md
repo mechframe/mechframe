@@ -3,7 +3,8 @@
 ## 0.1.3
 
 - Changed: "What's the panel for?" is the kit's window (`ItemPicker`, decision 0155): every kind of thing is searched at once as it's typed. One that has a panel already still links to it.
-- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.28` or later, so upgrade the kernel first.
+- Changed: the day a source's numbers were taken says its weekday under it (the kit's `DatePicker`, decision 0158).
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.31` or later, so upgrade the kernel first.
 
 ## 0.1.2
 

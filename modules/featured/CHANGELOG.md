@@ -6,7 +6,8 @@
 - Fixed: on a phone, a player's songs and videos can be dragged by their dots. A finger could only press Move up and Move down.
 - Changed: the list is the kit's `SortList` (decision 0156). A row looks lifted while it's held, its dots take the arrow keys, Home and End, and are 44px on a phone.
 - Changed: the bars in Add track and Add video are the kit's `UploadBar` (decision 0157). They look as they did, and never say a percent they haven't reached: 39.6% is 39%, where it was 40%.
-- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.30` or later, so upgrade the kernel first.
+- Changed: a row's Starts and Ends are the kit's `DatePicker` (decision 0158): Tomorrow at 9 AM, Friday, Monday, or a day and time of their own, then the whole of it in words, the weekday and the time zone with it. A start that's gone by is still fine.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.31` or later, so upgrade the kernel first.
 
 ## 0.2.9
 

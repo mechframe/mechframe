@@ -52,7 +52,7 @@ Left out, staff choose among everything the modules on offer.
 
 ## Install notes
 
-`mechframe add nutrition-facts` (it needs the kernel's `0.1.0-dev.28`, and no other module), then the migrations. Give `nutrition-facts.panel.publish` to a role if someone besides an owner should put panels live.
+`mechframe add nutrition-facts` (it needs the kernel's `0.1.0-dev.31`, and no other module), then the migrations. Give `nutrition-facts.panel.publish` to a role if someone besides an owner should put panels live.
 
 ## Extension points
 
