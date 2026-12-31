@@ -65,6 +65,14 @@ export function PhotoDialog({ album, photo, isCover, returnTo, onShow, onMove, o
     const now = image.data ?? (await image.refetch()).data;
     if (!now) throw new Error("The alt text couldn't be read from the library. Try again.");
     const said = { alt: alt.trim(), decorative: alt.trim() === "" && now.decorative };
+    /** The library's words aren't the ones this dialog opened with: said once, and a second save uses ours. */
+    const meanwhile = (theirs: string) => {
+      if (theirs.trim() === altBase.trim() || theirs.trim() === said.alt) return;
+      setAltBase(theirs);
+      throw new Error(`Someone else wrote other alt text meanwhile: “${theirs || "nothing"}”. Save again to use yours.`);
+    };
+    // The library may have been read after the album was, so its words can be newer than those shown.
+    meanwhile(altOf(now));
     let saved: Image;
     try {
       saved = await describeImage(now, said);
@@ -72,11 +80,7 @@ export function PhotoDialog({ album, photo, isCover, returnTo, onShow, onMove, o
       if (!(error instanceof ApiProblem && error.code === "media.changed")) throw error;
       const fresh = (await image.refetch()).data;
       if (!fresh) throw error;
-      const theirs = altOf(fresh).trim();
-      if (theirs !== altBase.trim() && theirs !== said.alt) {
-        setAltBase(altOf(fresh));
-        throw new Error(`Someone else wrote other alt text meanwhile: “${altOf(fresh) || "nothing"}”. Save again to use yours.`, { cause: error });
-      }
+      meanwhile(altOf(fresh));
       saved = await describeImage(fresh, said);
     }
     queryClient.setQueryData<AdminAlbumPage>(oneKey(album.id), (page) =>

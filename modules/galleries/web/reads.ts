@@ -64,7 +64,8 @@ export function useAlbumPhotos({ slug, photos: first }: Pick<LiveAlbumPage, "slu
     loading: rest.isFetching,
     error: rest.error,
     more: () => {
-      if (!rest.isFetching) void rest.fetchNextPage();
+      // Two asks at once are one: the second joins the first and doesn't start it over.
+      void rest.fetchNextPage({ cancelRefetch: false });
     },
   };
 }

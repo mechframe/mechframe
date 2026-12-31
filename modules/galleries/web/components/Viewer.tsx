@@ -21,6 +21,9 @@ export type ViewerProps = {
   /** Which one is shown; -1 while it's still being read. */
   index: number;
   hasMore: boolean;
+  loading: boolean;
+  /** The last ask for more photos didn't go through. */
+  failed: boolean;
   onShow: (id: string) => void;
   onMore: () => void;
   onClose: () => void;
@@ -44,13 +47,15 @@ function useAhead(photos: readonly (GalleryPhoto | undefined)[]) {
   }, [before, after]);
 }
 
-export function Viewer({ title, count, photos, index, hasMore, onShow, onMore, onClose }: ViewerProps) {
+export function Viewer({ title, count, photos, index, hasMore, loading, failed, onShow, onMore, onClose }: ViewerProps) {
   const toast = useToast();
   const photo = photos[index];
   const previous = photos[index - 1];
   const next = photos[index + 1];
   // Next was asked for at the last photo read: shown once it's here.
   const awaited = useRef(false);
+  // End was pressed with photos still to be read: they're read, then the last is shown.
+  const ending = useRef(false);
   const from = useRef<{ x: number; y: number; id: number } | null>(null);
   const [slid, setSlid] = useState(0);
   useAhead([previous, next]);
@@ -69,7 +74,20 @@ export function Viewer({ title, count, photos, index, hasMore, onShow, onMore, o
     onShow(next.id);
   }, [next, onShow]);
 
+  // After every draw, as each page that comes may leave another to read.
+  useEffect(() => {
+    if (!ending.current || loading) return;
+    if (hasMore && !failed) {
+      onMore();
+      return;
+    }
+    ending.current = false;
+    const last = photos.at(-1);
+    if (!hasMore && last) onShow(last.id);
+  });
+
   function forward() {
+    ending.current = false;
     if (next) onShow(next.id);
     else if (hasMore) {
       awaited.current = true;
@@ -78,17 +96,31 @@ export function Viewer({ title, count, photos, index, hasMore, onShow, onMore, o
   }
   function back() {
     awaited.current = false;
+    ending.current = false;
     if (previous) onShow(previous.id);
+  }
+
+  function toEnd() {
+    awaited.current = false;
+    const last = photos.at(-1);
+    if (hasMore) {
+      ending.current = true;
+      onMore();
+    } else if (last) onShow(last.id);
+  }
+  function toStart() {
+    awaited.current = false;
+    ending.current = false;
+    const first = photos[0];
+    if (first) onShow(first.id);
   }
 
   function keyed(event: KeyboardEvent) {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const first = photos[0];
-    const last = photos.at(-1);
     if (event.key === "ArrowRight") forward();
     else if (event.key === "ArrowLeft") back();
-    else if (event.key === "Home" && first) onShow(first.id);
-    else if (event.key === "End" && last) onShow(last.id);
+    else if (event.key === "Home") toStart();
+    else if (event.key === "End") toEnd();
     else return;
     event.preventDefault();
   }

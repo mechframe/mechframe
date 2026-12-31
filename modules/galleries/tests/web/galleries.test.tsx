@@ -301,6 +301,45 @@ describe("the site's pages", () => {
     expect(router.state.location.pathname).toBe("/photos/summer-show");
   });
 
+  it("goes to the album's last photo with End, however many are still to be read", async () => {
+    const user = userEvent.setup();
+    const pages = [
+      { items: [shown(3), shown(4)], next_cursor: "4" },
+      { items: [shown(5)], next_cursor: null },
+    ];
+    let reads = 0;
+    routed({
+      [`${PUBLIC}/summer-show`]: { status: 200, body: live([shown(1), shown(2)], { count: 5, photos: { items: [shown(1), shown(2)], next_cursor: "2" } }) },
+      // The first read, asked for ahead of time, is the one that fails.
+      [`${PUBLIC}/summer-show/photos`]: () => ((reads += 1) === 1 ? problem(500, "kernel.failed", "That didn't work.") : { status: 200, body: pages[reads - 2] }),
+    });
+    renderApp({ path: `/photos/summer-show?photo=${uuid(2, 1)}`, modules });
+    expect(await screen.findByText("1 of 5")).toBeInTheDocument();
+    await screen.findByRole("button", { name: "Try again", hidden: true });
+    expect(reads).toBe(1);
+    await user.keyboard("{End}");
+    expect(await screen.findByText("5 of 5")).toBeInTheDocument();
+    expect(reads).toBe(3);
+  });
+
+  it("stays on the photo when End's next ones don't come, and asks no more by itself", async () => {
+    const user = userEvent.setup();
+    let reads = 0;
+    routed({
+      [`${PUBLIC}/summer-show`]: { status: 200, body: live([shown(1), shown(2)], { count: 5, photos: { items: [shown(1), shown(2)], next_cursor: "2" } }) },
+      [`${PUBLIC}/summer-show/photos`]: () => ((reads += 1), problem(500, "kernel.failed", "That didn't work.")),
+    });
+    renderApp({ path: `/photos/summer-show?photo=${uuid(2, 1)}`, modules });
+    await screen.findByRole("button", { name: "Try again", hidden: true });
+    await user.keyboard("{End}");
+    await waitFor(() => {
+      expect(reads).toBe(2);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(reads).toBe(2);
+    expect(screen.getByText("1 of 5")).toBeInTheDocument();
+  });
+
   it("drops a link to a photo that has left the album", async () => {
     routed({ [`${PUBLIC}/summer-show`]: { status: 200, body: live([shown(1)]) } });
     const { router } = renderApp({ path: `/photos/summer-show?photo=${uuid(2, 9)}`, modules });
@@ -612,6 +651,28 @@ describe("an album's photos", () => {
     await user.click(within(dialog).getByRole("button", { name: "Done" }));
     await waitFor(() => {
       expect(names()).toEqual(["Photo 1, the cover: Mine"]);
+    });
+  });
+
+  it("asks too when the library's words were newer than the album's before anything was typed", async () => {
+    const user = userEvent.setup();
+    const server = album([photo(1, { caption: "c1" })]);
+    const sent = routed({
+      ...server.answers,
+      [`GET ${LIBRARY}/${uuid(5, 1)}`]: { status: 200, body: { ...picture(1, "Theirs"), filename: "x.jpg", version: 7 } },
+      [`PATCH ${LIBRARY}/${uuid(5, 1)}`]: { status: 200, body: { ...picture(1, "Mine"), filename: "x.jpg", version: 8 } },
+    });
+    const saves = () => sent.filter((each) => each.method === "PATCH" && each.path.startsWith(LIBRARY));
+    open();
+    await user.click(await screen.findByRole("button", { name: "Photo 1, the cover: c1" }));
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Alt text"), "Mine");
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Someone else wrote other alt text meanwhile: “Theirs”. Save again to use yours.");
+    expect(saves()).toHaveLength(0);
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
+    await waitFor(() => {
+      expect(saves()).toHaveLength(1);
     });
   });
 

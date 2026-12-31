@@ -96,7 +96,7 @@ export function AlbumPhotos({ album }: AlbumPhotosProps) {
         </Button>
       ) : null}
       {id !== null && (index >= 0 || (missing && !error)) ? (
-        <Viewer title={album.title} count={album.count} photos={photos} index={index} hasMore={hasMore} onShow={show} onMore={more} onClose={close} />
+        <Viewer title={album.title} count={album.count} photos={photos} index={index} hasMore={hasMore} loading={loading} failed={error !== null} onShow={show} onMore={more} onClose={close} />
       ) : null}
     </div>
   );
