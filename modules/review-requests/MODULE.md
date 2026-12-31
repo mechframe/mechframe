@@ -12,7 +12,7 @@ One short email asking a customer for a review a few days after the work is done
 
 **Everyone gets the same email.** Nobody is asked first how it went, and there's nowhere to write down who was unhappy. Google takes down reviews asked for only from happy customers, and the FTC says asking only them can break US law. A Yelp link is refused, since Yelp marks a business down for asking.
 
-**Stop means stop.** Every email has a Stop link that needs no sign-in, and the headers that give mail apps their own one-click Unsubscribe. Whoever presses either is never asked again, by staff or by another module. An address that doesn't work, or a person who marks the email as spam, goes on the same Don't ask list, and so can someone who says so by phone.
+**Stop means stop.** Every email has a Stop link that needs no sign-in, and the headers that give mail apps their own one-click Unsubscribe. Whoever presses either is never asked again, by staff or by another module, also once staff have removed them from the list. An address that doesn't work, or a person who marks the email as spam, goes on the same Don't ask list, and so can someone who says so by phone.
 
 **Nobody is asked twice within 180 days,** and an address waits in the list only once.
 
@@ -30,15 +30,16 @@ One short email asking a customer for a review a few days after the work is done
 ## What it adds
 
 - **Public routes,** under `/api/review-requests`: `GET /stop` and `POST /stop` (`?token=`, answering `{email_hint, stopped}`; the GET changes nothing), and `POST /webhooks/stop`, a mail app's one click (204, from any site). Refusal: `review-requests.unknown_link` (404).
-- **Staff's routes,** under `/api/review-requests/admin`, for `review-requests.request.manage`: `GET /overview`; `GET` (`tab=to-ask|asked`, `cursor`, `limit`) and `POST /requests`, `PATCH` and `DELETE /requests/{id}`, `POST /requests/{id}/ask` and `/reviewed`; `POST /held/ask`; `GET` and `POST /stopped`, `DELETE /stopped/{id}`; `POST /test` (10 an hour, to the signed-in person's own address). `PUT /switch` needs `review-requests.sending.switch`. Refusals: `review-requests.not_found` (404), and `not_ready`, `off`, `already_asked`, `not_asked`, `stopped`, `changed` and `not_yours` (409).
+- **Staff's routes,** under `/api/review-requests/admin`, for `review-requests.request.manage`: `GET /overview`; `GET` (`tab=to-ask|asked`, `cursor`, `limit`) and `POST /requests`, `PATCH` and `DELETE /requests/{id}`, `POST /requests/{id}/ask` and `/reviewed`; `POST /held/ask`; `GET` and `POST /stopped`, `DELETE /stopped/{id}`; `POST /test` (10 an hour, to the signed-in person's own address). `PUT /switch` needs `review-requests.sending.switch`. Refusals: `review-requests.not_found` (404), and `not_ready`, `off`, `already_asked`, `asked_lately`, `not_asked`, `stopped`, `changed` and `not_yours` (409).
 - **Permissions:** `review-requests.request.manage`, an admin's to start with, and `review-requests.sending.switch`, **the owner's alone** until a role is given it on Roles.
 - **Tables:** `review_requests_request` and `review_requests_stopped` (migration `review_requests_0001`, branch `review-requests`).
-- **Jobs:** `review-requests.send` (every 15 minutes; it does nothing while it's off) and `review-requests.prune` (04:20 UTC).
-- **Emails:** `review-requests.review_request`, `review-requests.review_reminder` and `review-requests.review_request_test`. One stopped at the last moment shows in the email log as "This address is on the don't-ask list."
+- **Jobs:** `review-requests.send` (every 15 minutes; it does nothing while it's off), `review-requests.prune` (04:20 UTC), and `review-requests.outcome`, which looks again a minute later at a bounce the provider reported before the send was written down.
+- **Emails:** `review-requests.review_request`, `review-requests.review_reminder` and `review-requests.review_request_test`. One let go at the last moment shows in the email log with why: "This address is on the don't-ask list." or "They were asked less than 180 days ago."
 - **Pages:** `/admin/review-requests` (Content › Review requests: To ask, Asked, Don't ask, The email), Settings › Review requests, and `/review-requests/stop`, `noindex`.
 - **Dashboard:** the setup step "Ask customers for reviews" for the owner; a warning while it's on and something it needs is missing; a note while customers are held. None names a person.
 - **Audit log:** the switch, each customer added, changed, asked, marked and removed, and the Don't ask list by hand. An address is never written there.
 - **Export and erase:** a person's export has their requests and whether they're on the Don't ask list. Erasing them deletes the requests and keeps the address on the list, the one thing it has to remember.
+- **Removing a customer:** one not asked yet is gone. One already asked has their name and the work forgotten, and their address goes on the Don't ask list. The address and the day they were asked stay until the request would have been pruned, so the Stop link in the email they have still works, and taking the address off the list again can't have them asked twice within 180 days.
 
 ## Settings and env vars
 
@@ -92,6 +93,9 @@ It's the request staff would have added, in the caller's transaction, under the 
 - `send_hour` is UTC's, since a site has no time zone of its own, so the hour moves by one when the clocks change.
 - It can't tell who left a review, and doesn't read reviews back from Google.
 - The reminder's words are fixed in the code. Only the first email's are yours to change.
+- A Stop link works while the module is on, whether or not its sending is. To end review requests, switch the sending off, and leave the module on for 30 days after the last email: US law wants the way out to work that long, and with the module off every one of its links answers 404.
+- Stop drops everything still to come, but not an email already handed to the site's mail queue. That's seconds, or a few tries longer while the mail provider is down.
+- The Stop links are sealed with `ENCRYPTION_KEYS`. Keep an old key there for 30 days after putting a new one in front.
 - An email the mail server refuses for the site's own reasons, such as a wrong key, marks the customer as asked, with why. Put the mail right first with Send me a test.
 - Past customers whose work ended more than a year ago can't be added.
 - By text message is for an `sms` module.

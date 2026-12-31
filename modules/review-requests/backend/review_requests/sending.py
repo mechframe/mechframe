@@ -6,18 +6,19 @@ day's `send_hour`. Then it:
 
 1. holds every request more than `service.LATE` days past its own day, for a
    site whose worker, mail or module was off, and drops reminders as late;
-2. asks those due, the oldest first, then reminds, `BATCH` a run and `per_day`
+2. asks those due, the oldest first, then reminds, `batch` a run and `per_day`
    in any 24 hours;
 3. queues each email in the transaction that marks it sent, so a run that dies
    sends nothing and the next one finds nothing sent twice.
 
-Each address is checked against the don't-ask list again as its email is
-queued. An advisory lock keeps two runs from spending the same allowance.
+Each address is checked against the don't-ask list, and for an ask in the last
+180 days, again as its email is queued. An advisory lock keeps two runs from spending the same allowance.
 """
 
 from __future__ import annotations
 
 import logging
+import math
 import uuid
 from datetime import date, datetime, timedelta
 
@@ -33,10 +34,12 @@ from review_requests.schemas import Settings
 log = logging.getLogger(__name__)
 
 LOCK = 7_301_552_664_109_318_274
-#: The most one run sends: a day's asks spread over a couple of hours.
+#: What one run sends at least, when that many are due.
 BATCH = 10
 #: How many hours from `send_hour` a day's emails may still go, so none leaves at night.
 WINDOW = 8
+#: The job's runs in an hour (`jobs.send`).
+RUNS = 4
 DAY = timedelta(hours=24)
 
 
@@ -46,6 +49,12 @@ def sending_day(cfg: Settings, now: datetime) -> date | None:
     if (now.hour - cfg.send_hour) % 24 >= WINDOW:
         return None
     return (now - timedelta(hours=cfg.send_hour)).date()
+
+
+def batch(cfg: Settings) -> int:
+    """The most one run sends: enough for a whole day's `per_day` to go in the
+    first half of its hours, so a day always gets through what's due on it."""
+    return max(BATCH, math.ceil(cfg.per_day / (WINDOW * RUNS // 2)))
 
 
 async def run(db: AsyncSession) -> int:
@@ -60,7 +69,7 @@ async def run(db: AsyncSession) -> int:
     day = sending_day(cfg, now)
     if day is None:
         return 0
-    room = min(BATCH, cfg.per_day - await _sent_since(db, now - DAY))
+    room = min(batch(cfg), cfg.per_day - await _sent_since(db, now - DAY))
     if room <= 0:
         return 0
     due = list(
@@ -111,10 +120,16 @@ async def _send(
     db: AsyncSession, cfg: Settings, row: ReviewRequest, now: datetime, *, reminder: bool = False
 ) -> bool:
     """Queues one email and marks its row, or lets the row go when its address
-    is on the list by now. The row is locked by the caller."""
+    is on the list by now, or was asked for something else as this one was
+    added. The row is locked by the caller."""
     kind = REMINDER if reminder else ASK
+    why = None
     if await service.is_stopped(db, row.email_normal):
-        await email.skipped(db, kind, row.email, "stopped")
+        why = "stopped"
+    elif not reminder and await service.asked_lately(db, row.email_normal):
+        why = "asked_lately"
+    if why is not None:
+        await email.skipped(db, kind, row.email, why)
         await db.delete(row) if row.state in TO_ASK else _end(row, now)
         return False
     site = await server_copy.identity(db)
@@ -184,6 +199,9 @@ async def ask_now(db: AsyncSession, request_id: uuid.UUID, *, by: uuid.UUID) -> 
         )
     if await service.is_stopped(db, row.email_normal):
         raise Problem("review-requests.stopped", 409, "They're on the don't-ask list.")
+    lately = await service.asked_lately(db, row.email_normal)
+    if lately is not None:
+        raise Problem("review-requests.asked_lately", 409, lately)
     await _send(db, cfg, row, clock.now())
     audit.record(db, "review-requests.request.asked", actor=by, target=(service.TYPE, str(row.id)))
     return row

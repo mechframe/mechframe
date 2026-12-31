@@ -304,8 +304,29 @@ async def test_the_stop_link_changes_nothing_opened_and_everything_pressed(
     assert refused.json()["errors"] == {"email": ["They asked not to get these emails."]}
 
 
+async def test_a_customer_removed_after_the_email_can_still_press_stop(browser: Browser) -> None:
+    await _fresh(browser)
+    await _switch(browser)
+    row = await _add(browser)
+    await browser.http.post(f"{ADMIN}/requests/{row['id']}/ask")
+    [message] = await browser.mail(row["email"])
+    gone = await browser.http.delete(f"{ADMIN}/requests/{row['id']}")
+    assert gone.status_code == 204, gone.text
+    assert await _state(browser, row["id"]) is None
+    pressed = await browser.stranger().http.post(f"{API}/stop", params={"token": _token(message)})
+    assert (pressed.status_code, pressed.json()["stopped"]) == (200, True)
+    [listed] = [
+        each
+        for each in (await browser.http.get(f"{ADMIN}/stopped")).json()["items"]
+        if each["email"] == row["email"].lower()
+    ]
+    assert listed["why"] == "asked"
+    refused = await browser.http.delete(f"{ADMIN}/stopped/{listed['id']}")
+    assert (refused.status_code, refused.json()["code"]) == (409, "review-requests.not_yours")
+
+
 async def test_a_link_the_site_didn_t_sign_is_404(browser: Browser) -> None:
-    for token in ("x", f"{uuid.uuid4().hex}.{'0' * 64}"):
+    for token in ("x", "A" * 140):
         for method in ("GET", "POST"):
             answer = await browser.http.request(method, f"{API}/stop", params={"token": token})
             assert (answer.status_code, answer.json()["code"]) == (
@@ -382,6 +403,15 @@ async def test_a_test_goes_only_to_the_person_asking(browser: Browser) -> None:
 
 async def test_the_prune_is_a_job_of_its_own(browser: Browser) -> None:
     await browser.run_job("review-requests.prune")
+
+
+async def test_a_body_with_a_number_for_a_day_is_422(browser: Browser) -> None:
+    await _fresh(browser)
+    refused = await browser.http.post(
+        f"{ADMIN}/requests",
+        json={"name": "Dana", "email": "dana@example.org", "done_on": 1_804_636_800},
+    )
+    assert refused.status_code == 422, refused.text
 
 
 async def test_a_restored_site_is_off_and_asks_nobody_by_itself(browser: Browser) -> None:

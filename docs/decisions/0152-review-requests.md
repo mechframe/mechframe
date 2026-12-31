@@ -10,7 +10,7 @@
   1. **One switch, off by default, in `OWN_ROUTE`:** the Settings form can't change it, and its route needs `review-requests.sending.switch`, which only the owner's role holds. It can't be switched on without a review link, a postal address and mail that goes out.
   2. **A day that passed while nothing could go is held for a person to decide.** Switching on holds them, the job holds what's more than 3 days late, and a restore (hook 13) switches it off and holds everyone. A late reminder is dropped.
   3. **The same email for everybody.** No question before the link, and nowhere in the data to put how someone felt about it.
-  4. **It's treated as commercial mail:** a postal address, RFC 8058's one-click stop, and a don't-ask list that outlives the person's row.
+  4. **It's treated as commercial mail:** a postal address, RFC 8058's one-click stop, and a don't-ask list that outlives the person's row. A customer staff remove after the email went keeps its address and day, so the link in it still works.
   5. **No tracking.** Staff mark who left a review.
   6. **Other modules ask through `public.ask`,** which never fails their transaction and follows the same rules.
 - **Alternatives:**

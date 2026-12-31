@@ -27,6 +27,13 @@ async function save(values: Values, request: Request | null): Promise<Request> {
   return data;
 }
 
+/** What just happened, by what the site answered: one held is still for staff to ask. */
+function savedWords(saved: Request, on: boolean): string {
+  if (saved.state === "held") return `${saved.name} is saved. Their day has passed, so they're still yours to ask by hand.`;
+  if (!on) return `${saved.name} is in the list. Nobody is asked until review requests are on.`;
+  return `${saved.name} will be asked on ${dayWords(saved.due_on)}.`;
+}
+
 export function CustomerForm({ request, on, onClose }: { request: Request | null; on: boolean; onClose: () => void }) {
   const toast = useToast();
   const readAgain = useReadAgain();
@@ -61,10 +68,7 @@ export function CustomerForm({ request, on, onClose }: { request: Request | null
       try {
         const saved = await save(values, request);
         await readAgain();
-        toast({
-          tone: "success",
-          text: on ? `${saved.name} will be asked on ${dayWords(saved.due_on)}.` : `${saved.name} is in the list. Nobody is asked until review requests are on.`,
-        });
+        toast({ tone: "success", text: savedWords(saved, on) });
         onClose();
       } catch (failed) {
         setProblem(failed);
@@ -80,16 +84,16 @@ export function CustomerForm({ request, on, onClose }: { request: Request | null
         <fieldset className="mf-reviews-fields" disabled={busy}>
           <legend className="mf-visually-hidden">The customer</legend>
           <Field label="Name" hint="The email starts with “Hi” and this, so a first name will do." error={error("name")}>
-            <Input maxLength={MAX_NAME} autoComplete="off" {...input("name")} />
+            <Input required maxLength={MAX_NAME} autoComplete="off" {...input("name")} />
           </Field>
           <Field label="Email" error={error("email")}>
-            <Input type="email" maxLength={MAX_EMAIL} autoComplete="off" {...input("email")} />
+            <Input required type="email" maxLength={MAX_EMAIL} autoComplete="off" {...input("email")} />
           </Field>
           <Field label="What you did" hint="Optional: “Kitchen repaint”. It reminds them what the email is about." error={error("about")}>
             <Input maxLength={MAX_ABOUT} autoComplete="off" {...input("about")} />
           </Field>
           <Field label="Day it was finished" error={error("done_on")}>
-            <Input type="date" {...input("done_on")} />
+            <Input required type="date" {...input("done_on")} />
           </Field>
         </fieldset>
         {problem && !FIELDS.some((field) => fieldError(problem, field)) ? (

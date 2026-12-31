@@ -10,8 +10,6 @@ Nothing in it is loaded from anywhere, and no link is rewritten to count clicks.
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 import html as html_escape
 import re
 import string
@@ -20,7 +18,7 @@ from dataclasses import dataclass
 from datetime import date
 from urllib.parse import urlsplit
 
-from kernel.config import get_config
+from kernel import crypto
 from review_requests.schemas import Settings
 
 STOP_PAGE = "/review-requests/stop"
@@ -106,26 +104,27 @@ def parts(
 
 # --- the way out -----------------------------------------------------------------------------
 
-_TOKEN = re.compile(r"([0-9a-f]{32})\.([0-9a-f]{64})")
-
-
-def _mac(request_id: uuid.UUID) -> str:
-    key = get_config().secret_key.encode()
-    return hmac.new(key, f"review-requests.stop:{request_id}".encode(), hashlib.sha256).hexdigest()
+#: What's sealed in one, before the request's id: nothing else the site seals reads as one.
+_STOP = "review-stop:"
+#: A sealed `_STOP` and an id: letters a link needs no escaping for, and no padding.
+_TOKEN = re.compile(r"[A-Za-z0-9_-]{140}")
 
 
 def token(request_id: uuid.UUID) -> str:
-    """What a request's Stop link carries: which one, signed. Nothing is kept for it."""
-    return f"{request_id.hex}.{_mac(request_id)}"
+    """What a request's Stop link carries: which one, sealed by the site. Nothing
+    is kept for it, and it works for as long as its key is in ENCRYPTION_KEYS."""
+    return crypto.seal(f"{_STOP}{request_id.hex}")
 
 
 def read_token(value: str) -> uuid.UUID | None:
-    """The request a link names, or None for one this site didn't sign."""
-    found = _TOKEN.fullmatch(value)
-    if found is None:
+    """The request a link names, or None for one this site didn't seal."""
+    if _TOKEN.fullmatch(value) is None:
         return None
-    request_id = uuid.UUID(hex=found.group(1))
-    return request_id if hmac.compare_digest(found.group(2), _mac(request_id)) else None
+    try:
+        found = crypto.open(value)
+    except crypto.SealError:
+        return None
+    return uuid.UUID(hex=found.removeprefix(_STOP)) if found.startswith(_STOP) else None
 
 
 def headers(site_url: str, value: str) -> dict[str, str]:

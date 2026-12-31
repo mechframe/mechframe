@@ -18,17 +18,21 @@ const MISSING: Record<Missing, { what: string; why: string; label: string; to: s
 
 function SwitchOn({ overview, onClose }: { overview: Overview; onClose: () => void }) {
   const { busy, act } = useAct();
+  // Open until the site answers, by Escape too.
+  const close = () => {
+    if (!busy) onClose();
+  };
   const { waiting, passed, held } = overview.counts;
   const later = waiting - passed;
   const late = passed + held;
   return (
-    <Dialog title="Switch on review requests?" onClose={onClose}>
+    <Dialog title="Switch on review requests?" onClose={close}>
       <p className="mf-dialog-lead">{planWords(overview)}</p>
       {later > 0 ? <p className="mf-dialog-lead">{customers(later)} in the list will be asked, each on their own day.</p> : null}
       {late > 0 ? <p className="mf-dialog-lead">{customers(late)} should have been asked before today. They won&rsquo;t be, unless you ask them yourself.</p> : null}
       <p className="mf-dialog-lead">Everyone gets the same email, happy or not. Don&rsquo;t offer anything for a review: Google doesn&rsquo;t allow it.</p>
       <div className="mf-dialog-actions">
-        <Button disabled={busy} onClick={onClose}>
+        <Button disabled={busy} onClick={close}>
           Not yet
         </Button>
         <Button
@@ -52,11 +56,14 @@ function SwitchOn({ overview, onClose }: { overview: Overview; onClose: () => vo
 
 function AskAll({ count, onClose }: { count: number; onClose: () => void }) {
   const { busy, act } = useAct();
+  const close = () => {
+    if (!busy) onClose();
+  };
   return (
-    <Dialog title={`Ask ${count === 1 ? "them" : `all ${customers(count)}`}?`} onClose={onClose}>
+    <Dialog title={`Ask ${count === 1 ? "them" : `all ${customers(count)}`}?`} onClose={close}>
       <p className="mf-dialog-lead">Their emails start going at the next sending time. Remove anyone it&rsquo;s too late to ask first.</p>
       <div className="mf-dialog-actions">
-        <Button disabled={busy} onClick={onClose}>
+        <Button disabled={busy} onClick={close}>
           Not yet
         </Button>
         <Button

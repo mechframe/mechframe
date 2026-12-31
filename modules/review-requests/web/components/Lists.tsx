@@ -85,11 +85,15 @@ function Sure({ title, children, yes, no, busy, onYes, onClose, back }: {
   onClose: () => void;
   back: React.RefObject<HTMLElement | null>;
 }) {
+  // Open until the site answers, by Escape too: it closes whatever is open then.
+  const close = () => {
+    if (!busy) onClose();
+  };
   return (
-    <Dialog title={title} onClose={onClose} returnTo={back}>
+    <Dialog title={title} onClose={close} returnTo={back}>
       <p className="mf-dialog-lead">{children}</p>
       <div className="mf-dialog-actions">
-        <Button disabled={busy} onClick={onClose}>
+        <Button disabled={busy} onClick={close}>
           {no}
         </Button>
         <Button variant="primary" disabled={busy} onClick={onYes}>
@@ -365,6 +369,7 @@ function AddStopped({ onClose, back }: { onClose: () => void; back: React.RefObj
         <p className="mf-dialog-lead">For someone who asked you in person, by phone or by reply. Anything still to go to them is dropped.</p>
         <Field label="Email" error={wrong}>
           <Input
+            required
             type="email"
             maxLength={MAX_EMAIL}
             autoComplete="off"

@@ -11,10 +11,17 @@ from __future__ import annotations
 import string
 import unicodedata
 from datetime import date
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, field_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    WithJsonSchema,
+    field_validator,
+)
 
 from kernel import Answer, Id, When, email
 from review_requests.models import MAX_ABOUT, MAX_EMAIL, MAX_NAME
@@ -165,6 +172,23 @@ def _address(value: str) -> str:
     return value
 
 
+def _day(value: Any) -> Any:
+    """A day as JSON writes one, 2026-12-29: strict takes a `date` alone."""
+    if not isinstance(value, str):
+        return value
+    try:
+        found = date.fromisoformat(value)
+    except ValueError:
+        found = None
+    if found is None or found.isoformat() != value:
+        raise ValueError("A day, like 2026-12-29.")
+    return found
+
+
+#: A day in a body.
+DoneOn = Annotated[date, BeforeValidator(_day)]
+
+
 def _name(value: str) -> str:
     value = one_line(value)
     if not value:
@@ -173,12 +197,12 @@ def _name(value: str) -> str:
 
 
 class NewReviewRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(strict=True, extra="forbid")
 
     name: str = Field(max_length=MAX_NAME)
     email: str = Field(max_length=MAX_EMAIL + 64)
     about: str = Field(default="", max_length=MAX_ABOUT)
-    done_on: date
+    done_on: DoneOn
 
     _named = field_validator("name")(_name)
     _addressed = field_validator("email")(_address)
@@ -188,13 +212,13 @@ class NewReviewRequest(BaseModel):
 class ReviewRequestChange(BaseModel):
     """The fields sent are the ones saved; `version` is the one they were read at."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(strict=True, extra="forbid")
 
     version: int = Field(ge=1)
     name: str | None = Field(default=None, max_length=MAX_NAME)
     email: str | None = Field(default=None, max_length=MAX_EMAIL + 64)
     about: str | None = Field(default=None, max_length=MAX_ABOUT)
-    done_on: date | None = None
+    done_on: DoneOn | None = None
 
     @field_validator("name")
     @classmethod
@@ -225,7 +249,7 @@ class ReviewSeen(BaseModel):
 
 
 class NewStopped(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(strict=True, extra="forbid")
 
     email: str = Field(max_length=MAX_EMAIL + 64)
 

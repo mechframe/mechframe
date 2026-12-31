@@ -2,7 +2,10 @@
 
 - `review_requests_request`: one customer to ask, or asked, about one piece of
   work. An address has one that's still to go at most, and another module's own
-  `key` names one, so asking for the same thing twice is one request.
+  `key` names one, so asking for the same thing twice is one request. One that
+  staff removed after it was asked keeps its address and when that was, and
+  nothing else of its person: the email's Stop link has to go on working, and
+  nobody is asked again too soon.
 - `review_requests_stopped`: the don't-ask list. It holds an address and
   nothing else about its person, and outlives their requests, so someone who
   said stop is never asked again.
@@ -38,9 +41,13 @@ MAX_KEY = 100
 MAX_PROBLEM = 40
 MAX_MESSAGE_ID = 300
 
-STATES = ("waiting", "held", "asked", "reviewed", "stopped")
+STATES = ("waiting", "held", "asked", "reviewed", "stopped", "removed")
 #: Still to be asked.
 TO_ASK = ("waiting", "held")
+#: Asked, and in the list staff read.
+ASKED = ("asked", "reviewed", "stopped")
+#: Asked, and forgotten by staff but for the address and the day.
+REMOVED = "removed"
 WHY = ("asked", "staff", "bounced", "complained")
 
 
@@ -52,7 +59,7 @@ class ReviewRequest(Base):
     __tablename__ = "review_requests_request"
     __table_args__ = (
         CheckConstraint(_in("state", STATES), name="state_known"),
-        CheckConstraint("btrim(name) <> ''", name="named"),
+        CheckConstraint("(btrim(name) = '') = (state = 'removed')", name="named"),
         CheckConstraint("version >= 1", name="version_positive"),
         CheckConstraint("(state IN ('waiting', 'held')) = (asked_at IS NULL)", name="asked_when"),
         UniqueConstraint("source", "key"),

@@ -27,7 +27,7 @@ Read 2026-12-30:
 |---|---|---|
 | [Google](https://support.google.com/contributionpolicy/answer/7400114) | A business may ask for a review of a genuine experience. It may not pay for one, discourage negative ones, "selectively solicit positive reviews", or ask for particular content | One email for everybody, with no question before the link; the default words ask for "good or bad"; Settings says what the owner's own words mustn't do |
 | [The FTC](https://www.ftc.gov/business-guidance/resources/consumer-reviews-testimonials-rule-questions-answers) (16 CFR 465) | Pay for a review may never hang on what it says; asking only customers thought to be happy "could violate the FTC Act" | The same |
-| [CAN-SPAM](https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business) | A commercial email carries a postal address and a way out that works for 30 days, on one page, honored within 10 business days | Taken as commercial, to be safe: no sending without a postal address; Stop works at once, for good, with no sign-in |
+| [CAN-SPAM](https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business) | A commercial email carries a postal address and a way out that works for 30 days, on one page, honored within 10 business days | Taken as commercial, to be safe: no sending without a postal address; Stop works at once, for good, with no sign-in, while the module is on: switching the sending off leaves it working, switching the module off doesn't (MODULE.md, Known limits) |
 | [Yelp](https://www.yelp-support.com/article/Don-t-Ask-for-Reviews?l=en_US) | Don't ask at all; asking may hurt the rating | A Yelp link is refused, with the reason |
 | RFC 8058 | One-click unsubscribe takes two headers and a POST | Both headers are on every ask and reminder |
 
@@ -101,9 +101,9 @@ Adding someone asked within 180 days, already waiting, or on the don't-ask list 
 
 ## 4. Sending
 
-`review-requests.send`, every 15 minutes, under an advisory lock, does nothing unless it's on, complete, and mail goes out. From `send_hour`, for 8 hours, it takes the requests due, oldest first, with `SKIP LOCKED`, up to 10 a run and `per_day` in 24 hours, reminders after asks. Each one is checked against the don't-ask list again, then its email is queued in the transaction that marks it asked: a run that dies sends nothing, and a second run finds nothing left to send.
+`review-requests.send`, every 15 minutes, under an advisory lock, does nothing unless it's on, complete, and mail goes out. From `send_hour`, for 8 hours, it takes the requests due, oldest first, with `SKIP LOCKED`, `per_day` in 24 hours, reminders after asks. A run sends up to 10, or more when `per_day` needs it to go within the first 4 hours, so a day always gets through what's due on it. Each one is checked against the don't-ask list and the 180 days again, then its email is queued in the transaction that marks it asked: a run that dies sends nothing, and a second run finds nothing left to send.
 
-The module watches its own emails (hook 14): one that fails shows its reason on the request; an address that doesn't exist or bounces, or a person who marks it as spam, goes on the don't-ask list.
+The module watches its own emails (hook 14): one that fails shows its reason on the request; an address that doesn't exist or bounces, or a person who marks it as spam, goes on the don't-ask list. A bounce reported before the send was written down is looked at again a minute later.
 
 Opens and clicks aren't tracked. Whether someone left a review is what staff mark, since Google doesn't say who did.
 
@@ -114,6 +114,8 @@ Opens and clicks aren't tracked. Whether someone left a review is what staff mar
 
 Finished requests go after 24 months. The don't-ask list stays.
 
+One that staff remove after it was asked keeps its address and when that was (state `removed`, in no list), and loses the name and the work: the Stop link in the email has to go on working, and the 180 days have to hold if staff take the address off the list again.
+
 Export lists a person's requests and whether they're on the list. Erase deletes the requests and keeps the address on the list: the one thing it must remember.
 
 ## 6. Acceptance
@@ -121,7 +123,7 @@ Export lists a person's requests and whether they're on the list. Erase deletes 
 1. On a new site, with everything filled in and a request due, a run sends nothing. After the owner's switch, a request due that day goes, and one whose day had passed doesn't.
 2. An admin without the owner's permission can't switch it on, by its route or by the Settings form.
 3. Two runs at once send one email a person.
-4. Stop: the GET changes nothing; the POST, by the page or by a mail app's one click, stops the reminder and every later request, from staff and from modules.
+4. Stop: the GET changes nothing; the POST, by the page or by a mail app's one click, stops the reminder and every later request, from staff and from modules, also once staff have removed the customer. An email already in the mail queue may still arrive.
 5. A restored site is off, and nobody waiting is asked by itself.
 6. Everybody's email is the same but for the name, what it was for and the way out.
 7. The page works at 390 pixels and by keyboard, with axe clean, in Machined Light and Vibrant Mindz.

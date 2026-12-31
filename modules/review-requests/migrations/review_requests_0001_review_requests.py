@@ -55,10 +55,13 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.CheckConstraint(
-            "state IN ('waiting', 'held', 'asked', 'reviewed', 'stopped')",
+            "state IN ('waiting', 'held', 'asked', 'reviewed', 'stopped', 'removed')",
             name=op.f("ck_review_requests_request_state_known"),
         ),
-        sa.CheckConstraint("btrim(name) <> ''", name=op.f("ck_review_requests_request_named")),
+        sa.CheckConstraint(
+            "(btrim(name) = '') = (state = 'removed')",
+            name=op.f("ck_review_requests_request_named"),
+        ),
         sa.CheckConstraint(
             "version >= 1", name=op.f("ck_review_requests_request_version_positive")
         ),

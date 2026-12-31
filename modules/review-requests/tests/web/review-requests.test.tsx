@@ -5,7 +5,7 @@
  * section, and the page a Stop link opens. Every answer comes from a fetch that
  * answers by method and path.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -25,6 +25,8 @@ const SWITCH = `PUT ${ADMIN}/switch`;
 const STOP = "/api/review-requests/stop";
 const SETTINGS = "/api/kernel/admin/settings/review-requests";
 
+/** Noon on a day where the test runs: the page says a moment's day by the reader's own clock. */
+const noon = (month: number, day: number) => new Date(2027, month - 1, day, 12).toISOString();
 const uuid = (number: number) => `10000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
 
 function overview(over: Partial<Omit<Overview, "counts">> & { counts?: Partial<Overview["counts"]> } = {}): Overview {
@@ -108,7 +110,7 @@ afterEach(() => {
 describe("the words", () => {
   it("says days, counts and the plan", () => {
     expect(dayWords("2027-03-04")).toBe("March 4, 2027");
-    expect(dayOf("2027-03-04T17:00:00+00:00")).toBe("March 4, 2027");
+    expect(dayOf(noon(3, 4))).toBe("March 4, 2027");
     expect(today(new Date(2027, 2, 4, 23, 30))).toBe("2027-03-04");
     expect([customers(1), customers(1200), days(1), days(7)]).toEqual(["1 customer", "1,200 customers", "1 day", "7 days"]);
     expect(moduleWords("gift-cards")).toBe("Gift cards");
@@ -363,13 +365,69 @@ describe("adding and correcting a customer", () => {
   });
 });
 
+describe("the windows over the lists", () => {
+  it("says one that's held is still for staff to ask, whatever its day", async () => {
+    const held = request(1, { state: "held", due_on: "2027-03-01" });
+    routed({
+      [OVERVIEW]: { status: 200, body: overview({ counts: { held: 1 } }) },
+      [`GET ${REQUESTS}`]: list([held]),
+      [`PATCH ${REQUESTS}/${uuid(1)}`]: { status: 200, body: { ...held, name: "Dana" } },
+    });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Customer 1" }));
+    await userEvent.clear(screen.getByLabelText("Name"));
+    await userEvent.type(screen.getByLabelText("Name"), "Dana");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Dana is saved. Their day has passed, so they're still yours to ask by hand.")).toBeInTheDocument();
+  });
+
+  it("marks what has to be filled in", async () => {
+    routed({ [OVERVIEW]: { status: 200, body: overview() }, [`GET ${REQUESTS}`]: none });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Add a customer" }));
+    for (const name of ["Name", "Email", "Day it was finished"]) expect(screen.getByLabelText(name)).toBeRequired();
+    expect(screen.getByLabelText("What you did")).not.toBeRequired();
+  });
+
+  it.each([
+    { name: "a removal", first: "Remove Customer 1", then: "Remove", answers: `DELETE ${REQUESTS}/${uuid(1)}`, over: {} },
+    { name: "switching on", first: "Switch on", then: "Switch them on", answers: SWITCH, over: { on: false } },
+    { name: "asking them all", first: "Ask them all", then: "Ask them all", answers: `POST ${ADMIN}/held/ask`, over: { counts: { held: 2 } } },
+  ])("keeps the question open by Escape too while $name is under way", async ({ first, then, answers, over }) => {
+    let answer: (() => void) | undefined;
+    routed({
+      [OVERVIEW]: { status: 200, body: overview(over) },
+      [`GET ${REQUESTS}`]: list([request(1)]),
+      [answers]: () =>
+        new Promise((resolve) => {
+          answer = () => {
+            resolve(answers.startsWith("DELETE") ? { status: 204 } : { status: 200, body: answers === SWITCH ? overview() : { asking: 2 } });
+          };
+        }),
+    });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: first }));
+    const dialog = screen.getByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: then }));
+    await waitFor(() => {
+      expect(answer).toBeDefined();
+    });
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    expect(screen.getByRole("dialog")).toBe(dialog);
+    answer?.();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+});
+
 describe("who was asked, and who never is", () => {
-  const asked = { asked_at: "2027-03-07T17:00:00+00:00" };
+  const asked = { asked_at: noon(3, 7) };
 
   it("says how each one stands, and marks a review with a way back", async () => {
     const rows = [
       request(1, { state: "asked", ...asked, remind_on: "2027-03-14" }),
-      request(2, { state: "reviewed", ...asked, reminded_at: "2027-03-14T17:00:00+00:00" }),
+      request(2, { state: "reviewed", ...asked, reminded_at: noon(3, 14) }),
       request(3, { state: "stopped", ...asked, problem: "That address doesn't exist." }),
       request(4, { state: "stopped", ...asked }),
     ];
@@ -409,7 +467,7 @@ describe("who was asked, and who never is", () => {
   });
 
   it("adds an address by hand, and takes off only one of staff's", async () => {
-    const row = (number: number, why: Stopped["why"]): Stopped => ({ id: uuid(number), email: `no-${String(number)}@example.org`, why, since: "2027-03-07T17:00:00+00:00" });
+    const row = (number: number, why: Stopped["why"]): Stopped => ({ id: uuid(number), email: `no-${String(number)}@example.org`, why, since: noon(3, 7) });
     let refused = true;
     const sent = routed({
       [OVERVIEW]: { status: 200, body: overview() },
@@ -597,6 +655,20 @@ describe("Settings", () => {
         per_day: 20,
       },
     });
+  });
+
+  it("shows the reminder's days with reminders off while the site refuses them", async () => {
+    routed(answers(() => problem(422, "kernel.invalid_request", "Some of what was sent isn't valid.", { errors: { remind_days: ["Input should be greater than or equal to 3"] } })));
+    open(owner, "/admin/settings");
+    const remind = await screen.findByRole("switch", { name: /Send one reminder/ });
+    await userEvent.click(remind);
+    const until = screen.getByLabelText("Days until the reminder");
+    await userEvent.clear(until);
+    await userEvent.type(until, "0");
+    await userEvent.click(remind);
+    expect(screen.queryByLabelText("Days until the reminder")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByLabelText("Days until the reminder")).toHaveAccessibleDescription(/greater than or equal to 3/);
   });
 
   it("asks which words to keep when someone else saved them first", async () => {

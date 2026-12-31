@@ -10,13 +10,13 @@ from typing import Any
 
 import pytest
 from pydantic import ValidationError
-from review_requests import dashboard, mail, privacy, public, sending, service
+from review_requests import dashboard, mail, privacy, public, render, sending, service
 from review_requests.models import ReviewRequest, Stopped
 from review_requests.schemas import NewReviewRequest, ReviewRequestChange
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Database, Problem, email
+from kernel import Database, Problem, clock, email
 from kernel import privacy as kernel_privacy
 
 from ..conftest import address
@@ -126,6 +126,18 @@ def test_an_address_a_name_and_a_line_are_checked(at: At) -> None:
             _body(at, **given)
 
 
+def test_a_body_takes_json_s_own_kinds_and_nothing_near_them(at: At) -> None:
+    whole = {"name": "Dana", "email": "a@example.org", "done_on": "2027-03-10"}
+    assert NewReviewRequest.model_validate(whole).done_on == at.now.date()
+    for day in ("20270310", "2027-03-10T00:00:00", "2027-02-30", "", 1_804_636_800, True, None):
+        with pytest.raises(ValidationError):
+            NewReviewRequest.model_validate({**whole, "done_on": day})
+    assert ReviewRequestChange.model_validate({"version": 1, "done_on": None}).done_on is None
+    for version in ("1", True, 1.0):
+        with pytest.raises(ValidationError):
+            ReviewRequestChange.model_validate({"version": version})
+
+
 # --- changing one ----------------------------------------------------------------------------
 
 
@@ -186,6 +198,35 @@ async def test_one_that_was_asked_can_t_be_changed_only_marked_or_removed(
     with pytest.raises(Problem) as gone:
         await service.get(db, row.id)
     assert gone.value.status == 404
+
+
+async def test_one_removed_after_it_was_asked_can_still_be_stopped_and_isn_t_asked_soon(
+    db: AsyncSession, staff: uuid.UUID, at: At
+) -> None:
+    """The email they have outlives what staff remove, so its Stop link does too."""
+    to = address()
+    row = await _asked(db, staff, at, to)
+    token = render.token(row.id)
+    await service.remove(db, row.id, by=staff)
+    await db.commit()
+    await db.refresh(row)
+    assert (row.state, row.name, row.about, row.done_on) == ("removed", "", "", at.now.date())
+    assert (await service.listed(db, "asked", cursor=None))["items"] == []
+
+    # Staff can take their own entry off again, and still not ask twice within 180 days.
+    listed = await db.scalar(select(Stopped).where(Stopped.email_normal == to))
+    assert listed is not None
+    assert listed.why == "staff"
+    assert (await service.looked_up(db, token))["stopped"] is False
+    await service.let_back(db, listed.id, by=staff)
+    await db.commit()
+    [refusal] = (await _refused(db, staff, _body(at, to)))["email"]
+    assert refusal.startswith("They were asked on March 10, 2027.")
+
+    assert (await service.stopped_by_link(db, token))["stopped"] is True
+    await db.commit()
+    assert (await service.looked_up(db, token))["stopped"] is True
+    assert await db.scalar(select(Stopped.why).where(Stopped.email_normal == to)) == "asked"
 
 
 async def test_one_never_asked_is_dropped_and_can_be_added_again(
@@ -350,7 +391,7 @@ async def test_another_module_asks_once_a_key_and_never_fails(
 
 
 def _message(to: str, kind: str = "review-requests.review_request") -> email.Message:
-    return email.Message(uuid.uuid4(), kind, to, datetime.now(UTC))
+    return email.Message(uuid.uuid4(), kind, to, clock.now())
 
 
 def _ended(state: Any, **given: Any) -> email.Ended:
@@ -426,6 +467,45 @@ async def test_a_spam_mark_on_either_email_counts_once_a_reminder_went(
     await db.refresh(row)
     assert row.state == "stopped"
     assert await service.is_stopped(db, to)
+
+
+async def test_an_old_email_tried_again_says_nothing_of_a_newer_request(
+    db: AsyncSession, staff: uuid.UUID, at: At
+) -> None:
+    to = address()
+    old = await _asked(db, staff, at, to)
+    before = _message(to)
+    at.forward(days=200)
+    new = await _asked(db, staff, at, to)
+    await mail.WATCH.ended(db, _message(to), _ended("sent", message_id="id-new"))
+    await mail.WATCH.ended(db, before, _ended("sent", message_id="id-old"))
+    reminder = _message(to, "review-requests.review_reminder")
+    await mail.WATCH.ended(db, reminder, _ended("failed", reason="no_such_address"))
+    await db.commit()
+    await db.refresh(old)
+    await db.refresh(new)
+    assert (old.message_id, new.message_id) == ("id-old", "id-new")
+    # Nobody here was reminded, so a reminder that failed is none of theirs.
+    assert (new.problem, await service.is_stopped(db, to)) == (None, False)
+
+
+async def test_a_bounce_said_before_the_send_is_written_down_counts_a_minute_later(
+    db: AsyncSession, staff: uuid.UUID, at: At
+) -> None:
+    to = address()
+    await _asked(db, staff, at, to)
+    waiting = text("SELECT count(*) FROM kernel_job WHERE name = 'review-requests.outcome'")
+    before = await db.scalar(waiting)
+    await mail.WATCH.outcome(db, "id-early", "bounced")
+    assert await db.scalar(waiting) == before + 1
+    await mail.WATCH.outcome(db, "id-early", "delivered")  # nothing to do, now or later
+    assert await db.scalar(waiting) == before + 1
+    await mail.WATCH.ended(db, _message(to), _ended("sent", message_id="id-early"))
+    assert not await service.is_stopped(db, to)
+    assert await mail.said(db, "id-early", "bounced")
+    assert await service.is_stopped(db, to)
+    assert not await mail.said(db, "somebody-else's", "bounced")
+    await db.rollback()
 
 
 async def test_one_the_provider_gives_up_on_later_only_says_so(

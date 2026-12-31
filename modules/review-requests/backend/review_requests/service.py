@@ -14,7 +14,8 @@ their email is queued. It keeps an address and why, after the requests go.
 
 **Once an address in `BETWEEN`:** someone asked is not added again before then,
 whoever adds them, and an address has one request still to go at most (a
-partial unique index, so two adding at once make one).
+partial unique index, so two adding at once make one). `sending.py` looks again
+as it sends, for one added at the very moment another was asked.
 """
 
 from __future__ import annotations
@@ -33,7 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from kernel import Problem, attention, audit, clock, email, server_copy
 from kernel import settings as module_settings
 from review_requests import render
-from review_requests.models import TO_ASK, ReviewRequest, Stopped
+from review_requests.models import ASKED, REMOVED, TO_ASK, ReviewRequest, Stopped
 from review_requests.schemas import (
     Missing,
     NewReviewRequest,
@@ -193,13 +194,22 @@ async def _refusal(
     )
     if waiting is not None:
         return "They're already in the list to ask."
-    last = await db.scalar(select(func.max(ReviewRequest.asked_at)).where(*theirs))
-    if last is not None and last > clock.now() - BETWEEN:
-        return (
-            f"They were asked on {render.us_day(last.astimezone(UTC).date())}. "
-            f"Nobody is asked twice within {BETWEEN.days} days."
+    return await asked_lately(db, address)
+
+
+async def asked_lately(db: AsyncSession, address: str) -> str | None:
+    """That this address was asked within `BETWEEN`, for staff to read, or None."""
+    last = await db.scalar(
+        select(func.max(ReviewRequest.asked_at)).where(
+            ReviewRequest.email_normal == normal(address)
         )
-    return None
+    )
+    if last is None or last <= clock.now() - BETWEEN:
+        return None
+    return (
+        f"They were asked on {render.us_day(last.astimezone(UTC).date())}. "
+        f"Nobody is asked twice within {BETWEEN.days} days."
+    )
 
 
 def _worked(day: date) -> date:
@@ -282,7 +292,9 @@ async def add_for(db: AsyncSession, *, source: str, key: str, body: NewReviewReq
 
 
 async def get(db: AsyncSession, request_id: uuid.UUID, *, lock: bool = False) -> ReviewRequest:
-    query = select(ReviewRequest).where(ReviewRequest.id == request_id)
+    query = select(ReviewRequest).where(
+        ReviewRequest.id == request_id, ReviewRequest.state != REMOVED
+    )
     if lock:
         query = query.with_for_update().execution_options(populate_existing=True)
     row = await db.scalar(query)
@@ -351,7 +363,7 @@ async def listed(
             query = query.where(sa.tuple_(*order) > (due, row_id))
         query = query.order_by(*order)
     else:
-        query = select(ReviewRequest).where(ReviewRequest.state.not_in(TO_ASK))
+        query = select(ReviewRequest).where(ReviewRequest.state.in_(ASKED))
         newest = (ReviewRequest.asked_at, ReviewRequest.id)
         if cursor is not None:
             first, row_id = _cursor(cursor, what)
@@ -466,12 +478,20 @@ async def change(
 
 
 async def remove(db: AsyncSession, request_id: uuid.UUID, *, by: uuid.UUID) -> None:
-    """One still to go is dropped. One asked has the person's details forgotten,
-    and their address kept on the don't-ask list, or they could be asked again."""
+    """One still to go is dropped. One asked has the person's name and the work
+    forgotten and their address put on the don't-ask list. Its row stays, bare,
+    for the Stop link in the email they have, and so that taking the address off
+    the list again doesn't have them asked twice within `BETWEEN`."""
     row = await get(db, request_id, lock=True)
-    if row.state not in TO_ASK:
+    if row.asked_at is None:
+        await db.delete(row)
+    else:
         await stop(db, row.email_normal, "staff")
-    await db.delete(row)
+        row.state = REMOVED
+        row.name = row.about = ""
+        row.done_on = row.asked_at.astimezone(UTC).date()
+        row.remind_on = None
+        row.updated_at = clock.now()
     audit.record(db, "review-requests.request.removed", actor=by, target=(TYPE, str(row.id)))
 
 
@@ -546,7 +566,11 @@ def _hint(address: str) -> str:
 async def looked_up(db: AsyncSession, token: str) -> dict[str, Any]:
     """What a Stop link would stop, changing nothing: mail scanners open links."""
     row = await by_token(db, token)
-    return {"email_hint": _hint(row.email), "stopped": await is_stopped(db, row.email_normal)}
+    # Staff's own entry isn't the person's word yet: staff can take it off again.
+    theirs = await db.scalar(
+        select(Stopped.id).where(Stopped.email_normal == row.email_normal, Stopped.why != "staff")
+    )
+    return {"email_hint": _hint(row.email), "stopped": theirs is not None}
 
 
 async def stopped_by_link(db: AsyncSession, token: str) -> dict[str, Any]:

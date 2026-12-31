@@ -6,11 +6,14 @@ from __future__ import annotations
 import uuid
 from datetime import date
 from typing import Any
+from urllib.parse import quote
 
 import pytest
 from pydantic import ValidationError
 from review_requests import render, service
 from review_requests.schemas import OWN_ROUTE, Settings
+
+from kernel import crypto
 
 GOOGLE = "https://g.page/r/CabcDEF/review"
 
@@ -95,14 +98,19 @@ def test_a_stop_token_is_the_site_s_own_and_no_other() -> None:
     who = uuid.uuid4()
     token = render.token(who)
     assert render.read_token(token) == who
+    # As it is in a link: nothing in it needs escaping there.
+    assert quote(token, safe="") == token
     other = render.token(uuid.uuid4())
     for wrong in (
         "",
         "x",
         token[:-1],
         token.upper(),
-        f"{who.hex}.{other.rpartition('.')[2]}",
+        f"{token[:70]}{other[70:]}",
         f"{token} ",
+        # Sealed by this site, for something else.
+        crypto.seal(who.hex),
+        crypto.seal(f"review-stop;{who.hex}"),
     ):
         assert render.read_token(wrong) is None
     assert render.headers("https://site.test", token) == {

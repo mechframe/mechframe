@@ -166,6 +166,51 @@ async def test_the_most_a_day_and_a_run_s_batch(
     assert await _states(db) == {"asked": 5}
 
 
+@pytest.mark.parametrize("per_day", [1, 50, 161, 500])
+def test_a_day_s_most_always_fits_in_half_of_its_hours(per_day: int) -> None:
+    """Or Ask them all, which fills each day, would fall behind until the last are held again."""
+    each = sending.batch(Settings(per_day=per_day))
+    runs = sending.WINDOW * sending.RUNS
+    assert each * runs // 2 >= per_day
+    assert each >= sending.BATCH
+
+
+async def test_one_added_as_another_was_asked_is_let_go(
+    db: AsyncSession, staff: uuid.UUID, at: At, queued: Queued, heard: Heard
+) -> None:
+    """Two people adding the same customer, and one pressing Ask now between the
+    other's look and their save: the list's own rules let both in."""
+
+    async def both() -> tuple[ReviewRequest, ReviewRequest]:
+        first = await _add(db, staff, at)
+        await sending.ask_now(db, first.id, by=staff)
+        made = await service._insert(
+            db,
+            {
+                "name": "Dana",
+                "email": first.email,
+                "email_normal": first.email_normal,
+                "done_on": first.done_on,
+                "due_on": first.due_on,
+                "source": service.STAFF,
+            },
+        )
+        await db.commit()
+        assert made is not None
+        return first, await service.get(db, made)
+
+    first, second = await both()
+    with pytest.raises(Problem) as refused:
+        await sending.ask_now(db, second.id, by=staff)
+    assert refused.value.code == "review-requests.asked_lately"
+    assert refused.value.detail.startswith("They were asked on March 10, 2027.")
+    at.forward(days=3)
+    assert await _run(db) == 0
+    assert len(queued.to(first.email)) == 1
+    assert heard.skips == [("review-requests.review_request", first.email, "asked_lately")]
+    assert await _states(db) == {"asked": 1}
+
+
 async def test_one_reminder_when_the_owner_wants_one(
     db: AsyncSession, staff: uuid.UUID, at: At, queued: Queued, chosen: dict[str, Any]
 ) -> None:

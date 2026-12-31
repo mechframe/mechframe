@@ -16,4 +16,5 @@ EMAILS: dict[str, email.Template] = {}
 
 EMAIL_SKIPS: dict[str, str] = {
     "stopped": "This address is on the don't-ask list.",
+    "asked_lately": "They were asked less than 180 days ago.",
 }

@@ -171,7 +171,8 @@ export default function ReviewSettings() {
           form.set("remind", on);
         }}
       />
-      {remind ? (
+      {/* Shown with reminders off too while its number isn't one the site takes, or nobody could see what to put right. */}
+      {remind || errors.remind_days ? (
         <Field label={LABELS.remind_days} hint="3 to 30, counted from the email." error={errors.remind_days}>
           <Whole
             value={values.remind_days}
