@@ -133,6 +133,12 @@ export const ICONS = {
       <path d="M10 11v5M14 11v5" />
     </>,
   ),
+  flag: line(
+    <>
+      <path d="M6 21V4" />
+      <path d="M6 4.5h12l-3 4 3 4H6" />
+    </>,
+  ),
   upload: line(
     <>
       <path d="M12 16V4" />

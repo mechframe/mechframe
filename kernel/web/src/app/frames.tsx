@@ -7,6 +7,7 @@
  * drawn in place of the frame's, and a page may run full bleed (`bleed: true`
  * on its route): `dev plans/contracts/site-frame.md`, decision 0048. A page
  * may draw a part after the footer (`AfterFooter`): `contracts/after-footer.md`.
+ * Staff's tools go over all of it (`site.tools`, decision 0160).
  *
  * The site frame holds no heading or paragraph of its own, so a page's words
  * are the only ones the parity test compares with the server's copy.
@@ -28,6 +29,7 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router";
 
 import { ColorSchemeButton } from "../scheme/ColorSchemeButton";
 import { useSession, useSignOut } from "../session/session";
+import { SiteTools } from "../slots/SiteTools";
 import { SLOT_LINKS, SLOT_LINKS_FRESH, SlotOutlet, useSlot } from "../slots/slots";
 import { useSite } from "../site/site";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
@@ -241,6 +243,7 @@ export function SiteFrame({ children }: { children?: ReactNode }) {
       </main>
       <Part given={frame?.footer} own={<FrameFooter />} where="The site's footer" />
       <div ref={setHolder} className="mf-after-footer" />
+      <SiteTools />
     </div>
   );
 }

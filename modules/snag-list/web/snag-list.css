@@ -1,0 +1,385 @@
+/* The Snag list (`dev plans/contracts/snag-list.md` §2), on the theme's tokens only: the tool
+   over the site's pages, then its admin page. The tool sits over whatever the site draws and
+   under the kit's notes (1000), so what's said of a press is seen. */
+
+.mf-snag {
+  position: relative;
+  z-index: 990;
+  color: var(--mf-color-text);
+  font: var(--mf-type-small);
+  letter-spacing: var(--mf-type-small-tracking);
+  text-align: start;
+}
+
+.mf-snag :is(h2, p, ol) {
+  margin: 0;
+}
+
+/* --- the flag -------------------------------------------------------------------------------- */
+
+.mf-snag-flag {
+  position: fixed;
+  inset-block-start: 50%;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mf-space-1);
+  box-sizing: border-box;
+  inline-size: 2.25rem;
+  min-block-size: 2.75rem;
+  padding: var(--mf-space-2) 0;
+  transform: translateY(-50%);
+  border: 1px solid var(--mf-color-border-control);
+  border-left: 0;
+  border-radius: 0 var(--mf-radius-control) var(--mf-radius-control) 0;
+  background: var(--mf-color-surface-raised);
+  box-shadow: var(--mf-shadow-lifted, var(--mf-shadow-e2, none));
+  color: var(--mf-color-text-strong);
+  cursor: pointer;
+}
+
+.mf-snag-flag:hover {
+  background: var(--mf-color-well);
+}
+
+.mf-snag-count {
+  font: var(--mf-type-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Words not saved yet: a dot, and the flag's name says so. */
+.mf-snag-unsaved {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: var(--mf-radius-full);
+  background: var(--mf-color-accent);
+}
+
+/* --- over the page --------------------------------------------------------------------------- */
+
+.mf-snag-layer,
+.mf-snag-glass {
+  position: fixed;
+  inset: 0;
+}
+
+.mf-snag-layer {
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mf-snag-glass {
+  cursor: crosshair;
+}
+
+.mf-snag-glass:focus-visible {
+  outline: 2px solid var(--mf-color-focus);
+  outline-offset: -2px;
+}
+
+/* The accent, with the surface's colour outside it, to be seen on any page. */
+.mf-snag-outline {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  border-radius: 2px;
+  outline: 2px solid var(--mf-color-accent);
+  box-shadow: 0 0 0 4px var(--mf-color-surface-raised);
+}
+
+.mf-snag-pin,
+.mf-snag-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-inline-size: 1.75rem;
+  block-size: 1.75rem;
+  padding: 0 var(--mf-space-1);
+  border: 2px solid var(--mf-color-accent);
+  border-radius: var(--mf-radius-full);
+  background: var(--mf-color-accent);
+  color: var(--mf-color-on-accent);
+  font: var(--mf-type-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.mf-snag-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  box-shadow: 0 0 0 2px var(--mf-color-surface-raised), var(--mf-shadow-lifted, var(--mf-shadow-e2, 0 0 transparent));
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* Fixed, and to be looked at: hollow. The panel says it in words. */
+.mf-snag-pin[data-state="check"],
+.mf-snag-number[data-state="check"] {
+  background: var(--mf-color-surface-raised);
+  color: var(--mf-color-text-strong);
+}
+
+.mf-snag-pin[data-shown] {
+  outline: 2px solid var(--mf-color-text-strong);
+  outline-offset: 2px;
+}
+
+/* --- the bar, while pointing ----------------------------------------------------------------- */
+
+.mf-snag-bar,
+.mf-snag-panel {
+  position: fixed;
+  box-sizing: border-box;
+  border: 1px solid var(--mf-color-border-control);
+  border-radius: var(--mf-radius-card);
+  background: var(--mf-color-surface-raised);
+  box-shadow: var(--mf-shadow-lifted, var(--mf-shadow-e4, none));
+}
+
+.mf-snag-bar {
+  bottom: var(--mf-space-4);
+  left: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-3);
+  inline-size: min(42rem, calc(100vw - 2 * var(--mf-space-4)));
+  padding: var(--mf-space-3) var(--mf-space-4);
+  transform: translateX(-50%);
+}
+
+.mf-snag-bar[data-up] {
+  top: var(--mf-space-4);
+  bottom: auto;
+}
+
+.mf-snag-bar-words {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+
+.mf-snag-strong {
+  color: var(--mf-color-text-strong);
+  font-weight: 600;
+}
+
+.mf-snag-keys {
+  color: var(--mf-color-text-muted);
+  font-weight: 400;
+}
+
+/* A phone has no keys to say. */
+@media (hover: none) {
+  .mf-snag-keys {
+    display: none;
+  }
+}
+
+.mf-snag-over {
+  overflow: hidden;
+  color: var(--mf-color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- the panel ------------------------------------------------------------------------------- */
+
+.mf-snag-panel {
+  inset-block-start: 50%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-4);
+  inline-size: min(22rem, calc(100vw - 2 * var(--mf-space-4)));
+  max-block-size: calc(100dvh - 2 * var(--mf-space-4));
+  padding: var(--mf-space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transform: translateY(-50%);
+}
+
+.mf-snag-panel[data-x="left"] {
+  left: var(--mf-space-4);
+}
+
+.mf-snag-panel[data-x="right"] {
+  right: var(--mf-space-4);
+}
+
+/* A phone's is the width of it, over the half that what's picked isn't in. */
+@media (max-width: 600px) {
+  .mf-snag-panel,
+  .mf-snag-panel[data-x] {
+    right: var(--mf-space-2);
+    left: var(--mf-space-2);
+    inline-size: auto;
+    max-block-size: 50dvh;
+    transform: none;
+  }
+
+  .mf-snag-panel[data-y="top"] {
+    inset-block: var(--mf-space-2) auto;
+  }
+
+  .mf-snag-panel[data-y="bottom"] {
+    inset-block: auto var(--mf-space-2);
+  }
+}
+
+.mf-snag-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-3);
+}
+
+.mf-snag-title {
+  color: var(--mf-color-text-strong);
+  font: var(--mf-type-section-title);
+  letter-spacing: var(--mf-type-section-title-tracking);
+}
+
+.mf-snag-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--mf-radius-sm);
+  background: none;
+  color: var(--mf-color-text-muted);
+  cursor: pointer;
+}
+
+.mf-snag-close:hover {
+  background: var(--mf-color-well);
+  color: var(--mf-color-text-strong);
+}
+
+.mf-snag-stack,
+.mf-snag-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-4);
+}
+
+.mf-snag-actions,
+.mf-snag-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+.mf-snag-picked {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-1);
+  overflow-wrap: anywhere;
+}
+
+.mf-snag-quiet {
+  color: var(--mf-color-text-muted);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.mf-snag-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  border-block-end: 1px solid var(--mf-color-border);
+  list-style: none;
+}
+
+.mf-snag-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-2);
+  padding-block: var(--mf-space-3);
+  border-block-start: 1px solid var(--mf-color-border);
+}
+
+.mf-snag-show {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--mf-space-2);
+  padding: var(--mf-space-1);
+  border: 0;
+  border-radius: var(--mf-radius-sm);
+  background: none;
+  color: var(--mf-color-text-strong);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.mf-snag-show:hover,
+.mf-snag-item[data-shown] .mf-snag-show {
+  background: var(--mf-color-well);
+}
+
+.mf-snag-words,
+.mf-snag-said {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.mf-snag-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--mf-space-2);
+}
+
+@media print {
+  .mf-snag {
+    display: none;
+  }
+}
+
+/* --- the admin page -------------------------------------------------------------------------- */
+
+.mf-snag-cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.mf-snag-row-actions {
+  justify-content: flex-end;
+}
+
+.mf-snag-empty,
+.mf-snag-said {
+  margin: 0;
+  color: var(--mf-color-text-muted);
+}
+
+.mf-snag-empty {
+  padding: var(--mf-space-5);
+}
+
+.mf-snag-more {
+  justify-self: start;
+}
+
+.mf-snag-text {
+  font-family: var(--mf-font-mono, monospace);
+}
+
+@media (max-width: 600px) {
+  .mf-snag-row-actions {
+    justify-content: flex-start;
+  }
+}

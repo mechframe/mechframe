@@ -321,6 +321,7 @@
           "admin.settings.section",
           "account.section",
           "site.footer",
+          "site.tools",
           "editor.tools",
           "prose.embed",
           "content.share",

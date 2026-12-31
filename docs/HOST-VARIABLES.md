@@ -587,6 +587,12 @@ Products with variants and stock, paid on Stripe's page through payments, and or
 
 No host variables of its own.
 
+### `snag-list` 0.1.0 (experimental)
+
+Staff press what's wrong on the live page and say why; the spot and the screen are kept as a list to work through.
+
+No host variables of its own.
+
 ### `social` 0.1.3 (experimental)
 
 Shares a published post, release or product to the site's social channels through Buffer, from its own admin page.

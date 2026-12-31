@@ -265,6 +265,11 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
             r"|\bMoved\([^\n]*\baway="
         ),
     },
+    "0.1.0-dev.34": {
+        "decision 0160, a tool over the site's pages, a browser in words and the flag": (
+            r"[\"']site\.tools[\"']|\bdevice_label\b|\bicon: \"flag\"|<Icon name=\"flag\""
+        ),
+    },
     "0.1.0-dev.35": {
         "decision 0161, a file a module makes": (
             r"\bMADE_FILES\b|\bserver_copy\.(Files|File|Alternate)\b"
@@ -301,6 +306,7 @@ BEFORE = {
     "0.1.0-dev.31": "0.1.0-dev.30",
     "0.1.0-dev.32": "0.1.0-dev.31",
     "0.1.0-dev.33": "0.1.0-dev.32",
+    "0.1.0-dev.34": "0.1.0-dev.33",
     "0.1.0-dev.35": "0.1.0-dev.34",
 }
 

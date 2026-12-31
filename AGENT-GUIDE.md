@@ -59,6 +59,7 @@ The five tools that write answer with a plan first and write only when called ag
 | Customers designing their own printed products | nothing yet: name it as a gap | `shop` alone |
 | Any money at all | `payments` | |
 | A buyer's bank takes a payment back: what it wants, by when, and the proof | `chargebacks`, with `payments` | |
+| Checking the site page by page: staff press what's wrong and say why, and a person or an agent works through the list | `snag-list` | |
 | Old links that still land: a site that replaces an older one, or pages that moved | `redirects`; a changed domain name, `OLD_SITE_HOSTS` | |
 | People following the site in a feed reader (RSS), or a site that had `/feed` on WordPress | `feeds` | `campaigns`, which is email |
 | Visual work by discipline | `portfolio` | `blog` |

@@ -617,6 +617,12 @@
       "says": "Two things for a site that replaces an older one, both off until used: the new Redirects module can say where an old address went, and OLD_SITE_HOSTS, a new setting on your host, sends the names your site used to have to the one it has now. Nothing changes until one of them is set up."
     },
     {
+      "id": "2026-12-31-kernel-site-tools",
+      "module": "kernel",
+      "touches": [],
+      "says": "A module can now put a tool for staff over the site's own pages. The first is the new Snag list, where staff press what's wrong on a page and say why. Nothing changes until a module that uses it is added, and visitors never see or download any of it."
+    },
+    {
       "id": "2026-12-31-kernel-made-files",
       "module": "kernel",
       "touches": [],
