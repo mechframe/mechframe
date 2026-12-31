@@ -10,7 +10,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 
-import { ApiProblem, failureWords } from "@/kernel";
+import { ApiProblem, SESSION_KEY, failureWords, type SessionUser } from "@/kernel";
 import { IMAGE_LIBRARY, imageTooLarge, uploadImage } from "@/modules/media/public";
 
 import { LIST, MAX_ADDED, PUBLIC_LIST, PUBLIC_ONE, PUBLIC_PHOTOS, api, oneKey, type AdminAlbumPage, type AdminPhotos } from "./api";
@@ -96,6 +96,33 @@ export function useUploads(album: string): Uploads {
   return useSyncExternalStore(watch, () => shown.get(album) ?? NONE);
 }
 
+/** Whose files these are, and what ends the watch for another account in the same tab. */
+let held: { account: string; client: QueryClient; end: () => void } | null = null;
+
+/** The files are the account's that picked them: once it's signed out nobody else sees them, or sends them. */
+function hold(queryClient: QueryClient): void {
+  const account = () => {
+    const user = queryClient.getQueryData<SessionUser | null>(SESSION_KEY);
+    return user === undefined ? undefined : (user?.id ?? "");
+  };
+  const now = account() ?? "";
+  if (held?.account === now && held.client === queryClient) return;
+  if (held && held.account !== now) letGo();
+  held?.end();
+  const end = queryClient.getQueryCache().subscribe(() => {
+    const is = account();
+    if (is === undefined || is === now) return;
+    held?.end();
+    held = null;
+    letGo();
+  });
+  held = { account: now, client: queryClient, end };
+}
+
+function letGo(): void {
+  for (const album of [...albums.keys()]) forget(album);
+}
+
 function failed(row: Row, why: string, again: boolean): void {
   row.state = "failed";
   row.why = why;
@@ -164,6 +191,7 @@ async function place(album: string, queryClient: QueryClient): Promise<void> {
 
 /** Sends `files` up and into `album`, after any that are still going. */
 export function upload(album: string, files: readonly File[], queryClient: QueryClient): void {
+  hold(queryClient);
   const before = albums.get(album) ?? [];
   // A new lot starts the count again, but for what still needs an answer.
   const kept = before.some(under) ? before : before.filter((row) => row.state === "failed");

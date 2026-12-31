@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { ApiProblem, Button, Dialog, Field, Input, TextArea, failureWords, useSession } from "@/kernel";
 import { IMAGE_LIBRARY, Picture as Shown, describeImage, useImage, type Image } from "@/modules/media/public";
 
-import { DESCRIBE, MAX_ALT, MAX_CAPTION, api, oneKey, type AdminAlbumPage, type AdminPhoto } from "../api";
+import { DESCRIBE, MAX_ALT, MAX_CAPTION, UPLOAD, api, oneKey, type AdminAlbumPage, type AdminPhoto } from "../api";
 import { change, siteChanged } from "../uploads";
 
 export type PhotoDialogProps = {
@@ -28,7 +28,8 @@ const altOf = (picture: Pick<Image, "alt" | "decorative"> | null | undefined) =>
 export function PhotoDialog({ album, photo, isCover, returnTo, onShow, onMove, onRemove, onClose }: PhotoDialogProps) {
   const session = useSession();
   const queryClient = useQueryClient();
-  const describes = session.status === "signed-in" && session.can(DESCRIBE) && photo.picture !== null;
+  // It's read from the library before it's changed, and the library is read by those who may upload.
+  const describes = session.status === "signed-in" && session.can(DESCRIBE) && session.can(UPLOAD) && photo.picture !== null;
   const image = useImage(describes ? photo.image_id : "");
   const [at, setAt] = useState(photo.id);
   const [caption, setCaption] = useState(photo.caption);
@@ -153,6 +154,8 @@ export function PhotoDialog({ album, photo, isCover, returnTo, onShow, onMove, o
             ref={field}
             value={caption}
             maxLength={MAX_CAPTION}
+            // Not `disabled`: the focus stays, and what's typed while it saves would be lost.
+            readOnly={busy}
             onChange={(event) => {
               setCaption(event.target.value);
             }}
@@ -164,6 +167,7 @@ export function PhotoDialog({ album, photo, isCover, returnTo, onShow, onMove, o
               value={alt}
               rows={2}
               maxLength={MAX_ALT}
+              readOnly={busy}
               onChange={(event) => {
                 setAlt(event.target.value);
               }}

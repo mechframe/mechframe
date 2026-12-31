@@ -4,7 +4,7 @@
 // either side load ahead. Nothing slides for someone who asked for less motion.
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 
-import { Button, Dialog, useToast } from "@/kernel";
+import { Button, Dialog, LoadError, useToast } from "@/kernel";
 import { Picture as Shown } from "@/modules/media/public";
 
 import { photoName, type GalleryPhoto } from "../api";
@@ -22,12 +22,15 @@ export type ViewerProps = {
   index: number;
   hasMore: boolean;
   loading: boolean;
-  /** The last ask for more photos didn't go through. */
-  failed: boolean;
+  /** Why the last ask for more photos didn't go through; null when it did. */
+  error: Error | null;
   onShow: (id: string) => void;
   onMore: () => void;
   onClose: () => void;
 };
+
+/** Whether less motion was asked for: a swipe then changes the photo without dragging it along. */
+const still = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** The width a photo is drawn at: the window's, or what its shape leaves of the height. */
 function sizesOf({ picture }: GalleryPhoto): string {
@@ -47,11 +50,12 @@ function useAhead(photos: readonly (GalleryPhoto | undefined)[]) {
   }, [before, after]);
 }
 
-export function Viewer({ title, count, photos, index, hasMore, loading, failed, onShow, onMore, onClose }: ViewerProps) {
+export function Viewer({ title, count, photos, index, hasMore, loading, error, onShow, onMore, onClose }: ViewerProps) {
   const toast = useToast();
   const photo = photos[index];
   const previous = photos[index - 1];
-  const next = photos[index + 1];
+  // While a link's own photo is still being read there's no next one: 0 would be the album's first.
+  const next = index < 0 ? undefined : photos[index + 1];
   // Next was asked for at the last photo read: shown once it's here.
   const awaited = useRef(false);
   // End was pressed with photos still to be read: they're read, then the last is shown.
@@ -77,7 +81,7 @@ export function Viewer({ title, count, photos, index, hasMore, loading, failed, 
   // After every draw, as each page that comes may leave another to read.
   useEffect(() => {
     if (!ending.current || loading) return;
-    if (hasMore && !failed) {
+    if (hasMore && !error) {
       onMore();
       return;
     }
@@ -88,6 +92,7 @@ export function Viewer({ title, count, photos, index, hasMore, loading, failed, 
 
   function forward() {
     ending.current = false;
+    if (index < 0) return;
     if (next) onShow(next.id);
     else if (hasMore) {
       awaited.current = true;
@@ -146,7 +151,7 @@ export function Viewer({ title, count, photos, index, hasMore, loading, failed, 
     from.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
   }
   function drag(event: PointerEvent) {
-    if (from.current?.id === event.pointerId) setSlid(event.clientX - from.current.x);
+    if (from.current?.id === event.pointerId && !still()) setSlid(event.clientX - from.current.x);
   }
   function up(event: PointerEvent) {
     const start = from.current;
@@ -204,13 +209,15 @@ export function Viewer({ title, count, photos, index, hasMore, loading, failed, 
             <p className="mf-galleries-hint">Loading…</p>
           )}
         </div>
+        {/* The page's own note is behind this window, out of reach. */}
+        {error ? <LoadError what="The next photos" error={error} onRetry={onMore} inline /> : null}
         <div className="mf-galleries-viewer-foot">
           {/* Never `disabled`: at an end the focus would fall off the button that got there. */}
           <Button icon="chevron-right" className="mf-galleries-viewer-previous" aria-disabled={!previous} onClick={back}>
             Previous
           </Button>
           <p className="mf-galleries-viewer-caption">{photo?.caption}</p>
-          <Button icon="chevron-right" className="mf-galleries-viewer-next" aria-disabled={!next && !hasMore} onClick={forward}>
+          <Button icon="chevron-right" className="mf-galleries-viewer-next" aria-disabled={index < 0 || (!next && !hasMore)} onClick={forward}>
             Next
           </Button>
         </div>

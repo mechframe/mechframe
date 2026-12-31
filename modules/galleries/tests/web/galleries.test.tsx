@@ -10,7 +10,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiProblem } from "@/kernel";
+import { ApiProblem, SESSION_KEY } from "@/kernel";
 import { renderApp, testUser } from "@/kernel/testing";
 import { uploadImage } from "@/modules/media/public";
 
@@ -301,6 +301,46 @@ describe("the site's pages", () => {
     expect(router.state.location.pathname).toBe("/photos/summer-show");
   });
 
+  it("doesn't drag the photo along a swipe for someone who asked for less motion", async () => {
+    routed({ [`${PUBLIC}/summer-show`]: { status: 200, body: live([shown(1), shown(2)]) } });
+    renderApp({ path: `/photos/summer-show?photo=${uuid(2, 1)}`, modules });
+    await screen.findByText("1 of 2");
+    const image = within(screen.getByRole("dialog")).getByRole("img");
+    const at = { pointerId: 7, pointerType: "touch", isPrimary: true, clientY: 300 };
+    const begin = () => {
+      fireEvent.pointerDown(image, { ...at, clientX: 300 });
+      fireEvent.pointerMove(image, { ...at, clientX: 220 });
+    };
+    begin();
+    expect(image).toHaveStyle({ transform: "translateX(-80px)" });
+    fireEvent.pointerCancel(image, at);
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduced-motion"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    begin();
+    expect(image.style.transform).toBe("");
+    fireEvent.pointerUp(image, { ...at, clientX: 220 });
+    expect(await screen.findByText("2 of 2")).toBeInTheDocument();
+  });
+
+  it("keeps to a link's photo when Next is pressed before it's read", async () => {
+    let answer: () => void = () => undefined;
+    const waits = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    routed({
+      [`${PUBLIC}/summer-show`]: { status: 200, body: live([shown(1), shown(2)], { count: 4, photos: { items: [shown(1), shown(2)], next_cursor: "2" } }) },
+      [`${PUBLIC}/summer-show/photos`]: async () => {
+        await waits;
+        return { status: 200, body: { items: [shown(3), shown(4)], next_cursor: null } };
+      },
+    });
+    renderApp({ path: `/photos/summer-show?photo=${uuid(2, 3)}`, modules });
+    const next = await screen.findByRole("button", { name: "Next" });
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(next);
+    answer();
+    expect(await screen.findByText("3 of 4")).toBeInTheDocument();
+  });
+
   it("goes to the album's last photo with End, however many are still to be read", async () => {
     const user = userEvent.setup();
     const pages = [
@@ -315,7 +355,7 @@ describe("the site's pages", () => {
     });
     renderApp({ path: `/photos/summer-show?photo=${uuid(2, 1)}`, modules });
     expect(await screen.findByText("1 of 5")).toBeInTheDocument();
-    await screen.findByRole("button", { name: "Try again", hidden: true });
+    await within(await screen.findByRole("dialog")).findByRole("button", { name: "Try again" });
     expect(reads).toBe(1);
     await user.keyboard("{End}");
     expect(await screen.findByText("5 of 5")).toBeInTheDocument();
@@ -330,7 +370,7 @@ describe("the site's pages", () => {
       [`${PUBLIC}/summer-show/photos`]: () => ((reads += 1), problem(500, "kernel.failed", "That didn't work.")),
     });
     renderApp({ path: `/photos/summer-show?photo=${uuid(2, 1)}`, modules });
-    await screen.findByRole("button", { name: "Try again", hidden: true });
+    await within(await screen.findByRole("dialog")).findByRole("button", { name: "Try again" });
     await user.keyboard("{End}");
     await waitFor(() => {
       expect(reads).toBe(2);
@@ -508,6 +548,30 @@ describe("photos going up", () => {
     const after = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(after);
     expect(after.defaultPrevented).toBe(false);
+  });
+
+  it("forgets the files once another account is signed in: it neither sees them nor sends them", async () => {
+    const server = album([]);
+    const up = library();
+    const sent = routed({ ...server.answers });
+    const { queryClient } = open();
+    await userEvent.upload(await screen.findByLabelText("Photos to upload"), [1, 2, 3, 4].map((number) => file(`IMG_${String(number)}.jpg`)));
+    await up.land("IMG_1.jpg", problem(503, "kernel.failed", "The library is busy. Try again."));
+    expect(await screen.findByRole("button", { name: "Try again: IMG_1.jpg" })).toBeInTheDocument();
+    vi.mocked(uploadImage).mockClear();
+    act(() => {
+      queryClient.setQueryData(SESSION_KEY, { ...editor, id: uuid(9, 2) });
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("list", { name: "Photos that didn't go up" })).not.toBeInTheDocument();
+    });
+    await up.land("IMG_2.jpg");
+    await up.land("IMG_3.jpg");
+    expect(uploadImage).not.toHaveBeenCalled();
+    expect(sent.some((each) => each.method === "POST")).toBe(false);
+    const leaving = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(false);
   });
 
   it("says when a file was in the album already", async () => {
@@ -691,14 +755,60 @@ describe("an album's photos", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("holds the words still while they save, as what's typed then would be lost", async () => {
+    const user = userEvent.setup();
+    const server = album([photo(1, { caption: "c1" }), photo(2, { caption: "c2" })]);
+    let through: () => void = () => undefined;
+    const saved = server.answers[`PATCH ${ONE}/photos/${uuid(2, 1)}`] as (request: Request) => Promise<Answer>;
+    routed({
+      ...server.answers,
+      [`GET ${LIBRARY}/${uuid(5, 1)}`]: { status: 200, body: { ...picture(1), filename: "x.jpg", version: 1 } },
+      [`PATCH ${ONE}/photos/${uuid(2, 1)}`]: async (request) => {
+        await new Promise<void>((resolve) => {
+          through = resolve;
+        });
+        return saved(request);
+      },
+    });
+    open();
+    await user.click(await screen.findByRole("button", { name: "Photo 1, the cover: c1" }));
+    const dialog = screen.getByRole("dialog");
+    const caption = within(dialog).getByLabelText("Caption");
+    await user.type(caption, " more{Enter}");
+    expect(caption).toHaveAttribute("readonly");
+    expect(within(dialog).getByLabelText("Alt text")).toHaveAttribute("readonly");
+    expect(caption).toHaveFocus();
+    await user.type(caption, " and more");
+    expect(caption).toHaveValue("c1 more");
+    through();
+    expect(await within(dialog).findByRole("heading", { name: "Photo 2 of 2" })).toBeInTheDocument();
+    expect(caption).not.toHaveAttribute("readonly");
+    expect(server.kept.photos[0]?.caption).toBe("c1 more");
+  });
+
+  it("keeps what's typed about a photo when taking it off is refused", async () => {
+    const user = userEvent.setup();
+    const server = album([photo(1, { caption: "c1" }), photo(2, { caption: "c2" })]);
+    routed({ ...server.answers, [`POST ${ONE}/photos/remove`]: problem(422, "galleries.last_photos", "An album on the site keeps at least one photo.") });
+    open();
+    await user.click(await screen.findByRole("button", { name: "Photo 1, the cover: c1" }));
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Caption"), " more");
+    await user.click(within(dialog).getByRole("button", { name: "Remove from the album" }));
+    expect(await screen.findByText("An album on the site keeps at least one photo.")).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog")).getByLabelText("Caption")).toHaveValue("c1 more");
+  });
+
   it("makes a photo the cover, moves it and takes it off, from the photo itself", async () => {
     const user = userEvent.setup();
     const server = album([1, 2, 3].map((number) => photo(number, { caption: `c${String(number)}` })));
     routed({ ...server.answers });
     renderApp({ path: `/admin/galleries/${ID}`, session: testUser({ ...editor, permissions: ["galleries.album.manage"] }), modules });
-    // Someone who may not upload picks from the library alone, and leaves alt text to those who may.
+    // Someone who may not upload may not read the library either: no way in from here, and no alt text.
+    const second = await screen.findByRole("button", { name: "Photo 2: c2" });
     expect(screen.queryByRole("button", { name: "Upload photos" })).not.toBeInTheDocument();
-    await user.click(await screen.findByRole("button", { name: "Photo 2: c2" }));
+    expect(screen.queryByRole("button", { name: "From the library" })).not.toBeInTheDocument();
+    await user.click(second);
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).queryByLabelText("Alt text")).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Make it the cover" }));

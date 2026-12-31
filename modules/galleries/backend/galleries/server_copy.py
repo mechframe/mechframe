@@ -39,7 +39,12 @@ def _excerpt(words: str) -> str:
 
 
 def _paragraphs(words: str) -> list[server_copy.Html]:
-    return [server_copy.p(each.strip()) for each in words.split("\n\n") if each.strip()]
+    """A paragraph for each blank line, its own line breaks kept, as the page draws them."""
+    return [
+        server_copy.cleaned(f"<p>{'<br>'.join(escape(each.strip()).splitlines())}</p>")
+        for each in words.split("\n\n")
+        if each.strip()
+    ]
 
 
 def _lead(site: server_copy.Identity) -> str:
@@ -66,11 +71,13 @@ def _said(photo: Mapping[str, Any]) -> str:
     return alt or photo["caption"]
 
 
-def _figure(photo: Mapping[str, Any]) -> server_copy.Html:
+def _figure(photo: Mapping[str, Any], count: int) -> server_copy.Html:
+    """The photo and its caption; one with no words of its own is said by its place, as on the page."""
     picture = photo["picture"]
+    said = _said(photo) or f"Photo {photo['number']} of {count}"
     caption = f"<figcaption>{escape(photo['caption'])}</figcaption>" if photo["caption"] else ""
     return server_copy.cleaned(
-        f'<figure><img src="{escape(picture["url"])}" alt="{escape(_said(photo))}" '
+        f'<figure><img src="{escape(picture["url"])}" alt="{escape(said)}" '
         f'width="{picture["width"]}" height="{picture["height"]}">{caption}</figure>'
     )
 
@@ -114,7 +121,7 @@ class AlbumPages(server_copy.Pages):
                 _line(shown, album),
                 *_paragraphs(album.about),
                 server_copy.p(f"Photos by {album.credit}") if album.credit else "",
-                *(_figure(photo) for photo in photos),
+                *(_figure(photo, shown["count"]) for photo in photos),
                 server_copy.p(server_copy.link("All the albums", service.PHOTOS)),
             ),
             data=(gallery,),

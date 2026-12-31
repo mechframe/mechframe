@@ -155,7 +155,7 @@ async def test_an_albums_page_has_its_words_and_each_photo_in_words(db: AsyncSes
         title="Open <day>",
         place="The north field",
         credit="Sam",
-        about="Four hundred people.\n\nOne goat.",
+        about="Four hundred people.\n<i>Two</i> bands.\n\nOne goat.",
     )
     by = await make_person(db)
     images = [
@@ -173,13 +173,16 @@ async def test_an_albums_page_has_its_words_and_each_photo_in_words(db: AsyncSes
         '<p><time datetime="2026-07-04">July 4, 2026</time> · The north field · 3 photos</p>'
         in words
     )
-    assert "<p>Four hundred people.</p><p>One goat.</p><p>Photos by Sam</p>" in words
+    assert (
+        "<p>Four hundred people.<br>&lt;i&gt;Two&lt;/i&gt; bands.</p>"
+        "<p>One goat.</p><p>Photos by Sam</p>" in words
+    )
     assert words.count("<img ") == 3
     assert 'alt="A &quot;red&quot; barn"' in words
     assert "<figcaption>The barn, &lt;early&gt;</figcaption>" in words
     assert 'alt="The gate"' in words, "a photo with no alt text is said by its caption"
-    assert 'alt=""' in words, "and one with neither says nothing, not its file's name"
-    assert page.description == "Four hundred people. One goat."
+    assert 'alt="Photo 3 of 3"' in words, "and one with neither by its place, as on the page"
+    assert page.description == "Four hundred people. <i>Two</i> bands. One goat."
     assert page.image is not None
     (gallery,) = page.data
     assert gallery["@type"] == "ImageGallery"

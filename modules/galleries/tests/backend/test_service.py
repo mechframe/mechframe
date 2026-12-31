@@ -148,6 +148,26 @@ async def test_photos_go_on_the_end_in_the_order_given_each_once(db: AsyncSessio
     assert len(await uses(db, album)) == 3
 
 
+async def test_an_image_deleted_while_its_added_is_said_as_one_the_library_lacks(
+    db: AsyncSession, database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    album, by = await make(db), await make_person(db)
+    going = await make_image(db)
+    await db.commit()
+    look = service.media.pictures
+
+    async def then_deleted(session: AsyncSession, image_ids: Any) -> Any:
+        found = await look(session, image_ids)
+        async with database.sessions() as other:
+            await other.execute(text("DELETE FROM media_image WHERE id = :id"), {"id": going})
+            await other.commit()
+        return found
+
+    monkeypatch.setattr(service.media, "pictures", then_deleted)
+    said = await problem(service.add_photos(db, album.id, [str(going)], by=by))
+    assert (said.code, said.status) == ("galleries.image_not_found", 422)
+
+
 async def test_an_image_the_library_lacks_adds_nothing(db: AsyncSession) -> None:
     album, by = await make(db), await make_person(db)
     held = str(await make_image(db))
