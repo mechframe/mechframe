@@ -1,0 +1,172 @@
+/* Download codes (`dev plans/contracts/download-codes.md` §2), on the theme's tokens only. */
+
+/* --- the site: /code ----------------------------------------------------------------------- */
+
+.mf-codes,
+.mf-codes-form,
+.mf-codes-admin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-4);
+  overflow-wrap: anywhere;
+}
+
+.mf-codes,
+.mf-codes-admin {
+  gap: var(--mf-space-6);
+}
+
+.mf-codes {
+  max-inline-size: 40rem;
+}
+
+.mf-codes h1,
+.mf-codes p,
+.mf-codes-form p,
+.mf-codes-admin p {
+  margin: 0;
+}
+
+.mf-codes-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-2);
+}
+
+.mf-codes > .mf-codes-form {
+  max-inline-size: 24rem;
+  justify-items: start;
+}
+
+.mf-codes > .mf-codes-form > .mf-field {
+  inline-size: 100%;
+}
+
+/* A code, as it's printed: letters as wide as each other, so two are easy to compare. */
+.mf-codes-box,
+.mf-codes-code {
+  font-family: var(--mf-font-mono);
+  letter-spacing: 0.04em;
+}
+
+.mf-codes-box {
+  text-transform: uppercase;
+}
+
+.mf-codes-code {
+  color: var(--mf-color-text-strong);
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.mf-codes-whole {
+  white-space: nowrap;
+}
+
+.mf-codes-files,
+.mf-codes-chosen,
+.mf-codes-ways {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-codes-file,
+.mf-codes-chosen > li,
+.mf-codes-ways > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mf-space-2) var(--mf-space-4);
+  padding-block: var(--mf-space-4);
+  border-block-end: 1px solid var(--mf-color-border);
+}
+
+.mf-codes-chosen > li {
+  padding-block: var(--mf-space-2);
+}
+
+.mf-codes-file:first-child,
+.mf-codes-ways > li:first-child {
+  padding-block-start: 0;
+}
+
+.mf-codes-file:last-child,
+.mf-codes-ways > li:last-child {
+  padding-block-end: 0;
+  border-block-end: 0;
+}
+
+.mf-codes-problem {
+  grid-column: 1 / -1;
+  color: var(--mf-color-danger);
+}
+
+.mf-codes-words {
+  display: grid;
+  gap: var(--mf-space-1);
+  min-inline-size: 0;
+}
+
+.mf-codes-name {
+  color: var(--mf-color-text-strong);
+  font-weight: 600;
+}
+
+.mf-codes-quiet {
+  color: var(--mf-color-text-muted);
+  font-weight: 400;
+}
+
+/* --- the admin ----------------------------------------------------------------------------- */
+
+.mf-codes-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-2);
+}
+
+.mf-codes-buttons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2);
+}
+
+.mf-codes-look {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mf-space-3);
+}
+
+.mf-codes-look > .mf-field {
+  flex: 0 1 20rem;
+  min-inline-size: 0;
+}
+
+.mf-codes-found {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-3);
+  margin-block-start: var(--mf-space-4);
+}
+
+.mf-codes-found ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.mf-codes-shared {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--mf-space-4);
+}
+
+@media (width <= 600px) {
+  .mf-codes-shared,
+  .mf-codes-ways > li {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+}

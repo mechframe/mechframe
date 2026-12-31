@@ -27,7 +27,7 @@ from sqlalchemy import func, select, text, update
 from kernel import Database, Problem, entitlements
 from kernel.config import reset_config
 
-from .conftest import a_file, paid
+from .conftest import a_file, an_account, paid
 
 pytestmark = pytest.mark.db
 
@@ -266,4 +266,66 @@ async def test_the_proof_of_a_sale_is_what_was_fetched_and_when(
         found = await PROOF(db, source)
         assert found is not None
         assert found.used[0].words.endswith(" was asked for and given 2 times, the last")
+        await db.rollback()
+
+
+async def test_a_module_gives_files_without_selling_them(
+    database: Database, installed: None
+) -> None:
+    """`public.py`'s, as download-codes calls them (decision 0163)."""
+    from downloads import public as downloads
+
+    song, art = await a_file(database, "Song"), await a_file(database, "Art")
+    gone, source = uuid.uuid4(), f"probe.gift:{uuid.uuid4()}"
+    async with database.sessions() as db:
+        # Once each, whatever it's asked again, and one that's gone is left out.
+        assert await downloads.give(db, source, [song, song, gone], uses=2, name="A gift") == 1
+        assert await downloads.give(db, source, [song, art], uses=9) == 1
+        await db.commit()
+        given = await downloads.given(db, source)
+        assert [(each["title"], each["uses_left"]) for each in given] == [("Art", 9), ("Song", 2)]
+        with pytest.raises(Problem) as elsewhere:
+            await downloads.link(db, "probe.gift:other", song)
+        assert elsewhere.value.code == "downloads.file_not_found"
+
+        # An account that comes later has it as its own; another can't take it.
+        ada = await an_account(database, f"ada-{uuid.uuid4().hex[:8]}@example.test")
+        ben = await an_account(database, f"ben-{uuid.uuid4().hex[:8]}@example.test")
+        await downloads.own(db, source, ada)
+        await downloads.own(db, source, ben)
+        await db.commit()
+        assert await service.holds(db, entitlements.Subject(ada, None), song)
+        assert not await service.holds(db, entitlements.Subject(ben, None), song)
+        mine = await service.mine(db, entitlements.Subject(ada, None))
+        assert {each["order_number"] for each in mine["items"]} == {None}
+
+        # What's revoked stays so.
+        await db.execute(
+            update(Grant)
+            .where(Grant.source == source, Grant.file_id == art)
+            .values(revoked_at=func.now())
+        )
+        assert await downloads.allow_more(db, source, 3) == 1
+        left = {each["title"]: each["uses_left"] for each in await downloads.given(db, source)}
+        assert left == {"Art": 9, "Song": 5}
+        with pytest.raises(Problem) as revoked:
+            await downloads.link(db, source, art)
+        assert revoked.value.code == "downloads.revoked"
+        await db.rollback()
+
+
+async def test_what_was_given_and_ran_out_isnt_on_the_dashboard(
+    database: Database, installed: None
+) -> None:
+    from downloads import public as downloads
+
+    file_id, source = await a_file(database), f"probe.gift:{uuid.uuid4()}"
+    async with database.sessions() as db:
+        await db.execute(update(Grant).where(Grant.uses_left == 0).values(uses_left=1))
+        await downloads.give(db, source, [file_id], uses=1)
+        spent = update(Grant).where(Grant.file_id == file_id)
+        await db.execute(spent.values(uses_left=0, used_at=func.now()))
+        assert await service.used_up_item(db) is None
+        await db.execute(spent.values(order_number=7))
+        assert await service.used_up_item(db) is not None
         await db.rollback()

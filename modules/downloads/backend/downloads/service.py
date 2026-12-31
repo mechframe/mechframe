@@ -21,6 +21,12 @@ decision 0153) its grants stand and download nothing: 409 `downloads.held`, by
 the account and by the key, with no use spent. They open again by themselves
 when that's over; a bank can change its mind, so nothing is revoked.
 
+**Given by another module** (`public.py`, decision 0163). A module that hands
+out files without selling them, as `download-codes` does for a printed code,
+gives a grant from a source of its own and opens it by that source: no key is
+emailed, and no order is named. The rest is a purchase's: the account's list,
+staff's, more uses, a revoke, the export and the erasure.
+
 **Links.** A grant's own link spends one use, in the request's transaction,
 under the grant's row lock, checked again there (409 `downloads.used_up`):
 two requests for the last use can't both have it. An owner, staff holding
@@ -390,7 +396,7 @@ async def delete_file(db: AsyncSession, file_id: uuid.UUID, *, by: uuid.UUID) ->
     if uses or grants:
         where = [use.label for use in uses]
         if grants:
-            where.append(f"bought {grants} time{'' if grants == 1 else 's'}")
+            where.append(f"bought or given {grants} time{'' if grants == 1 else 's'}")
         raise Problem(
             "downloads.in_use",
             409,
@@ -591,6 +597,101 @@ def _held_back() -> Problem:
     return Problem("downloads.held", 409, ON_HOLD)
 
 
+# --- given by another module (`public.py`, decision 0163) ---------------------------------------
+
+
+async def give(
+    db: AsyncSession,
+    source: str,
+    file_ids: Sequence[uuid.UUID],
+    *,
+    uses: int,
+    name: str = "",
+    user_id: uuid.UUID | None = None,
+) -> int:
+    """A grant of each file from `source`, once: a file it has given already
+    keeps what's left of it, and one that's gone is left out. Answers how many
+    it made."""
+    await _lock_source(db, source)
+    there = set(await db.scalars(select(File.id).where(File.id.in_(file_ids))))
+    now = clock.now()
+    made = 0
+    for ident in dict.fromkeys(file_ids):
+        if ident not in there:
+            continue
+        inserted = await db.scalar(
+            insert(Grant)
+            .values(
+                id=uuid.uuid4(),
+                file_id=ident,
+                source=source,
+                user_id=user_id,
+                name=name.strip()[:MAX_NAME] or None,
+                uses_left=uses,
+                uses=0,
+                # Nobody is told a key: the source is how it's opened.
+                key_hash=_new_key()[1],
+                created_at=now,
+            )
+            .on_conflict_do_nothing(index_elements=["file_id", "source"])
+            .returning(Grant.id)
+        )
+        made += inserted is not None
+    return made
+
+
+async def given(db: AsyncSession, source: str) -> list[dict[str, Any]]:
+    """Each file `source` gives and what's left of it, by title."""
+    rows = await db.execute(
+        select(Grant, File)
+        .join(File, File.id == Grant.file_id)
+        .where(Grant.source == source)
+        .order_by(File.title, File.id)
+    )
+    return [
+        {
+            "file_id": str(file.id),
+            "title": file.title,
+            "kind": kind_of(file.content_type),
+            "bytes": file.bytes,
+            "uses": grant.uses,
+            "uses_left": grant.uses_left,
+            "revoked": grant.revoked_at is not None,
+        }
+        for grant, file in rows
+    ]
+
+
+async def given_link(db: AsyncSession, source: str, file_id: uuid.UUID) -> dict[str, Any]:
+    """A link for one file `source` gives, spending one use as an emailed key's does."""
+    grant = await db.scalar(
+        select(Grant).where(Grant.source == source, Grant.file_id == file_id).with_for_update()
+    )
+    if grant is None:
+        raise _file_not_found()
+    return await _spend_one(db, grant, await get_file(db, grant.file_id))
+
+
+async def allow_more(db: AsyncSession, source: str, uses: int) -> int:
+    """`uses` more downloads of each file `source` gives, as staff's Allow more; what was
+    revoked stays so. Answers how many files."""
+    grants = await db.scalars(
+        select(Grant).where(Grant.source == source, Grant.revoked_at.is_(None)).with_for_update()
+    )
+    changed = 0
+    for grant in grants:
+        grant.uses_left = min(grant.uses_left + uses, MAX_USES)
+        changed += 1
+    return changed
+
+
+async def own(db: AsyncSession, source: str, user_id: uuid.UUID) -> None:
+    """What `source` gave to a guest is this account's from now on."""
+    await db.execute(
+        update(Grant).where(Grant.source == source, Grant.user_id.is_(None)).values(user_id=user_id)
+    )
+
+
 def _theirs(subject: entitlements.Subject) -> list[sa.ColumnElement[bool]]:
     """Whose grants: the account's, and its confirmed address's."""
     found: list[sa.ColumnElement[bool]] = []
@@ -751,6 +852,11 @@ async def key_link(db: AsyncSession, key: str) -> dict[str, Any]:
     `downloads.held` while the buyer's bank has the payment, 409
     `downloads.used_up` with none left."""
     grant, file = await by_key(db, key, lock=True)
+    return await _spend_one(db, grant, file)
+
+
+async def _spend_one(db: AsyncSession, grant: Grant, file: File) -> dict[str, Any]:
+    """One use of `grant`, whose row the caller has locked, and its link."""
     if grant.revoked_at is not None:
         raise Problem("downloads.revoked", 410, REVOKED)
     if await _is_held(db, grant):
@@ -1013,14 +1119,21 @@ async def save_rules(
 
 
 async def used_up_item(db: AsyncSession) -> attention.Item | None:
-    """Grants that used all their downloads lately: "Someone used all their downloads"."""
+    """Purchases that used all their downloads lately: "Someone used all their downloads".
+    What another module gave is left out: a printed code is meant to run out."""
     since = clock.now() - timedelta(days=USED_UP_DAYS)
+    lately = (
+        Grant.uses_left == 0,
+        Grant.revoked_at.is_(None),
+        Grant.used_at >= since,
+        Grant.order_number.is_not(None),
+    )
     rows = (
         await db.execute(
             select(Grant, File.title, _people.c.display_name, _people.c.email)
             .join(File, File.id == Grant.file_id)
             .outerjoin(_people, _people.c.id == Grant.user_id)
-            .where(Grant.uses_left == 0, Grant.revoked_at.is_(None), Grant.used_at >= since)
+            .where(*lately)
             .order_by(Grant.used_at.desc(), Grant.id)
             .limit(2)
         )
@@ -1039,11 +1152,7 @@ async def used_up_item(db: AsyncSession) -> attention.Item | None:
             to=f"{ADMIN_PAGE}?grant={grant.id}",
             permission=MANAGE_ACCESS,
         )
-    count = await db.scalar(
-        select(func.count())
-        .select_from(Grant)
-        .where(Grant.uses_left == 0, Grant.revoked_at.is_(None), Grant.used_at >= since)
-    )
+    count = await db.scalar(select(func.count()).select_from(Grant).where(*lately))
     return attention.Item(
         key="downloads.used_up",
         tone="info",

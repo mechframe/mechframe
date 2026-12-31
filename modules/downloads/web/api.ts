@@ -66,11 +66,17 @@ const KINDS: Record<MyDownload["kind"], string> = {
   file: "File",
 };
 
-/** "Video, 1.2 GB. Bought March 3, 2026, order 1001.", as the Downloads board writes it. */
+/** "Video, 1.2 GB": what a file is and how big. */
+export function kindAndSize(item: Pick<MyDownload, "kind" | "bytes">): string {
+  return `${KINDS[item.kind]}, ${size(item.bytes)}`;
+}
+
+/** "Video, 1.2 GB. Bought March 3, 2026, order 1001.", as the Downloads board writes it. One given
+ *  by another module, such as a printed code's, has no order: "Yours since March 3, 2026." */
 export function described(item: Pick<MyDownload, "kind" | "bytes" | "bought_at" | "order_number">, locale?: string): string {
   const day = new Date(item.bought_at).toLocaleDateString(locale ?? "en-US", { month: "long", day: "numeric", year: "numeric" });
-  const order = item.order_number === null ? "" : `, order ${String(item.order_number)}`;
-  return `${KINDS[item.kind]}, ${size(item.bytes)}. Bought ${day}${order}.`;
+  const got = item.order_number === null ? `Yours since ${day}` : `Bought ${day}, order ${String(item.order_number)}`;
+  return `${kindAndSize(item)}. ${got}.`;
 }
 
 /** What a purchase says to its buyer while their bank looks into the payment (decision 0153). */

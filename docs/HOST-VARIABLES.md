@@ -362,7 +362,13 @@ A site's guides: Markdown files kept with its code, drawn at /docs with a side m
 
 No host variables of its own.
 
-### `downloads` 0.1.14 (experimental)
+### `download-codes` 0.1.0 (experimental)
+
+A code printed on a CD, a tag or a card: whoever has it gets the files, with no account.
+
+No host variables of its own.
+
+### `downloads` 0.1.15 (experimental)
 
 Private files bought through shop or granted, downloaded by short signed links, a few times each.
 

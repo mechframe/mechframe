@@ -59,6 +59,7 @@ The five tools that write answer with a plan first and write only when called ag
 | Customers designing their own printed products | nothing yet: name it as a gap | `shop` alone |
 | Any money at all | `payments` | |
 | A buyer's bank takes a payment back: what it wants, by when, and the proof | `chargebacks`, with `payments` | |
+| Files for whoever has a printed code: on a CD, a shirt's tag, a card at a show | `download-codes`, with `downloads` | `shop`, which is for selling on the site |
 | Old links that still land: a site that replaces an older one, or pages that moved | `redirects`; a changed domain name, `OLD_SITE_HOSTS` | |
 | Visual work by discipline | `portfolio` | `blog` |
 | Many photos from one event or job, uploaded at once and looked through full screen | `galleries` | `portfolio` |

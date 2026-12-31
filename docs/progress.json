@@ -288,7 +288,7 @@
         {"name": "gift-cards", "status": "todo"},
         {"name": "loyalty", "status": "todo"},
         {"name": "product-feeds", "status": "todo"},
-        {"name": "download-codes", "status": "todo"},
+        {"name": "download-codes", "status": "done", "prs": [382], "decisions": ["0163"], "note": "Rated Must by the owner, 2026-12-30, and picked to be built next, 2026-12-31 (dev plans/contracts/download-codes.md): a code on a CD, a tag or a card, and whoever has it gets the files, with no account. With it downloads 0.1.15, which hands files out for other modules. On no site yet"},
         {"name": "stock-room", "status": "todo"},
         {"name": "auctions", "status": "todo"}
       ]

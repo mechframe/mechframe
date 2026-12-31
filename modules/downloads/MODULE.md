@@ -16,6 +16,8 @@ Delivers files: private files in the bucket, granted to whoever bought them thro
 
 **Staff.** Marketplace › Downloads, for staff holding `downloads.file.manage` or `downloads.access.manage`, each card drawn for its own (decision 0097), drawn to VM Website's board: Purchases (who bought what, the order, the downloads used and left, the last download) with Allow more, Resend links and Revoke; Files with Add file and Delete; and Rules. The Dashboard says "Someone used all their downloads" for two weeks after it happens. On shop's Orders (shop 0.1.1 or later, which draws the slot `shop.order.actions`, decision 0089), a paid order with nothing to ship that delivers a file offers "Resend download links" beside Refund, to staff holding `downloads.access.manage`: each of the order's purchases not revoked is mailed again with a new key.
 
+**Given, not sold** (0.1.15, decision 0163). Another module may hand files out from a source of its own, as `download-codes` does for a printed code (`public.py`'s `give`). It's a purchase in every way but two: no key is emailed, and no order is named, so the account says "Yours since March 3, 2026" and staff read "Not sold". One that runs out isn't on the Dashboard: a code is meant to.
+
 ## Use when / avoid when
 
 - Use when: a site sells files through shop: music, video, books, sample packs.
@@ -58,7 +60,8 @@ A site that draws its own account Downloads page from `useMyDownloads` leaves do
 ## Extension points
 
 - A module that grants files (memberships, a course): give `GRANTS` for `downloads.file` (hook 9); a person it grants downloads by `POST /files/{file_id}/link` and spends no use.
-- Backend `public.py`: `Options`, `key_page()`.
+- A module that hands files out a few times each without selling them (`download-codes`): list `downloads` in `requires` and call `public.py`: `give(db, source, file_ids, uses=, name=, user_id=)`, once a file for a source; `given(db, source)`; `link(db, source, file_id)`, which spends one; `allow_more(db, source, uses)`; `own(db, source, user_id)`; `in_account(db)`. None commits. Name the source `<module>.<thing>:<id>`.
+- Backend `public.py`, for a site: `Options`, `key_page()`.
 - Web `public.ts`, as above.
 
 ## Known limits

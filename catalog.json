@@ -266,9 +266,34 @@
       "conflicts": []
     },
     {
+      "id": "download-codes",
+      "name": "Download codes",
+      "version": "0.1.0",
+      "status": "experimental",
+      "category": "commerce",
+      "summary": "A code printed on a CD, a tag or a card: whoever has it gets the files, with no account.",
+      "use_when": [
+        "Something sold by hand, a CD, a tape, a shirt or a book, comes with files too",
+        "Files go to a room full of people: a card at a show, a code on a flyer, a thank-you in a package",
+        "Each code should work for one person, or one code for only so many"
+      ],
+      "avoid_when": [
+        "The files are sold on the site: shop and downloads deliver them by email",
+        "Anyone may have them: link them from a page",
+        "You want a code that takes money off an order: that's a discount, not a download"
+      ],
+      "requires": {
+        "kernel": "^0.1.0-dev.33",
+        "modules": {
+          "downloads": "^0.1.15"
+        }
+      },
+      "conflicts": []
+    },
+    {
       "id": "downloads",
       "name": "Downloads",
-      "version": "0.1.14",
+      "version": "0.1.15",
       "status": "experimental",
       "category": "commerce",
       "summary": "Private files bought through shop or granted, downloaded by short signed links, a few times each.",

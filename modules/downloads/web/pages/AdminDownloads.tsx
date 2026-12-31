@@ -57,6 +57,9 @@ function day(at: string): string {
   return new Date(at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 }
 
+/** Another module's, such as a printed code's: nobody bought it, so no link was ever emailed. */
+const wasGiven = (grant: AdminGrant): boolean => grant.order_number === null;
+
 function used(grant: AdminGrant): string {
   return `${String(grant.uses)} of ${String(grant.uses + grant.uses_left)} used`;
 }
@@ -138,7 +141,7 @@ function Actions({ grant, actions, onRevoke }: { grant: AdminGrant; actions: Gra
         <Button disabled={busy} onClick={() => void actions.allowMore(grant)}>
           Allow more
         </Button>
-      ) : (
+      ) : wasGiven(grant) ? null : (
         <Button disabled={busy} onClick={() => void actions.resend(grant)}>
           Resend links
         </Button>
@@ -181,7 +184,7 @@ function Purchases({ perPurchase }: { perPurchase: number }) {
       cell: (grant) => (
         <span className="mf-downloads-who">
           <span className="mf-downloads-strong">{grant.customer}</span>
-          <span className="mf-downloads-sub">{grant.member ? "Member" : "Guest, by email"}</span>
+          <span className="mf-downloads-sub">{grant.member ? "Member" : wasGiven(grant) ? "Not sold, and no account" : "Guest, by email"}</span>
         </span>
       ),
     },
@@ -199,7 +202,7 @@ function Purchases({ perPurchase }: { perPurchase: number }) {
       cell: (grant) => <Actions grant={grant} actions={actions} onRevoke={setRevoking} />,
     },
   ];
-  const usedUp = grants.find((grant) => grant.uses_left <= 0 && !grant.revoked && !grant.held);
+  const usedUp = grants.find((grant) => grant.uses_left <= 0 && !grant.revoked && !grant.held && !wasGiven(grant));
   return (
     <>
       {usedUp ? <UsedUp grant={usedUp} actions={actions} /> : null}

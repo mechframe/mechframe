@@ -9,8 +9,8 @@ Updated 2026-12-30, `main` at `f9de81f2`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 21 | 2 | 0 | 140 | 0 | 3 | █░░░░░░░░░ 12% (21 of 166) |
-| Everything | 79 | 2 | 1 | 141 | 0 | 5 | ███░░░░░░░ 34% (79 of 228) |
+| After v1.0 | 22 | 2 | 0 | 139 | 0 | 3 | █░░░░░░░░░ 13% (22 of 166) |
+| Everything | 80 | 2 | 1 | 140 | 0 | 5 | ███░░░░░░░ 35% (80 of 228) |
 
 ## MechFrame v1.0
 
@@ -254,7 +254,7 @@ docs/plans/module-roadmap.md
 | made-it | To do |  |  |  |
 | kitchen-converter | To do |  |  |  |
 
-### Wave 2a: sell more · 1 of 17 done
+### Wave 2a: sell more · 2 of 17 done
 
 docs/plans/module-roadmap.md
 
@@ -274,7 +274,7 @@ docs/plans/module-roadmap.md
 | gift-cards | To do |  |  |  |
 | loyalty | To do |  |  |  |
 | product-feeds | To do |  |  |  |
-| download-codes | To do |  |  |  |
+| download-codes | Done | [#382](https://github.com/mechframe/mechframe/pull/382) | [0163](decisions/0163-download-codes.md) | Rated Must by the owner, 2026-12-30, and picked to be built next, 2026-12-31 (dev plans/contracts/download-codes.md): a code on a CD, a tag or a card, and whoever has it gets the files, with no account. With it downloads 0.1.15, which hands files out for other modules. On no site yet |
 | stock-room | To do |  |  |  |
 | auctions | To do |  |  |  |
 

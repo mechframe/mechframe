@@ -444,6 +444,14 @@ _SEED = [
     "('shop.order:00000000-0000-0000-0000-0000000000f4', now())",
     "INSERT INTO downloads_forgotten (id, user_id, digest, erased_at) VALUES "
     "('00000000-0000-0000-0000-0000000000d5', :user, repeat('c', 64), now())",
+    "INSERT INTO download_codes_batch (id, name, note, files, shared, uses, version, created_by, "
+    "created_at, updated_at) VALUES ('00000000-0000-0000-0000-0000000000dc', 'Tour CD', '', '[]', "
+    "false, 5, 1, :user, now(), now())",
+    "INSERT INTO download_codes_code (id, batch_id, number, digest, sealed, places, taken) VALUES "
+    "('00000000-0000-0000-0000-0000000000dd', '00000000-0000-0000-0000-0000000000dc', 1, 'x', "
+    "'sealed', 1, 1)",
+    "INSERT INTO download_codes_claim (id, code_id, user_id, opened_at) VALUES "
+    "(gen_random_uuid(), '00000000-0000-0000-0000-0000000000dd', :user, now())",
     "INSERT INTO licensing_work (id, version, slug, title, bpm, key, owner_id, created_at, "
     "updated_at, status) VALUES ('00000000-0000-0000-0000-0000000000c1', 1, "
     "'night-drive', 'Night Drive', 92, 'A minor', :user, now(), now(), 'draft')",

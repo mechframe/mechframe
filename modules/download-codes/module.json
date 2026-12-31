@@ -1,0 +1,75 @@
+{
+  "id": "download-codes",
+  "name": "Download codes",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "commerce",
+  "summary": "A code printed on a CD, a tag or a card: whoever has it gets the files, with no account.",
+  "use_when": [
+    "Something sold by hand, a CD, a tape, a shirt or a book, comes with files too",
+    "Files go to a room full of people: a card at a show, a code on a flyer, a thank-you in a package",
+    "Each code should work for one person, or one code for only so many"
+  ],
+  "avoid_when": [
+    "The files are sold on the site: shop and downloads deliver them by email",
+    "Anyone may have them: link them from a page",
+    "You want a code that takes money off an order: that's a discount, not a download"
+  ],
+  "requires": {
+    "kernel": "^0.1.0-dev.33",
+    "modules": {
+      "downloads": "^0.1.15"
+    }
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "download-codes.batch.manage",
+      "description": "Make codes that give files away, print them, look one up and stop them",
+      "default_roles": [
+        "admin"
+      ]
+    }
+  ],
+  "settings": [],
+  "env": [],
+  "routes": {
+    "api": "/api/download-codes",
+    "public": [
+      "/code"
+    ],
+    "member": [],
+    "admin": [
+      "/admin/download-codes"
+    ]
+  },
+  "tables": [
+    "download_codes_batch",
+    "download_codes_code",
+    "download_codes_claim"
+  ],
+  "events": {
+    "emits": [],
+    "listens": []
+  },
+  "slots": [
+    "nav.admin"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [],
+  "notifications": [],
+  "vocabularies": [],
+  "content_types": [],
+  "grants": [],
+  "data_hooks": {
+    "export": true,
+    "delete": true
+  },
+  "source": {
+    "from": "new (dev plans/contracts/download-codes.md, 2026-12-31)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}

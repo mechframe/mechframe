@@ -1,5 +1,13 @@
 # Changelog: downloads
 
+## 0.1.15
+
+- Added: another module may give files out without selling them (`public.py`'s `give`, `given`, `link`, `allow_more`, `own` and `in_account`, decision 0163). `download-codes` does, for a code printed on a card. What's given is a purchase in every way but two: no key is emailed, and no order is named.
+- Added: `kindAndSize` in `public.ts`, "Video, 1.2 GB".
+- Changed: a file nobody bought says "Yours since March 3, 2026" in the account, and "Not sold" to staff, with no links to send again. A file that can't be deleted says it was "bought or given" so many times.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. On a site with nothing given, only those last words differ.
+- Tests: given once whatever it's asked, an account's from then on, more allowed and nothing back that was revoked, and off the Dashboard.
+
 ## 0.1.14
 
 - Added: **a purchase whose buyer's bank took the money back waits** (shop's `shop.order.held`, decision 0153). Its links answer 409 `downloads.held`, in the account and by the emailed key, no download is spent, and staff see On hold. It opens again by itself if the bank decides for the owner, with the downloads it had left. A file bought again since opens by that purchase.

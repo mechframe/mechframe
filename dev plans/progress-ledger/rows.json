@@ -1870,11 +1870,11 @@
    "gate": "",
    "step_order": 15,
    "step": "download-codes",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "done",
+   "status_label": "Done",
+   "prs": "#382",
+   "decisions": "0163",
+   "note": "Rated Must by the owner, 2026-12-30, and picked to be built next, 2026-12-31 (dev plans/contracts/download-codes.md): a code on a CD, a tag or a card, and whoever has it gets the files, with no account. With it downloads 0.1.15, which hands files out for other modules. On no site yet"
   },
   {
    "milestone": "After v1.0",

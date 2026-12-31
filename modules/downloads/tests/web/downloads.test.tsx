@@ -118,6 +118,8 @@ describe("the words", () => {
     expect(size(900)).toBe("900 bytes");
     expect(size(48 * 1024 ** 2)).toBe("48 MB");
     expect(size(1.25 * 1024 ** 3)).toBe("1.3 GB");
+    // Given by another module, such as a printed code: nobody bought it.
+    expect(described({ kind: "audio", bytes: 2048, bought_at: BOUGHT, order_number: null })).toMatch(/^Audio, 2\.0 KB\. Yours since [A-Z][a-z]+ \d+, \d{4}\.$/);
     expect(described({ kind: "video", bytes: 1.25 * 1024 ** 3, bought_at: BOUGHT, order_number: 1001 })).toBe(
       "Video, 1.3 GB. Bought March 3, 2026, order 1001.",
     );
@@ -626,6 +628,23 @@ describe("Marketplace › Downloads", () => {
 
   // CodeRabbit on #221: a save's new version reconciles the Rules into the card as it
   // stands, so a field being typed in while an earlier save finishes keeps its words.
+  it("says a file nobody bought wasn't sold, with no links to send again and no warning when it runs out", async () => {
+    const given = { ...grant(1), customer: "A code for the CD", email: null, order_number: null };
+    const items = [given, { ...given, id: grant(2).id, uses: 5, uses_left: 0 }];
+    serve({
+      "GET /api/downloads/admin/grants": { status: 200, body: { items, next_cursor: null } },
+      "GET /api/downloads/admin/files": { status: 200, body: { items: [], next_cursor: null } },
+      "GET /api/downloads/admin/rules": { status: 200, body: rules },
+    });
+    renderWithKernel(<AdminDownloads />, { session: staff });
+    const [row, out] = await screen.findAllByRole("row", { name: /A code for the CD/ });
+    expect(row).toHaveTextContent("Not sold, and no account");
+    expect(within(row as HTMLElement).queryByRole("button", { name: "Resend links" })).not.toBeInTheDocument();
+    expect(within(row as HTMLElement).getByRole("button", { name: "Revoke" })).toBeInTheDocument();
+    expect(within(out as HTMLElement).getByRole("button", { name: "Allow more" })).toBeInTheDocument();
+    expect(screen.queryByText("Someone used all their downloads")).not.toBeInTheDocument();
+  });
+
   it("keeps a Rule being typed in when another one's save comes back", async () => {
     serve({
       "GET /api/downloads/admin/rules": [
