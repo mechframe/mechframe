@@ -83,6 +83,7 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 | `one-shot-form-guard` | For any form an outsider reads once and can't be corrected (a bank, a court, a grant, a tax office): fills it from what the system recorded, shows each part as it will be sent, keeps what's missing for the person alone, and leaves the last press to them, with a test that nothing ever sends it | 2026-12-30 | No. Done by hand for `chargebacks` |
 | `real-finger-tests` | Proving a touch gesture in a browser test: touches sent through Chromium itself (CDP `Input.dispatchTouchEvent`), so its scrolling, `touch-action` and `pointercancel` are the real ones, where a made-up event passes on code no finger can work | 2026-12-31 | No. Done by hand for `SortList` |
 | `move-a-site-no-lost-links` | Moves any site to new addresses without losing its links: every address the old one had (its sitemap, the web archive, the search console's export, the server's log), each matched to where it is now, the ones with no match for a person to say, a list ready to paste, and a check after the switch that each one lands in one move | 2026-12-31 | No. `redirects` takes the list it makes |
+| `open-hours-right-everywhere` | Checks that a business's hours say the same thing wherever people read them: its site, the JSON-LD on it, its Google, Apple and Facebook listings, and its voicemail; lists what differs, with the holidays ahead that none of them answer, and the words to paste into each | 2026-12-31 | No. `hours` does the site's half |
 
 ## Dropped
 

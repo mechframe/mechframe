@@ -1,0 +1,241 @@
+/* Hours (`dev plans/contracts/hours.md` §2), on the theme's tokens only. */
+
+/* --- the site: the page, and the parts for a site's own ----------------------------------- */
+
+.mf-hours {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-6);
+  max-inline-size: 42rem;
+  overflow-wrap: anywhere;
+}
+
+.mf-hours h1,
+.mf-hours h2,
+.mf-hours p {
+  margin: 0;
+}
+
+.mf-hours section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-3);
+}
+
+.mf-hours-top {
+  display: grid;
+  gap: var(--mf-space-2);
+}
+
+.mf-hours-now {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--mf-space-2);
+  margin: 0;
+  color: var(--mf-color-text-strong);
+}
+
+.mf-hours-dot {
+  flex: none;
+  inline-size: 0.625em;
+  block-size: 0.625em;
+  border: 2px solid var(--mf-color-text-muted);
+  border-radius: 50%;
+}
+
+/* Filled when it's open: the words say it too. */
+.mf-hours-now--open .mf-hours-dot {
+  border-color: var(--mf-color-success);
+  background: var(--mf-color-success);
+}
+
+.mf-hours-lines {
+  margin: 0;
+}
+
+.mf-hours-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--mf-space-1) var(--mf-space-5);
+  padding-block: var(--mf-space-3);
+  border-block-end: 1px solid var(--mf-color-border);
+}
+
+.mf-hours-line dt {
+  color: var(--mf-color-text-strong);
+}
+
+.mf-hours-line dd {
+  margin: 0;
+  text-align: end;
+}
+
+.mf-hours-line--today {
+  font-weight: 700;
+}
+
+.mf-hours-today {
+  color: var(--mf-color-text-muted);
+  font-weight: 400;
+}
+
+.mf-hours-quiet {
+  margin: 0;
+  color: var(--mf-color-text-muted);
+}
+
+.mf-hours-line .mf-hours-quiet {
+  display: block;
+}
+
+.mf-hours-place {
+  display: grid;
+  justify-items: start;
+  gap: var(--mf-space-2);
+  font-style: normal;
+}
+
+/* --- the admin ----------------------------------------------------------------------------- */
+
+.mf-hours-admin,
+.mf-hours-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-6);
+  overflow-wrap: anywhere;
+}
+
+.mf-hours-form {
+  gap: var(--mf-space-4);
+}
+
+.mf-hours-group {
+  display: grid;
+  gap: var(--mf-space-2);
+}
+
+/* A card's own parts, one under another. */
+.mf-hours-admin .mf-hours-days + .mf-field,
+.mf-hours-admin .mf-hours-words + .mf-button,
+.mf-hours-ask + * {
+  margin-block-start: var(--mf-space-4);
+}
+
+.mf-hours-why {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mf-space-3);
+}
+
+.mf-hours-why > .mf-field {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+}
+
+.mf-hours-days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-hours-day,
+.mf-hours-asked {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: var(--mf-space-2) var(--mf-space-4);
+  padding-block: var(--mf-space-3);
+  border-block-end: 1px solid var(--mf-color-border);
+}
+
+.mf-hours-asked {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.mf-hours-name {
+  color: var(--mf-color-text-strong);
+  font-weight: 600;
+}
+
+.mf-hours-day > .mf-hours-name {
+  padding-block-start: var(--mf-space-2);
+}
+
+.mf-hours-write,
+.mf-hours-stretch,
+.mf-hours-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2) var(--mf-space-3);
+}
+
+.mf-hours-write {
+  align-items: flex-start;
+}
+
+.mf-hours-write > .mf-select-box {
+  inline-size: 10rem;
+}
+
+.mf-hours-write > .mf-button {
+  align-self: center;
+}
+
+.mf-hours-write > .mf-field-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.mf-hours-stretches {
+  display: grid;
+  justify-items: start;
+  gap: var(--mf-space-2);
+}
+
+.mf-hours-stretch .mf-input {
+  flex: 0 1 8.5rem;
+  inline-size: 8.5rem;
+  min-inline-size: 0;
+}
+
+.mf-hours-words {
+  display: grid;
+  gap: var(--mf-space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.mf-hours-words .mf-hours-quiet {
+  font-weight: 400;
+}
+
+.mf-hours-heading {
+  margin: 0;
+  color: var(--mf-color-text-strong);
+  font: inherit;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .mf-hours-day,
+  .mf-hours-asked {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mf-hours-day > .mf-hours-name {
+    padding-block-start: 0;
+  }
+
+  /* From and to on one line, and what else can be done under them. */
+  .mf-hours-stretch .mf-input {
+    flex: 1 1 6.5rem;
+    inline-size: 6.5rem;
+  }
+
+  .mf-hours-stretch > .mf-button {
+    margin-inline-end: auto;
+  }
+}

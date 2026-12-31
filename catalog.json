@@ -386,6 +386,29 @@
       "conflicts": []
     },
     {
+      "id": "hours",
+      "name": "Hours",
+      "version": "0.1.0",
+      "status": "experimental",
+      "category": "content",
+      "summary": "When a place is open, with holidays and a closed-today switch, for people and for search engines.",
+      "use_when": [
+        "A shop, studio, cafe or office people come to, or call",
+        "People need to know if it's open now, on a holiday, or when the day doesn't go to plan",
+        "It should show its hours in search results and in AI answers"
+      ],
+      "avoid_when": [
+        "The business is only online, or open whenever people ask",
+        "You want people to book a time: that's booking",
+        "There are several places, each with hours of its own: that's locations"
+      ],
+      "requires": {
+        "kernel": "^0.1.0-dev.33",
+        "modules": {}
+      },
+      "conflicts": []
+    },
+    {
       "id": "licensing",
       "name": "Licensing",
       "version": "0.1.7",

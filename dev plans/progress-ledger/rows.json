@@ -2752,11 +2752,11 @@
    "gate": "",
    "step_order": 11,
    "step": "hours",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "done",
+   "status_label": "Done",
+   "prs": "#380",
+   "decisions": "0162",
+   "note": "Rated Must by the owner, 2026-12-30, and picked to be built next, 2026-12-31 (dev plans/contracts/hours.md): when a place is open, this minute, on holidays and on the day that doesn't go to plan, for people and for search engines, in the place's own time zone. On no site yet"
   },
   {
    "milestone": "After v1.0",

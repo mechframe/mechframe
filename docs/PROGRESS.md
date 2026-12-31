@@ -9,8 +9,8 @@ Updated 2026-12-30, `main` at `f9de81f2`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 21 | 2 | 0 | 140 | 0 | 3 | █░░░░░░░░░ 12% (21 of 166) |
-| Everything | 79 | 2 | 1 | 141 | 0 | 5 | ███░░░░░░░ 34% (79 of 228) |
+| After v1.0 | 22 | 2 | 0 | 139 | 0 | 3 | █░░░░░░░░░ 13% (22 of 166) |
+| Everything | 80 | 2 | 1 | 140 | 0 | 5 | ███░░░░░░░ 35% (80 of 228) |
 
 ## MechFrame v1.0
 
@@ -349,7 +349,7 @@ docs/plans/module-roadmap.md
 | approvals | To do |  |  |  |
 | claims-check | To do |  |  |  |
 
-### Wave 3b: service businesses · 1 of 12 done
+### Wave 3b: service businesses · 2 of 12 done
 
 docs/plans/module-roadmap.md
 
@@ -365,7 +365,7 @@ docs/plans/module-roadmap.md
 | estimator | To do |  |  |  |
 | review-requests | Done | [#371](https://github.com/mechframe/mechframe/pull/371) | [0152](decisions/0152-review-requests.md) | Rated a must by the owner, 2026-12-29, and brought forward without google-business (dev plans/contracts/review-requests.md): one email asking a customer for a review a few days after the work is done, the same for everybody. Nothing goes out until a site's owner switches it on. On no site yet |
 | cook-mode | To do |  |  |  |
-| hours | To do |  |  |  |
+| hours | Done | [#380](https://github.com/mechframe/mechframe/pull/380) | [0162](decisions/0162-hours.md) | Rated Must by the owner, 2026-12-30, and picked to be built next, 2026-12-31 (dev plans/contracts/hours.md): when a place is open, this minute, on holidays and on the day that doesn't go to plan, for people and for search engines, in the place's own time zone. On no site yet |
 | services | To do |  |  |  |
 
 ### Wave 4: software products · 1 of 14 done

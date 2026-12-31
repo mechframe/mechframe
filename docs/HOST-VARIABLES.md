@@ -407,6 +407,21 @@ Photo albums by event: a whole shoot uploaded at once, put in order, captioned, 
 
 No host variables of its own.
 
+### `hours` 0.1.0 (experimental)
+
+When a place is open, with holidays and a closed-today switch, for people and for search engines.
+
+No host variables of its own.
+
+Set in the site's admin on Hours, not on the host (Admin → Settings can't save them):
+
+| Setting | Type | Default | What it's for |
+| --- | --- | --- | --- |
+| `zone` | string | blank | The place's time zone, such as America/New_York; changed on Hours alone |
+| `week` | json | `[]` | The usual hours of each day, Monday first; changed on Hours alone |
+| `place` | json | a list (see the module's MODULE.md) | What kind of place it is, its address and its phone number; changed on Hours alone |
+| `holidays` | bool | `true` | Whether US holidays are asked about; changed on Hours alone |
+
 ### `licensing` 0.1.7 (experimental)
 
 Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.

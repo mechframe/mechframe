@@ -1,0 +1,1185 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Hours",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/hours": {
+      "get": {
+        "summary": "Hours",
+        "description": "When the place is open, for anyone: now, the week, the days coming up that\naren't like it, and where it is.",
+        "operationId": "hours_api_hours_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoursView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/hours/admin/hours": {
+      "get": {
+        "summary": "Admin",
+        "description": "What staff change, and what everybody sees of it.",
+        "operationId": "admin_api_hours_admin_hours_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoursAdmin"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Save",
+        "description": "Saves the parts that are sent, read at `version`: 422 `hours.not_usable`, by the\nday it's about (`week.4`), and 409 `kernel.settings_conflict` when someone else\nchanged the same part first.",
+        "operationId": "save_api_hours_admin_hours_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoursSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoursAdmin"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/hours/admin/today": {
+      "put": {
+        "summary": "Today",
+        "description": "Closes the place for the rest of its day, or opens it again: 409\n`hours.another_day` when `on` is over there, 409 `hours.not_set`.",
+        "operationId": "today_api_hours_admin_today_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TodaySave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoursAdmin"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/hours/admin/days": {
+      "post": {
+        "summary": "Add Day",
+        "description": "Adds a day, or a run of them, that isn't like the week: 422 `hours.not_usable`,\n409 `hours.day_taken`, 409 `hours.not_set`.",
+        "operationId": "add_day_api_hours_admin_days_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DaySave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoursAdmin"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/hours/admin/days/{day_id}": {
+      "put": {
+        "summary": "Change Day",
+        "description": "Changes one, read at `version`: 404 `hours.day_not_found`, 409 `hours.changed`,\n409 `hours.day_taken`, 422 `hours.not_usable`.",
+        "operationId": "change_day_api_hours_admin_days__day_id__put",
+        "parameters": [
+          {
+            "name": "day_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Day Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DayChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoursAdmin"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove Day",
+        "description": "Takes one away: 404 `hours.day_not_found`.",
+        "operationId": "remove_day_api_hours_admin_days__day_id__delete",
+        "parameters": [
+          {
+            "name": "day_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Day Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoursAdmin"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ComingDay": {
+        "properties": {
+          "first": {
+            "type": "string",
+            "title": "First"
+          },
+          "last": {
+            "type": "string",
+            "title": "Last"
+          },
+          "when": {
+            "type": "string",
+            "title": "When"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "words": {
+            "type": "string",
+            "title": "Words"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "first",
+          "last",
+          "when",
+          "name",
+          "words",
+          "note"
+        ],
+        "title": "ComingDay"
+      },
+      "DayChange": {
+        "properties": {
+          "first": {
+            "type": "string",
+            "format": "date",
+            "title": "First"
+          },
+          "last": {
+            "type": "string",
+            "format": "date",
+            "title": "Last"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "closed",
+              "hours",
+              "usual"
+            ],
+            "title": "Kind"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/Stretch"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Hours",
+            "default": []
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name",
+            "default": ""
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Note",
+            "default": ""
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "first",
+          "last",
+          "kind",
+          "version"
+        ],
+        "title": "DayChange"
+      },
+      "DaySave": {
+        "properties": {
+          "first": {
+            "type": "string",
+            "format": "date",
+            "title": "First"
+          },
+          "last": {
+            "type": "string",
+            "format": "date",
+            "title": "Last"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "closed",
+              "hours",
+              "usual"
+            ],
+            "title": "Kind"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/Stretch"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Hours",
+            "default": []
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name",
+            "default": ""
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "first",
+          "last",
+          "kind"
+        ],
+        "title": "DaySave"
+      },
+      "DayView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "first": {
+            "type": "string",
+            "title": "First"
+          },
+          "last": {
+            "type": "string",
+            "title": "Last"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "closed",
+              "hours",
+              "usual"
+            ],
+            "title": "Kind"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/StretchView"
+            },
+            "type": "array",
+            "title": "Hours"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "when": {
+            "type": "string",
+            "title": "When"
+          },
+          "words": {
+            "type": "string",
+            "title": "Words"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "first",
+          "last",
+          "kind",
+          "hours",
+          "name",
+          "note",
+          "when",
+          "words",
+          "version"
+        ],
+        "title": "DayView"
+      },
+      "HolidayView": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "on": {
+            "type": "string",
+            "title": "On"
+          },
+          "when": {
+            "type": "string",
+            "title": "When"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "on",
+          "when"
+        ],
+        "title": "HolidayView"
+      },
+      "HoursAdmin": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "week": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/StretchView"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Week"
+          },
+          "place": {
+            "$ref": "#/components/schemas/PlaceFields"
+          },
+          "holidays": {
+            "type": "boolean",
+            "title": "Holidays"
+          },
+          "shown": {
+            "$ref": "#/components/schemas/HoursView"
+          },
+          "today": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TodayView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayView"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "ask": {
+            "items": {
+              "$ref": "#/components/schemas/HolidayView"
+            },
+            "type": "array",
+            "title": "Ask"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "zone",
+          "week",
+          "place",
+          "holidays",
+          "shown",
+          "today",
+          "days",
+          "ask"
+        ],
+        "title": "HoursAdmin"
+      },
+      "HoursSave": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Version"
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "$ref": "#/components/schemas/Stretch"
+                  },
+                  "type": "array",
+                  "maxItems": 5
+                },
+                "type": "array",
+                "maxItems": 7,
+                "minItems": 7
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holidays": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holidays"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "HoursSave",
+        "description": "What changed: a part left out stays as it is."
+      },
+      "HoursView": {
+        "properties": {
+          "set": {
+            "type": "boolean",
+            "title": "Set"
+          },
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NowView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "week": {
+            "items": {
+              "$ref": "#/components/schemas/WeekDay"
+            },
+            "type": "array",
+            "title": "Week"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/ComingDay"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "set",
+          "zone",
+          "summary",
+          "description",
+          "now",
+          "week",
+          "days",
+          "place"
+        ],
+        "title": "HoursView"
+      },
+      "NowView": {
+        "properties": {
+          "open": {
+            "type": "boolean",
+            "title": "Open"
+          },
+          "words": {
+            "type": "string",
+            "title": "Words"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "changes_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changes At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "open",
+          "words",
+          "note",
+          "changes_at"
+        ],
+        "title": "NowView"
+      },
+      "Place": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LocalBusiness",
+              "ArtGallery",
+              "AutoRepair",
+              "Bakery",
+              "BarOrPub",
+              "BeautySalon",
+              "BookStore",
+              "CafeOrCoffeeShop",
+              "ClothingStore",
+              "DaySpa",
+              "Florist",
+              "FoodEstablishment",
+              "HairSalon",
+              "HealthClub",
+              "MusicStore",
+              "NightClub",
+              "Restaurant",
+              "Store",
+              "TattooParlor"
+            ],
+            "title": "Kind",
+            "default": "LocalBusiness"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name",
+            "default": ""
+          },
+          "street": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Street",
+            "default": ""
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "City",
+            "default": ""
+          },
+          "region": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Region",
+            "default": ""
+          },
+          "postal_code": {
+            "type": "string",
+            "maxLength": 20,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Postal Code",
+            "default": ""
+          },
+          "country": {
+            "type": "string",
+            "pattern": "^([A-Z]{2})?$",
+            "title": "Country",
+            "default": "US"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Phone",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Place"
+      },
+      "PlaceFields": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LocalBusiness",
+              "ArtGallery",
+              "AutoRepair",
+              "Bakery",
+              "BarOrPub",
+              "BeautySalon",
+              "BookStore",
+              "CafeOrCoffeeShop",
+              "ClothingStore",
+              "DaySpa",
+              "Florist",
+              "FoodEstablishment",
+              "HairSalon",
+              "HealthClub",
+              "MusicStore",
+              "NightClub",
+              "Restaurant",
+              "Store",
+              "TattooParlor"
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "street": {
+            "type": "string",
+            "title": "Street"
+          },
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "region": {
+            "type": "string",
+            "title": "Region"
+          },
+          "postal_code": {
+            "type": "string",
+            "title": "Postal Code"
+          },
+          "country": {
+            "type": "string",
+            "title": "Country"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "street",
+          "city",
+          "region",
+          "postal_code",
+          "country",
+          "phone"
+        ],
+        "title": "PlaceFields"
+      },
+      "PlaceView": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          },
+          "phone_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Link"
+          },
+          "directions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Directions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "lines",
+          "phone",
+          "phone_link",
+          "directions"
+        ],
+        "title": "PlaceView"
+      },
+      "Problem": {
+        "title": "Problem",
+        "description": "RFC 9457 problem details (SPEC 7): `type` is `urn:mechframe:problem:<code>`, `code` is stable, and field errors are in `errors` by dotted path. Some problems carry more members, such as `retry_after`.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code"
+        ],
+        "additionalProperties": true
+      },
+      "Stretch": {
+        "properties": {
+          "opens": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "Opens"
+          },
+          "closes": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "Closes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "opens",
+          "closes"
+        ],
+        "title": "Stretch",
+        "description": "From one time to another, past midnight when it closes no later than it opens;\n00:00 to 00:00 is the whole day."
+      },
+      "StretchView": {
+        "properties": {
+          "opens": {
+            "type": "string",
+            "title": "Opens"
+          },
+          "closes": {
+            "type": "string",
+            "title": "Closes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "opens",
+          "closes"
+        ],
+        "title": "StretchView"
+      },
+      "TodaySave": {
+        "properties": {
+          "on": {
+            "type": "string",
+            "format": "date",
+            "title": "On"
+          },
+          "closed": {
+            "type": "boolean",
+            "title": "Closed"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "on",
+          "closed"
+        ],
+        "title": "TodaySave"
+      },
+      "TodayView": {
+        "properties": {
+          "on": {
+            "type": "string",
+            "title": "On"
+          },
+          "words": {
+            "type": "string",
+            "title": "Words"
+          },
+          "closed": {
+            "type": "boolean",
+            "title": "Closed"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "on",
+          "words",
+          "closed",
+          "note"
+        ],
+        "title": "TodayView"
+      },
+      "WeekDay": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "title": "Day"
+          },
+          "words": {
+            "type": "string",
+            "title": "Words"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/StretchView"
+            },
+            "type": "array",
+            "title": "Hours"
+          },
+          "today": {
+            "type": "boolean",
+            "title": "Today"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "day",
+          "words",
+          "hours",
+          "today"
+        ],
+        "title": "WeekDay"
+      }
+    }
+  }
+}
