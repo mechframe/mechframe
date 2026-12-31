@@ -5,6 +5,7 @@
 // phone's Menu opens the sidebar; each admin page answers (a smoke test); nothing scrolls
 // sideways at 390 px; the shell sits where the boards draw it; axe finds nothing serious in
 // either theme, a dialog or panel open too.
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { PASSWORD, THEMES, axe, makeUser, signInTo, theme } from "./support";
@@ -110,6 +111,14 @@ test("on a phone, Menu opens the sidebar and the next page shuts it", async ({ p
   await expect(page).toHaveURL(/\/admin\/people$/);
   await expect(nav).toBeHidden();
   await expect(menu).toHaveAttribute("aria-expanded", "false");
+});
+
+test("everything on a phone's admin page is in a landmark, the site's name too", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signedInAdmin(page);
+  await expect(page.getByRole("region", { name: "Top bar" })).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).withRules(["region", "landmark-unique", "landmark-no-duplicate-banner"]).analyze();
+  expect(violations.flatMap((each) => each.nodes.map((node) => `${each.id}: ${node.target.join(" ")}`))).toEqual([]);
 });
 
 test("every admin page answers in the frame (a smoke test)", async ({ page }) => {

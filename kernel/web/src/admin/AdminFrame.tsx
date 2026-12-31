@@ -58,8 +58,9 @@ function exact(item: SidebarItem, all: readonly SidebarItem[]): boolean {
   return item.to === "/admin" || all.some((other) => other !== item && other.to.startsWith(`${item.to}/`));
 }
 
+/** A sidebar's icon, every one at the boards' 18px: the envelope and the key are 20 by themselves. */
 function Glyph({ name }: { name?: SidebarItem["icon"] }) {
-  return name ? <Icon name={name} /> : <span className="mf-admin-nav-blank" aria-hidden="true" />;
+  return name ? <Icon name={name} size={18} /> : <span className="mf-admin-nav-blank" aria-hidden="true" />;
 }
 
 function Sidebar({ groups, current }: { groups: readonly SidebarGroup[]; current: SidebarGroup | undefined }) {
@@ -218,7 +219,8 @@ export function AdminFrame() {
     <CrumbContext.Provider value={setCrumb}>
       <div className={menuOpen ? "mf-admin mf-admin-look mf-admin--menu" : "mf-admin mf-admin-look"}>
         <Skip />
-        <div className="mf-admin-phone-bar">
+        {/* A landmark of its own: it stands before the sidebar it opens, outside the page's header. */}
+        <div role="region" aria-label="Top bar" className="mf-admin-phone-bar">
           <Brand />
           <button
             type="button"

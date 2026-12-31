@@ -158,6 +158,24 @@
   flex: none;
 }
 
+/* On a phone a step's button goes under its words, at their left, as the kit's notes have theirs
+   (the owner, 2026-12-30): 40px is the mark and the gap. A step that's done keeps its pill beside
+   its title. */
+@media (max-width: 600px) {
+  .mf-payments-step:has(> .mf-payments-step-action > .mf-button) {
+    flex-wrap: wrap;
+    row-gap: 0.75rem;
+  }
+
+  .mf-payments-step:has(> .mf-payments-step-action > .mf-button) > .mf-payments-step-words {
+    flex-basis: calc(100% - 2.5rem);
+  }
+
+  .mf-payments-step-action:has(> .mf-button) {
+    margin-inline-start: 2.5rem;
+  }
+}
+
 .mf-payments-checked {
   color: var(--mf-color-text);
   font: var(--mf-type-small);

@@ -490,6 +490,31 @@ test("the kit's card title and text, its notes, a long accordion, a quiet link, 
     expect.soft((await boxOf(quiet)).height, at).toBeGreaterThanOrEqual(24);
   });
 
+  // On a phone a note's button sits under its words, at their left, and the words have the note's
+  // whole width (the owner, 2026-12-30); past 600px it's beside them.
+  for (const width of [320, 390, 600, 601, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    const box = await boxOf(withAction);
+    const icon = await boxOf(withAction.locator(".mf-attention-icon"));
+    const words = await boxOf(withAction.locator(".mf-attention-words"));
+    const button = await boxOf(withAction.locator(".mf-button"));
+    const at = `a note at ${String(width)}`;
+    expect.soft(words.left - icon.right, at).toBeCloseTo(14, 0);
+    if (width <= 600) {
+      expect.soft(button.top - words.bottom, at).toBeCloseTo(12, 0);
+      expect.soft(button.left, at).toBeCloseTo(words.left, 0);
+      expect.soft(box.right - words.right, at).toBeCloseTo(19, 0);
+    } else {
+      expect.soft(button.top, at).toBeCloseTo(box.top + 17, 0);
+      expect.soft(button.left, at).toBeCloseTo(words.right + 14, 0);
+    }
+    // A summary's line has room for its words beside the title or goes under it, never past the box.
+    const outer = await boxOf(summary);
+    const over = await summary.locator(".mf-accordion-meta").evaluate((line) => line.scrollWidth - line.clientWidth);
+    expect.soft(over, at).toBeLessThanOrEqual(0);
+    expect.soft((await boxOf(summary.locator(".mf-accordion-chevron"))).right, at).toBeLessThanOrEqual(outer.right);
+  }
+
   // R7: a dialog 16px from the window's edges at 390, and 512px wide at 1440. D1 (VM Website Dev
   // 25, on #165): its title in the font's own line, as R1's card title.
   await admin.getByRole("button", { name: "Open a dialog" }).click();

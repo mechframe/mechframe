@@ -1,5 +1,11 @@
 # Changelog: payments
 
+## 0.1.11
+
+- Changed (the owner's pick, 2026-12-30): on a phone, the button of a step before the shop opens stands under the step's words, which take the whole width. Beside them it left a thin column. A step that's done keeps its Done beside its title, and at 601px and wider nothing moves.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: in a browser at 390 and 1440px, seen failing first.
+
 ## 0.1.10
 
 - Changed (the owner's words, 2026-12-28): on Roles, the Payments permission's line says to "place an order to check it while it's closed", where it said a test order: with a live Stripe key that order charges a real card.

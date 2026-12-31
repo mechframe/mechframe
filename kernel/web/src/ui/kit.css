@@ -383,8 +383,8 @@
     color: var(--mf-tone);
   }
 
-  /* The words narrow beside the action rather than the action dropping under them, at 390 too
-     (VM Website AdminMedia.dc.html). */
+  /* The words narrow beside the action rather than the action dropping under them; in the admin on
+     a phone it goes under them ("On a phone a note's button", below). */
   .mf-attention-words {
     display: flex;
     flex: 1;
@@ -1764,9 +1764,28 @@
      at the right, centred on the row (the boards' `accordion`). The description starts from no
      width, so it always fits on the title's line and fills what's left; the summary still wraps,
      so a title that can't break leaves its pill and chevron the next line, not outside the box
-     (CodeRabbit on #165). */
+     (CodeRabbit on #165). With under 4rem left beside the title, a small phone's, the description
+     goes under it, the chevron with it: it had 3px at 320 and ran out of the box. */
   .mf-admin-look .mf-accordion-meta {
-    flex: 1 1 0;
+    flex: 1 1 4rem;
     min-width: 0;
+    overflow-wrap: break-word;
+  }
+
+  /* On a phone a note's button goes under its words, at their left, and they take the note's whole
+     width: beside it they were a thin column (the owner, 2026-12-30). 32px is the icon and the gap. */
+  @media (max-width: 600px) {
+    .mf-admin-look .mf-attention {
+      flex-wrap: wrap;
+      row-gap: 0.75rem;
+    }
+
+    .mf-admin-look .mf-attention-words {
+      flex-basis: calc(100% - 2rem);
+    }
+
+    .mf-admin-look .mf-attention > .mf-button {
+      margin-left: 2rem;
+    }
   }
 }

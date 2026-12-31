@@ -242,6 +242,8 @@ describe("role helpers", () => {
     expect(idFrom("Beat makers")).toBe("beat-makers");
     expect(idFrom("  3D Artists! ")).toBe("d-artists");
     expect(idFrom("Café crew")).toBe("cafe-crew");
+    // An accent goes and its letter stays, wherever it is in the name, a rarer mark too.
+    expect([idFrom("Éditors"), idFrom("Señor crew"), idFrom("Ga\u20d7ther")]).toEqual(["editors", "senor-crew", "gather"]);
   });
 
   it("groups the kernel's permissions by what they're for, then each module's", () => {

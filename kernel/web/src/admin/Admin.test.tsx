@@ -80,6 +80,30 @@ describe("the sidebar", () => {
     expect(within(pages).getByRole("link", { name: "Features" })).toHaveAttribute("aria-current", "page");
   });
 
+  it("draws every icon in the sidebar at one size, the envelope too", async () => {
+    routedFetch(NOTHING);
+    const mail = defineModule({
+      id: "probe",
+      routes: { public: [], member: [], admin: [] },
+      slots: { "nav.admin": [{ label: "Email log", to: "/admin/mail", icon: "mail" }] },
+    });
+    renderApp({ path: "/admin", session: admin, modules: [mail] });
+    const nav = await screen.findByRole("navigation", { name: "Admin" });
+    const icon = within(nav).getByRole("link", { name: "Email log" }).querySelector("svg");
+    expect(icon).toHaveAttribute("width", "18");
+    const widths = [...nav.querySelectorAll(".mf-admin-nav-list > li > a > svg")].map((each) => each.getAttribute("width"));
+    expect(widths.length).toBeGreaterThan(1);
+    expect(new Set(widths)).toEqual(new Set(["18"]));
+  });
+
+  it("holds the phone's bar in a landmark of its own, the site's name and Menu in it", async () => {
+    routedFetch(NOTHING);
+    renderApp({ path: "/admin", session: admin });
+    const bar = await screen.findByRole("region", { name: "Top bar" });
+    expect(within(bar).getByRole("button", { name: "Menu" })).toBeInTheDocument();
+    expect(await within(bar).findByText("Test Site")).toBeInTheDocument();
+  });
+
   it("shows a person's name in place of the address once the account has one (VM Website's AdminMedia board)", async () => {
     routedFetch(NOTHING);
     renderApp({ path: "/admin", session: { ...admin, name: "Big Haas" } });
