@@ -33,6 +33,8 @@ type Needs = components["schemas"]["NeedsFactor"];
 
 /** Where the people who haven't confirmed their email are listed, and the place on it to land on. */
 export const UNCONFIRMED = { search: "unconfirmed", place: "unconfirmed" } as const;
+/** What the notices are read by, for whatever changes whom they're about. */
+export const UNFINISHED = ["get", "/api/auth/admin/unfinished"] as const;
 const SEE_WHO = `/admin/people?show=${UNCONFIRMED.search}#${UNCONFIRMED.place}`;
 
 const REFUSED: Readonly<Record<string, string>> = {
@@ -77,7 +79,7 @@ function ReminderDialog({
     try {
       const { data } = await api.POST("/api/auth/admin/unfinished/remind", { body: { people: due.map((person) => person.id) } });
       const sent = data?.reminded ?? 0;
-      await queryClient.invalidateQueries({ queryKey: ["get", "/api/auth/admin/unfinished"] });
+      await queryClient.invalidateQueries({ queryKey: UNFINISHED });
       if (sent === 0) toast({ tone: "neutral", text: "No one needed a reminder any more." });
       else toast({ tone: "success", text: sent === 1 ? "Sent 1 reminder." : `Sent ${counted(sent)} reminders.` });
       onClose();

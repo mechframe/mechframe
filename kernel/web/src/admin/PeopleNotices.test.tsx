@@ -186,6 +186,48 @@ describe("the reminder", () => {
   });
 });
 
+describe("after a person is changed on the page", () => {
+  it("counts again once a role or a name is saved (Codex on #370)", async () => {
+    const roles = [
+      { id: "editor", name: "Editor", description: "", permissions: [], people: 0, builtin: true },
+      { id: "member", name: "Member", description: "", permissions: [], people: 1, builtin: true },
+    ];
+    let saved: components["schemas"]["Person"] = { ...ROW, status: "active", verified: true };
+    const { sent } = served(unfinished([]), {
+      "GET /api/auth/admin/roles": { status: 200, body: { roles, permissions: [] } },
+      "GET /api/auth/admin/unfinished": () => {
+        const staff = saved.roles.includes("editor");
+        const people = staff ? [{ id: saved.id, email: saved.email, name: saved.name, reminded_at: null, due: true }] : [];
+        return { status: 200, body: { second_factor: { count: people.length, people }, unconfirmed: { count: 0, removed_after_days: 7 } } };
+      },
+      "GET /api/auth/admin/users": () => ({ status: 200, body: { items: [saved], next_cursor: null } }),
+      [`PUT /api/auth/admin/users/${ROW.id}/roles`]: () => {
+        saved = { ...saved, roles: ["editor", "member"] };
+        return { status: 200, body: saved };
+      },
+      [`PUT /api/auth/admin/users/${ROW.id}/name`]: () => {
+        saved = { ...saved, name: "Cy Example" };
+        return { status: 200, body: saved };
+      },
+    });
+    await opened();
+    expect(screen.queryByText(/of your staff/)).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: `Open ${ROW.email}` }));
+    let dialog = within(await screen.findByRole("dialog", { name: ROW.email }));
+    await userEvent.click(dialog.getByRole("switch", { name: /^Editor/ }));
+    await userEvent.click(dialog.getByRole("button", { name: "Save roles" }));
+    expect(await screen.findByText("1 of your staff hasn't set up a second factor")).toBeInTheDocument();
+    expect(screen.getByText(`Staff can't open the admin until they do, so ${ROW.email} can't get in yet.`)).toBeInTheDocument();
+
+    await userEvent.click(await screen.findByRole("button", { name: `Open ${ROW.email}` }));
+    dialog = within(await screen.findByRole("dialog", { name: ROW.email }));
+    await userEvent.type(dialog.getByRole("textbox", { name: "Name" }), "Cy Example");
+    await userEvent.click(dialog.getByRole("button", { name: "Save name" }));
+    expect(await screen.findByText("Staff can't open the admin until they do, so Cy Example can't get in yet.")).toBeInTheDocument();
+    expect(sent.filter((request) => request.method === "GET" && request.url.endsWith("/unfinished"))).toHaveLength(3);
+  });
+});
+
 describe("see who", () => {
   it("lists only those who haven't confirmed, finds among them, and goes back to everyone", async () => {
     const everyone = { ...ROW, id: "00000000-0000-4000-8000-0000000000a7", email: "a7@site.test", verified: true };

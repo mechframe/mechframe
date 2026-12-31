@@ -36,7 +36,7 @@ import { Pill, type Tone } from "../ui/Pill";
 import { Table, type Column } from "../ui/Table";
 import { useToast } from "../ui/Toast";
 import { Day } from "../ui/Day";
-import { UNCONFIRMED } from "./PeopleNotices";
+import { UNCONFIRMED, UNFINISHED } from "./PeopleNotices";
 import { PeoplePage, useCanAssign } from "./PeoplePage";
 import { MEMBER, roleName, useHeld, useRoles, whyNotGrant, whyNotRename, type RoleView } from "./roleAccess";
 
@@ -123,9 +123,11 @@ function PersonDialog({ person, roles, canAssign, onClose }: { person: Person; r
   // A list still loading its first page (a search just begun) would be handed that read,
   // begun before this save, rather than read again: stop it first (K4's gate).
   const readAgain = async (alsoRoles: boolean) => {
-    await queryClient.cancelQueries({ queryKey: PEOPLE });
+    await Promise.all([PEOPLE, UNFINISHED].map((queryKey) => queryClient.cancelQueries({ queryKey })));
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: PEOPLE }),
+      // The notices count staff by their roles, and name them (Codex on #370).
+      queryClient.invalidateQueries({ queryKey: UNFINISHED }),
       alsoRoles ? queryClient.invalidateQueries({ queryKey: ["get", "/api/auth/admin/roles"] }) : Promise.resolve(),
       // Yourself: the session is read again, a read begun before stopped.
       yours ? refreshSession(queryClient) : Promise.resolve(),
