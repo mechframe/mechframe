@@ -190,7 +190,15 @@ async def test_a_move_away_takes_no_query_with_it(
 
 
 @pytest.mark.parametrize(
-    "to", ["http://plain.test/", "/notes", "//other.test", "javascript:alert(1)", "https://a b", "https://a.test:65536/"],
+    "to",
+    [
+        "http://plain.test/",
+        "/notes",
+        "//other.test",
+        "javascript:alert(1)",
+        "https://a b",
+        "https://a.test:65536/",
+    ],
 )
 def test_a_move_away_is_an_https_address(to: str) -> None:
     with pytest.raises(ValueError, match="https address"):
