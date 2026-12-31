@@ -273,6 +273,11 @@
     margin-left: 0.5rem;
   }
 
+  /* Light or dark, on a site that offers both: the bell's button, the bell's room from it. */
+  .mf-admin-icon-button.mf-admin-scheme {
+    margin-left: calc(0.5rem - 7px);
+  }
+
   .mf-admin-icon-button {
     position: relative;
     display: inline-flex;

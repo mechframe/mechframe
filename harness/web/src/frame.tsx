@@ -6,6 +6,7 @@
 // The sign-in pages, reached from its header, have a mark, art and words of
 // the site's own (decision 0103). Playwright checks it (frame.spec.ts and
 // auth-boards.spec.ts in kernel/tests/e2e). Sample words only.
+import "../../../themes/machined-dark/tokens.css";
 import "../../../themes/machined-light/tokens.css";
 import "../../../themes/new-release/tokens.css";
 import "../../../themes/vibrant-mindz/tokens.css";

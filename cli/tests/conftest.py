@@ -153,6 +153,10 @@ def maker(checkout: Path) -> Path:
     write(template / "backend" / "app" / "main.py", "app = None\n")
     write(template / "backend" / "app" / "__pycache__" / "main.cpython-312.pyc", "junk")
     write(template / "web" / "index.html", '<html data-theme="__THEME__"></html>\n')
+    write(
+        template / "web" / "src" / "main.tsx",
+        '// The theme, then the app.\nimport "./theme/tokens.css";\n\nimport "@/kernel";\n',
+    )
     write(template / ".railway" / "railway.ts", 'const name = "__SITE_NAME__";\n')
     write(template / "web" / "node_modules" / "react" / "index.js", "junk\n")
     write(template / "web" / "dist" / "index.html", "junk\n")
@@ -162,6 +166,13 @@ def maker(checkout: Path) -> Path:
     for theme in ("machined-light", "vibrant-mindz"):
         write(checkout / "themes" / theme / "tokens.css", f'[data-theme="{theme}"] {{}}\n')
         write(checkout / "themes" / theme / "tokens.json", "{}\n")
+    write(
+        checkout / "themes" / "machined-dark" / "tokens.css",
+        '[data-theme="machined-dark"] {\n  --mf-ext-color-scheme: dark;\n}\n',
+    )
+    write(checkout / "themes" / "machined-dark" / "tokens.json", "{}\n")
+    # What a kernel that lets a site offer light and dark has (decision 0148).
+    write(checkout / "kernel" / "backend" / "kernel" / "color_scheme.py", "SCRIPT = ''\n")
     for name in REQUIREMENTS:
         write(checkout / name, f"# {name}, pinned\n")
     return checkout

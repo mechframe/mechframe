@@ -25,7 +25,7 @@ from .conftest import REPO, set_updates, tree, write
 from .test_upgrade import commit, git
 
 READING = {"how_to_start", "read_guide", "check_site"}
-WRITING = {"new_site", "add_module", "remove_module", "update_site"}
+WRITING = {"new_site", "add_module", "remove_module", "offer_light_and_dark", "update_site"}
 
 
 @pytest.fixture
@@ -117,7 +117,7 @@ async def site(ask: Ask, work: Path) -> Path:
 # --- the tools themselves -------------------------------------------------------------------
 
 
-async def test_there_are_seven_tools_and_each_says_whether_it_writes(
+async def test_there_are_eight_tools_and_each_says_whether_it_writes(
     work: Path, downloaded: Download
 ) -> None:
     async with Client(server.build(work, downloaded)) as client:
@@ -251,6 +251,29 @@ async def test_add_brings_what_the_module_needs_then_remove_takes_it_out(
     assert "mine.py" in plan
     await ask("remove_module", module="fixture-pins", site="shop", plan=code_in(plan))
     assert sorted(lock.read(site)["modules"]) == ["fixture-notes"]
+
+
+async def test_a_second_theme_is_planned_then_offered_then_taken_out(ask: Ask, site: Path) -> None:
+    before = tree(site)
+    plan = await ask("offer_light_and_dark", twin="machined-dark", site="shop")
+    assert "web/src/theme/twin.css" in plan
+    assert "ColorSchemeButton" not in plan
+    assert tree(site) == before
+    said = await ask("offer_light_and_dark", twin="machined-dark", site="shop", plan=code_in(plan))
+    assert "ColorSchemeButton" in said
+    assert 'data-theme-dark="machined-dark"' in (site / "web" / "index.html").read_text("utf-8")
+    assert lock.read(site)["twin"] == "machined-dark"
+    in_git(site)
+    assert "Nothing to do" in await ask("offer_light_and_dark", twin="machined-dark", site="shop")
+    await done(ask, "offer_light_and_dark", twin="none", site="shop")
+    assert lock.read(site).get("twin") is None
+    with pytest.raises(Refusal, match="isn't a theme's name"):
+        await ask("offer_light_and_dark", twin="--root=/", site="shop")
+
+
+async def test_a_new_site_can_start_with_both_themes(ask: Ask, work: Path) -> None:
+    await done(ask, "new_site", site="both", name="Both", twin="machined-dark")
+    assert lock.read(work / "both")["twin"] == "machined-dark"
 
 
 async def test_an_update_brings_the_newest(

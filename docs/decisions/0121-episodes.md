@@ -1,7 +1,7 @@
 # 0121: episodes, a page for each video, and nothing from YouTube until Play
 
 - **Date:** 2026-12-29
-- **Status:** Proposed. The owner asked for the module on 2026-12-29; it's built on the contract's recommended answers (`dev plans/contracts/episodes.md` §8), and its merge is the owner's to give. Applied with embeds 0.1.3 and episodes 0.1.0.
+- **Status:** Decided. The owner asked for the module on 2026-12-29; it's built on the contract's recommended answers (`dev plans/contracts/episodes.md` §8), and merged on the owner's yes the same day (#325). Applied with embeds 0.1.3 and episodes 0.1.0.
 - **Context:**
   - A site that puts out videos wants a page for each, with an address to share, words a search engine reads and a link to what the video is about. `featured` keeps one player's list with no pages, `portfolio` shows a video as a credited piece of work, and `media` holds the site's own files.
   - embeds' facade is drawn only until a visitor has once allowed YouTube on the site; after that each player loads with its page. An episode has to wait for Play every time.

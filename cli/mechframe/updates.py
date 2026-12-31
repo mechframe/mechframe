@@ -97,15 +97,15 @@ def fresh(
     had: Iterable[Update],
     *,
     kernel: bool,
-    theme: str | None,
+    themes: Iterable[str],
     moved: Mapping[str, tuple[str, str]],
 ) -> list[Update]:
-    """The entries new to a site. `had` are those its kernel's commit had; `moved` is each module
+    """The entries new to a site that has `themes`. `had` are those its kernel's commit had; `moved` is each module
     the run takes, with its version in the site and the new one."""
-    known = {each.id for each in had}
+    known, wears = {each.id for each in had}, set(themes)
     found = []
     for each in now:
-        if each.theme is not None and each.theme != theme:
+        if each.theme is not None and each.theme not in wears:
             continue
         if each.module == KERNEL:
             if kernel and each.id not in known:

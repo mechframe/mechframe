@@ -68,7 +68,7 @@
 
 .mf-reactions-small .mf-reaction:hover {
   border-color: var(--mf-color-accent);
-  color: var(--mf-color-accent);
+  color: var(--mf-ext-accent-text, var(--mf-color-accent));
 }
 
 .mf-reactions-small .mf-reaction[aria-pressed="true"] {

@@ -11,6 +11,17 @@
     color: var(--mf-color-text-strong);
   }
 
+  /* A site that offers light and dark (decision 0148): the browser's own parts, its scrollbars,
+     checkboxes and menus, go with the theme that shows. A frame from elsewhere stays as it was:
+     told it's on a dark page, a browser paints white behind one that doesn't say it can be dark. */
+  html[data-theme-dark] {
+    color-scheme: var(--mf-ext-color-scheme, light);
+  }
+
+  html[data-theme-dark] iframe {
+    color-scheme: normal;
+  }
+
   /* On body, never html: a body size of its own on the root would resize
      every rem token with it (Codex on #80). */
   body {
@@ -92,6 +103,30 @@
 
   .mf-site main {
     padding: 1rem;
+  }
+
+  /* The button between light and dark (`ColorSchemeButton`), 44px each way. */
+  .mf-scheme-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--mf-radius-control);
+    background: transparent;
+    color: var(--mf-color-text-muted);
+    cursor: pointer;
+    transition:
+      background-color var(--mf-motion-fast),
+      color var(--mf-motion-fast);
+  }
+
+  .mf-scheme-button:hover {
+    background: var(--mf-color-surface-raised);
+    color: var(--mf-color-text-strong);
   }
 
   /* A page that runs full bleed (`bleed: true` on its route): edge to edge. */

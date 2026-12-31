@@ -2,6 +2,7 @@
 // /nutrition.html?type=<type>&ids=<id>,<id>; dev plans/contracts/nutrition-facts.md
 // §2): the live ones for the things named, read once through `useNutrition`, each
 // in `NutritionPanel`. Sample words only.
+import "../../../themes/machined-dark/tokens.css";
 import "../../../themes/machined-light/tokens.css";
 import "../../../themes/vibrant-mindz/tokens.css";
 import "./frame.css";

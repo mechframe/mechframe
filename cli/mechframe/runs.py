@@ -38,10 +38,11 @@ class Refused(Exception):
     """A tool won't do it; the message says why, and what to do. Nothing was written."""
 
 
-def an_id(given: str) -> str:
-    """`given`, once it's shaped like a module's id: never one of the CLI's own options."""
+def an_id(given: str, what: str = "module's id") -> str:
+    """`given`, once it's shaped like a module's id or a theme's name: never one of the CLI's own
+    options."""
     if not _ID.fullmatch(given):
-        raise Refused(f"{given!r} isn't a module's id: how_to_start lists them.")
+        raise Refused(f"{given!r} isn't a {what}: how_to_start lists them.")
     return given
 
 

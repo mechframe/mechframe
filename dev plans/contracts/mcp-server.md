@@ -30,6 +30,7 @@ First for the owner's own sites. Nothing is published before the owner says so.
 | `new_site` | A new site: the kernel, a site around it, a recipe's modules | yes |
 | `add_module` | A module, and any it needs | yes |
 | `remove_module` | Takes a module's code out; its data stays | yes |
+| `offer_light_and_dark` | A second theme, so visitors choose light or dark; `none` takes it out (decision 0148) | yes |
 | `update_site` | Everything up to MechFrame's newest, or the modules named; the site's own work kept | yes |
 
 There's no tool that recommends modules. The person's AI reads the brief and picks from the guide.

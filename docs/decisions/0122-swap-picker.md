@@ -1,7 +1,7 @@
 # 0122: swap-picker, a choice whose allergen line is a person's, and never worked out
 
 - **Date:** 2026-12-29
-- **Status:** Proposed. The owner asked for the module on 2026-12-29; it's built on the contract's recommended answers (`dev plans/contracts/swap-picker.md` §8), and its merge is the owner's to give. Applied with swap-picker 0.1.0, after the kernel's `0.1.0-dev.12` (decision 0125).
+- **Status:** Decided. The owner asked for the module on 2026-12-29; it's built on the contract's recommended answers (`dev plans/contracts/swap-picker.md` §8), and merged on the owner's yes the same day (#329). Applied with swap-picker 0.1.0, after the kernel's `0.1.0-dev.12` (decision 0125).
 - **Context:**
   - A site that shows food wants a section where a visitor picks a base or a swap and sees what it looks like, what it changes and what's in it that people react to.
   - An allergen line that's wrong, blank or out of date can hurt someone. A page that works one out from parts is right only while every part's own line is.

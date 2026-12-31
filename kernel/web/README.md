@@ -14,4 +14,6 @@ Built:
 
 - **The look** comes from the site's theme (`themes/`, `<html data-theme>`): `frames.css` puts the page, text, type, links and focus on its `--mf-*` tokens and holds no colour of its own.
 
+- **Light and dark** (`src/scheme/`, decision 0148): on a site whose `<html>` names a light theme and a dark one, `ColorSchemeButton` and `useColorScheme()`, the choice kept in the browser and followed by every tab. The server puts the first one on, before the app (`kernel.color_scheme`). On a site with one theme they draw nothing and give null.
+
 Planned (the rest of K4, `dev plans/contracts/k4-web-kernel.md`): `SignedInDevices` with the account screens, `useSettings`, and the auth, account and admin screens.

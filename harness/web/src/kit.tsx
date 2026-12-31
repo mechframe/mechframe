@@ -3,6 +3,7 @@
 // <html data-theme> names. Playwright checks it (kernel/tests/e2e/kit.spec.ts):
 // axe in every theme, each control's boundary, the focus rings with real Tab
 // presses, the table's scroller and the save bar's room. Sample words only.
+import "../../../themes/machined-dark/tokens.css";
 import "../../../themes/machined-light/tokens.css";
 import "../../../themes/new-release/tokens.css";
 import "../../../themes/vibrant-mindz/tokens.css";
