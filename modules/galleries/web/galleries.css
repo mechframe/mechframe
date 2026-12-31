@@ -363,15 +363,6 @@
 }
 
 /* The card takes files dropped anywhere on it, and says so while they're over it. */
-.mf-galleries-photos {
-  border-radius: var(--mf-radius-md);
-}
-
-.mf-galleries-photos--over {
-  outline: 2px dashed var(--mf-color-accent);
-  outline-offset: var(--mf-space-2);
-}
-
 .mf-galleries-going {
   display: grid;
   gap: var(--mf-space-2);

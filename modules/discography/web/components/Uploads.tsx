@@ -4,7 +4,7 @@
 // picked and back.
 import { useEffect, useRef, useState, type RefObject } from "react";
 
-import { Button } from "@/kernel";
+import { Button, UploadBar } from "@/kernel";
 
 import type { FullTrack } from "../api";
 import type { Told } from "../sending";
@@ -125,8 +125,6 @@ export function useUploadPlace(): { held: Held; cancelRef: RefObject<HTMLButtonE
 
 /** A song's upload: its name, its bar, how far it's got, and Cancel until the bucket has it. */
 export function UploadRow({ upload, held, cancelRef, more = 0 }: { upload: MasterUpload; held: Held; cancelRef: RefObject<HTMLButtonElement | null>; more?: number }) {
-  const percent = upload.bytes ? Math.min(100, Math.round((upload.sent / upload.bytes) * 100)) : 0;
-  const size = `${String(Math.max(1, Math.round(upload.bytes / 1024 ** 2)))} MB`;
   return (
     <div className="mf-music-upload">
       <span className="mf-music-upload-name">{upload.name}</span>
@@ -137,19 +135,7 @@ export function UploadRow({ upload, held, cancelRef, more = 0 }: { upload: Maste
           Cancel
         </Button>
       )}
-      <span role="progressbar" aria-label={`Uploading ${upload.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="mf-music-progress">
-        <span style={{ width: `${String(percent)}%` }} />
-      </span>
-      <span className="mf-music-hint mf-music-upload-said">
-        {/* Here from the start, empty: a screen reader says what's put into it, not one that comes with its words. */}
-        <span role="status">{upload.waiting ? "Connection dropped. Trying again." : null}</span>
-        {upload.waiting ? null : (
-          <span>
-            {percent}% of {size}
-            {more ? `, ${String(more)} more after it` : ""}
-          </span>
-        )}
-      </span>
+      <UploadBar doing={`Uploading ${upload.name}`} bytes={upload.bytes} sent={upload.sent} waiting={upload.waiting} words={(far) => (more ? `${far}, ${String(more)} more after it` : far)} />
     </div>
   );
 }

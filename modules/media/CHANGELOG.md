@@ -1,5 +1,12 @@
 # Changelog: media
 
+## 0.2.23
+
+- Added: the picture window every editor opens takes a picture dropped on it, pasted, or, on a phone, taken with the camera (the kit's `UploadBox`, decision 0157). It took one by its button alone. One it can't take is named, with why.
+- Added for other modules: `IMAGE_KINDS` and `IMAGE_MAX_BYTES` in `public.ts`, what an image may be, in words and in bytes.
+- Changed: a video's bar is the kit's `UploadBar`. It never says a percent it hasn't reached: 39.6% is 39%, where it was 40%.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.30` or later, so upgrade the kernel first.
+
 ## 0.2.22
 
 - Added, for a module that takes many images at once, such as an album's photos (decision 0151). Its web gets `uploadImage(file)`, `imageTooLarge(file)`, `IMAGE_ACCEPT`, `describeImage(image, { alt, decorative })`, `useImage(id)` and `IMAGE_LIBRARY` from `public.ts`: each file goes up through the library's own upload, and the tab is held while it does. Its backend gets `media.public.use_all(db, image_ids, owner=, label=, link=)`, which is `use` for many images in one statement.

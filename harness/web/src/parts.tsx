@@ -3,7 +3,7 @@
 // over sample things kept here. Nothing on this page asks a server.
 import { useState } from "react";
 
-import { Button, ItemPicker, SortList, type FoundItem, type ItemAsk, type ItemPage } from "@/kernel";
+import { Button, ItemPicker, SortList, UploadBar, UploadBox, type FoundItem, type ItemAsk, type ItemPage } from "@/kernel";
 
 import art from "./art.svg";
 
@@ -131,6 +131,46 @@ function Sorting({ asked = false }: { asked?: boolean }) {
   );
 }
 
+// --- files put in, and how far they've got (decision 0157) --------------------
+
+const MB = 1024 ** 2;
+
+function Uploading() {
+  const [photos, setPhotos] = useState<readonly string[]>([]);
+  const [song, setSong] = useState<string | null>(null);
+  return (
+    <div className="kit-grid" data-kit="uploading">
+      <UploadBox
+        label="Upload photos"
+        kinds="PNG, JPEG or WebP"
+        accept="image/png,image/jpeg,image/webp"
+        maxBytes={MB}
+        multiple
+        hint="They go in by file name."
+        onFiles={(files) => {
+          setPhotos([...photos, ...files.map((file) => file.name)]);
+        }}
+      >
+        <p>{`In: ${photos.join(", ") || "nothing yet"}.`}</p>
+      </UploadBox>
+      <UploadBox
+        label="Upload a song"
+        kinds="WAV, FLAC or MP3"
+        accept=".wav,.flac,.mp3,audio/*"
+        maxBytes={500 * MB}
+        onFiles={([file]) => {
+          setSong(file?.name ?? null);
+        }}
+      >
+        <p>{song ?? "A song on its way, one whose connection dropped, and one that's in:"}</p>
+        <UploadBar doing="Uploading harbour-lights.wav" bytes={118 * MB} sent={49.6 * MB} />
+        <UploadBar doing="Uploading slow-tide.wav" bytes={118 * MB} sent={80 * MB} waiting />
+        <UploadBar doing="Uploading night-ferry.wav" bytes={118 * MB} sent={118 * MB} finishing />
+      </UploadBox>
+    </div>
+  );
+}
+
 export function SharedParts() {
   return (
     <>
@@ -141,6 +181,8 @@ export function SharedParts() {
         <Sorting />
         <Sorting asked />
       </div>
+      <h3>Files put in</h3>
+      <Uploading />
     </>
   );
 }

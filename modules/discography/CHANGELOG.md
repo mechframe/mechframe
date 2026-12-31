@@ -3,7 +3,8 @@
 ## 0.1.14
 
 - Changed: linking a credited name to a member is done in the kit's window (`ItemPicker`, decision 0155), with a Choose button on each member. They had round radio buttons and a Link button at the foot.
-- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.28` or later, so upgrade the kernel first.
+- Changed: a song's bar is the kit's `UploadBar` (decision 0157). It looks as it did, and never says a percent it hasn't reached: 39.6% is 39%, where it was 40%.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.30` or later, so upgrade the kernel first.
 
 ## 0.1.13
 

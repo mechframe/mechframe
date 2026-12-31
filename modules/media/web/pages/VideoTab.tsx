@@ -22,7 +22,7 @@ import {
   Input,
   LoadError,
   Pill,
-  SearchBox,
+  SearchBox, UploadBar,
   useSession,
   useToast,
 } from "@/kernel";
@@ -134,23 +134,11 @@ export function useVideoUploads(onMade: (video: Video) => void) {
 /** An upload's row: its name, its bar, how far it's got, and Cancel until its file is in the bucket.
  * `doing` names a replace in the panel ("Replacing video-4.webm"); the grid's rows say the name alone. */
 function UploadRow({ upload, doing }: { upload: VideoUpload; doing?: string }) {
-  const percent = upload.bytes ? Math.min(100, Math.round((upload.sent / upload.bytes) * 100)) : 0;
   return (
     <div className="mf-media-thumb mf-media-uploading">
       <span aria-hidden="true" className="mf-media-blank" />
       <span className="mf-media-thumb-name">{doing ? `${doing} ${upload.name}` : upload.name}</span>
-      <span role="progressbar" aria-label={`${doing ?? "Uploading"} ${upload.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="mf-media-progress">
-        <span style={{ width: `${String(percent)}%` }} />
-      </span>
-      <span className="mf-media-held">
-        {/* Here from the start, empty: a screen reader says what's put into it, not one that comes with its words. */}
-        <span role="status" className="mf-media-muted">
-          {upload.waiting ? "Connection dropped. Trying again." : null}
-        </span>
-        <span className="mf-media-muted" aria-hidden={upload.waiting || undefined}>
-          {percent}% of {size(upload.bytes)}
-        </span>
-      </span>
+      <UploadBar doing={`${doing ?? "Uploading"} ${upload.name}`} bytes={upload.bytes} sent={upload.sent} waiting={upload.waiting} />
       {/* Once the file is in the bucket the video is being made, and a cancel can't stop that (CodeRabbit on #188). */}
       {!upload.finishing ? (
         <Button size="small" onClick={upload.cancel}>

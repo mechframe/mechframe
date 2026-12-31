@@ -823,6 +823,87 @@
     }
   }
 
+  /* --- Files put in, and how far one has got (UploadBox; decision 0157) -- */
+
+  /* Its parts keep their height in one stretched beside another. */
+  .mf-upload {
+    display: grid;
+    align-content: start;
+    gap: 0.625rem;
+    min-width: 0;
+    padding: 1rem;
+    border: 1px dashed var(--mf-color-border-strong);
+    border-radius: 0.75rem;
+  }
+
+  .mf-upload--over {
+    border-color: var(--mf-color-accent);
+    background: var(--mf-color-surface-raised);
+  }
+
+  .mf-upload-ways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .mf-upload-hint {
+    margin: 0;
+    color: var(--mf-color-text-muted);
+    font: var(--mf-type-small);
+  }
+
+  .mf-upload-left > p {
+    margin: 0.375rem 0 0;
+    overflow-wrap: anywhere;
+  }
+
+  .mf-upload-going {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .mf-upload-bar {
+    display: block;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--mf-color-border);
+  }
+
+  .mf-upload-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--mf-color-accent);
+  }
+
+  /* The words while something waits to be sent again are laid over the percent line, which is
+     unseen meanwhile: the row is as tall as the taller of the two, in any face and at any width. */
+  .mf-upload-said {
+    display: grid;
+    color: var(--mf-color-text-muted);
+    font: var(--mf-type-small);
+  }
+
+  .mf-upload-said > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .mf-upload-said > [aria-hidden="true"] {
+    visibility: hidden;
+  }
+
+  /* A thumb's height on a phone. */
+  @media (max-width: 48rem) {
+    .mf-upload-ways .mf-button {
+      min-height: 2.75rem;
+    }
+  }
+
   /* --- Finding a thing and putting it in (ItemPicker; decision 0155) ----- */
 
   .mf-items,

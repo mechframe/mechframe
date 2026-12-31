@@ -9,8 +9,8 @@ Updated 2026-12-30, `main` at `f9de81f2`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 17 | 2 | 0 | 144 | 0 | 3 | █░░░░░░░░░ 10% (17 of 166) |
-| Everything | 75 | 2 | 1 | 145 | 0 | 5 | ███░░░░░░░ 32% (75 of 228) |
+| After v1.0 | 18 | 2 | 0 | 143 | 0 | 3 | █░░░░░░░░░ 10% (18 of 166) |
+| Everything | 76 | 2 | 1 | 144 | 0 | 5 | ███░░░░░░░ 33% (76 of 228) |
 
 ## MechFrame v1.0
 
@@ -186,7 +186,7 @@ docs/plans/module-roadmap.md
 | test-copy | To do |  |  |  |
 | error-desk | To do |  |  |  |
 
-### Kit: the parts modules share · 2 of 16 done
+### Kit: the parts modules share · 3 of 16 done
 
 docs/plans/module-roadmap.md
 
@@ -194,7 +194,7 @@ docs/plans/module-roadmap.md
 | --- | --- | --- | --- | --- |
 | item-picker | Done | [#376](https://github.com/mechframe/mechframe/pull/376) | [0155](decisions/0155-item-picker.md) | Rated a must by the owner, 2026-12-30 (dev plans/contracts/item-picker.md): one search over every kind of thing a place takes. The eight windows modules had built are gone. On no site yet |
 | sort-list | Done | [#376](https://github.com/mechframe/mechframe/pull/376) | [0156](decisions/0156-sort-list.md) | Rated a must by the owner, 2026-12-30 (dev plans/contracts/sort-list.md): rows put in order by finger, mouse or keyboard. The four lists modules had built are gone, and a phone can drag them. On no site yet |
-| upload-box | To do |  |  |  |
+| upload-box | Done | [#376](https://github.com/mechframe/mechframe/pull/376) | [0157](decisions/0157-upload-box.md) | Rated a must by the owner, 2026-12-30 (dev plans/contracts/upload-box.md): files dropped, pasted or photographed, and one bar for how far each has got. The four bars modules had built are gone. On no site yet |
 | date-picker | To do |  |  |  |
 | menus-tips | To do |  |  |  |
 | charts | To do |  |  |  |

@@ -204,3 +204,70 @@ test.describe("rows put in order", () => {
     await context.close();
   });
 });
+
+test.describe("files put in", () => {
+  for (const theme of THEMES) {
+    test(`reads well, on a phone and a computer (${theme})`, async ({ page }) => {
+      await open(page, theme);
+      const part = page.locator('[data-kit="uploading"]');
+      // Each says it where a person looks, and the line that waits keeps its row's height.
+      await expect(part.getByText("42% of 118 MB")).toBeVisible();
+      await expect(part.getByText("Connection dropped. Trying again.")).toBeVisible();
+      await expect(part.getByText("67% of 118 MB")).toBeHidden();
+      await expect(part.getByText("Finishing…")).toBeVisible();
+      await part.locator('input[type="file"]').first().setInputFiles({ name: "a-very-long-name-for-a-page-of-notes-that-went-in-by-mistake.pdf", mimeType: "application/pdf", buffer: Buffer.from("no") });
+      await expect(part.locator('[aria-live="assertive"]').first()).toHaveText("a-very-long-name-for-a-page-of-notes-that-went-in-by-mistake.pdf isn't PNG, JPEG or WebP.");
+      await clean(page, part, "one left out");
+      expect.soft(await small(part)).toEqual([]);
+    });
+  }
+
+  test("a file goes in by the chooser, dropped and pasted, and one dropped beside the box doesn't open", async ({ page }) => {
+    await open(page, "machined-light");
+    const part = page.locator('[data-kit="uploading"]');
+    const png = { mimeType: "image/png", buffer: Buffer.from("not really") };
+    const asked = page.waitForEvent("filechooser");
+    await part.getByRole("button", { name: "Upload photos" }).press("Enter");
+    const chooser = await asked;
+    expect(chooser.isMultiple()).toBe(true);
+    await chooser.setFiles([
+      { name: "one.png", ...png },
+      { name: "two.png", ...png },
+    ]);
+    await expect(part.getByText("In: one.png, two.png.")).toBeVisible();
+
+    /** What the browser hands over with a file in it: dropped on, or pasted with the focus on, `target`. */
+    const given = async (target: Locator, type: "drop" | "paste", name: string) =>
+      target.evaluate(
+        (node, { type, name }) => {
+          const data = new DataTransfer();
+          data.items.add(new File(["not really"], name, { type: "image/png" }));
+          const event = type === "paste" ? new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }) : new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true });
+          node.dispatchEvent(event);
+          return event.defaultPrevented;
+        },
+        { type, name },
+      );
+    expect(await given(part.locator(".mf-upload").first(), "drop", "three.png")).toBe(true);
+    await expect(part.getByText("In: one.png, two.png, three.png.")).toBeVisible();
+    await part.getByRole("button", { name: "Upload photos" }).focus();
+    expect(await given(part.getByRole("button", { name: "Upload photos" }), "paste", "four.png")).toBe(true);
+    await expect(part.getByText("In: one.png, two.png, three.png, four.png.")).toBeVisible();
+    expect(await given(page.locator("h1").first(), "drop", "five.png")).toBe(true);
+    await expect(part.getByText("In: one.png, two.png, three.png, four.png.")).toBeVisible();
+  });
+
+  test("a phone offers its camera for a photo, not for a song", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: WIDTHS[1], hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await open(page, "machined-light");
+    const part = page.locator('[data-kit="uploading"]');
+    await expect(part.getByRole("button", { name: "Take a photo" })).toHaveCount(1);
+    expect.soft(await small(part)).toEqual([]);
+    const asked = page.waitForEvent("filechooser");
+    await part.getByRole("button", { name: "Take a photo" }).tap();
+    await (await asked).setFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not really") });
+    await expect(part.getByText("In: photo.jpg.")).toBeVisible();
+    await context.close();
+  });
+});

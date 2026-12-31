@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiProblem, defineModule, type RefReadiness, type RefUploader } from "@/kernel";
 import { renderApp, testUser } from "@/kernel/testing";
 
-import { bodyOf, changesOf, rowOf, sizeOf, wide, type AdminPlacement, type AdminRef, type AdminSlot, type FullSlot } from "../../web/api";
+import { bodyOf, changesOf, rowOf, wide, type AdminPlacement, type AdminRef, type AdminSlot, type FullSlot } from "../../web/api";
 import featured from "../../web/module.web";
 
 const TRACK = "probe.track";
@@ -601,8 +601,7 @@ describe("an item's kind", () => {
 });
 
 describe("featured's upload words", () => {
-  it("says a size in MB, or KB under one, and knows a video's type", () => {
-    expect([sizeOf(12 * 1024 * 1024), sizeOf(1536), sizeOf(10)]).toEqual(["12 MB", "2 KB", "1 KB"]);
+  it("knows a video's type", () => {
     expect([wide("media.video"), wide("discography.track"), wide("video.clip")]).toEqual([true, false, false]);
   });
 });

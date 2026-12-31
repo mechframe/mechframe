@@ -481,7 +481,7 @@ describe("photos going up", () => {
     const up = library();
     const sent = routed({ ...server.answers });
     open();
-    const input = await screen.findByLabelText("Photos to upload");
+    const input = await screen.findByLabelText("Upload photos");
     await userEvent.upload(input, [file("IMG_12.jpg"), file("IMG_9.jpg"), file("IMG_10.jpg"), file("IMG_11.jpg")]);
     expect(await screen.findByText("0 of 4 are up.")).toBeInTheDocument();
     // The second is up first: it waits for the one before it.
@@ -504,14 +504,14 @@ describe("photos going up", () => {
     open();
     const big = file("IMG_1.jpg");
     Object.defineProperty(big, "size", { value: 16 * 1024 * 1024 });
-    await userEvent.upload(await screen.findByLabelText("Photos to upload"), [big, file("IMG_2.jpg"), file("IMG_3.jpg"), file("IMG_4.jpg")]);
+    await userEvent.upload(await screen.findByLabelText("Upload photos"), [big, file("IMG_2.jpg"), file("IMG_3.jpg"), file("IMG_4.jpg")]);
     await up.land("IMG_2.jpg", problem(422, "media.not_an_image", "That isn't an image this site can use."));
     await up.land("IMG_3.jpg", problem(503, "kernel.failed", "The library is busy. Try again."));
     await up.land("IMG_4.jpg");
+    expect(screen.getByText("IMG_1.jpg is over 15 MB.")).toBeInTheDocument();
     const failed = await screen.findByRole("list", { name: "Photos that didn't go up" });
     await waitFor(() => {
       expect(within(failed).getAllByRole("listitem").map((each) => each.textContent)).toEqual([
-        expect.stringMatching(/^IMG_1\.jpg That file is over 15 MB/),
         expect.stringMatching(/^IMG_2\.jpg That isn't an image/),
         expect.stringMatching(/^IMG_3\.jpg The library is busy/),
       ]);
@@ -522,7 +522,6 @@ describe("photos going up", () => {
     await userEvent.click(screen.getByRole("button", { name: "Try again: IMG_3.jpg" }));
     await up.land("IMG_3.jpg");
     expect(await screen.findByText("All 2 are up.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Leave it out: IMG_1.jpg" }));
     await userEvent.click(screen.getByRole("button", { name: "Leave it out: IMG_2.jpg" }));
     expect(screen.queryByRole("list", { name: "Photos that didn't go up" })).not.toBeInTheDocument();
   });
@@ -532,7 +531,7 @@ describe("photos going up", () => {
     const up = library();
     routed({ ...server.answers, [LIST]: { status: 200, body: { items: [], next_cursor: null } } });
     const { router } = open();
-    await userEvent.upload(await screen.findByLabelText("Photos to upload"), [1, 2, 3, 4, 5].map((number) => file(`IMG_${String(number)}.jpg`)));
+    await userEvent.upload(await screen.findByLabelText("Upload photos"), [1, 2, 3, 4, 5].map((number) => file(`IMG_${String(number)}.jpg`)));
     await act(() => router.navigate("/admin/galleries"));
     await up.land("IMG_1.jpg");
     await up.land("IMG_2.jpg");
@@ -555,7 +554,7 @@ describe("photos going up", () => {
     const up = library();
     const sent = routed({ ...server.answers });
     const { queryClient } = open();
-    await userEvent.upload(await screen.findByLabelText("Photos to upload"), [1, 2, 3, 4].map((number) => file(`IMG_${String(number)}.jpg`)));
+    await userEvent.upload(await screen.findByLabelText("Upload photos"), [1, 2, 3, 4].map((number) => file(`IMG_${String(number)}.jpg`)));
     await up.land("IMG_1.jpg", problem(503, "kernel.failed", "The library is busy. Try again."));
     expect(await screen.findByRole("button", { name: "Try again: IMG_1.jpg" })).toBeInTheDocument();
     vi.mocked(uploadImage).mockClear();
@@ -579,7 +578,7 @@ describe("photos going up", () => {
     const up = library();
     routed(server.answers);
     open();
-    await userEvent.upload(await screen.findByLabelText("Photos to upload"), [file("IMG_2.jpg"), file("IMG_3.jpg")]);
+    await userEvent.upload(await screen.findByLabelText("Upload photos"), [file("IMG_2.jpg"), file("IMG_3.jpg")]);
     await up.land("IMG_2.jpg");
     await up.land("IMG_3.jpg");
     expect(await screen.findByText("All 2 are up. 1 was in the album already.")).toBeInTheDocument();
@@ -591,20 +590,20 @@ describe("photos going up", () => {
     routed(server.answers);
     open();
     const many = Array.from({ length: 501 }, (_, index) => file(`${String(index)}.jpg`));
-    fireEvent.change(await screen.findByLabelText("Photos to upload"), { target: { files: many } });
+    fireEvent.change(await screen.findByLabelText("Upload photos"), { target: { files: many } });
     expect(await screen.findByText("An album holds 500 photos, and this one has room for 500 more. You picked 501.")).toBeInTheDocument();
   });
 
-  it("takes files dropped on the card", async () => {
+  it("takes files dropped on the box", async () => {
     const server = album([]);
     const up = library();
     routed({ ...server.answers });
     open();
-    const card = (await screen.findByText(/No photos yet/)).parentElement;
-    if (!card) throw new Error("The card isn't there.");
-    const dataTransfer = { types: ["Files"], files: [file("IMG_1.jpg")] };
-    fireEvent.dragOver(card, { dataTransfer });
-    fireEvent.drop(card, { dataTransfer });
+    const box = await screen.findByRole("button", { name: "Upload photos" });
+    const photo = file("IMG_1.jpg");
+    const dataTransfer = { types: ["Files"], items: [{ kind: "file", getAsFile: () => photo, webkitGetAsEntry: () => null }] };
+    fireEvent.dragOver(box, { dataTransfer });
+    fireEvent.drop(box, { dataTransfer });
     await up.land("IMG_1.jpg");
     expect(await screen.findByText("The photo is up.")).toBeInTheDocument();
   });

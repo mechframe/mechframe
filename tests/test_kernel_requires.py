@@ -241,6 +241,9 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
     "0.1.0-dev.29": {
         "decision 0156, rows put in order": r"\bSortList\b",
     },
+    "0.1.0-dev.30": {
+        "decision 0157, files put in": r"\b(UploadBox|UploadBar|fileSize)\b",
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
@@ -263,6 +266,7 @@ BEFORE = {
     "0.1.0-dev.27": "0.1.0-dev.26",
     "0.1.0-dev.28": "0.1.0-dev.27",
     "0.1.0-dev.29": "0.1.0-dev.28",
+    "0.1.0-dev.30": "0.1.0-dev.29",
 }
 
 

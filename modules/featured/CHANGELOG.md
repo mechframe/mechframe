@@ -5,7 +5,8 @@
 - Changed: Add track, Add video and Add album are the kit's window (`ItemPicker`, decision 0155): it looks as it's typed, and where a player takes more than one kind they're searched together, with a chip for each. Files going up have a list of their own over the search, whatever kind is chosen.
 - Fixed: on a phone, a player's songs and videos can be dragged by their dots. A finger could only press Move up and Move down.
 - Changed: the list is the kit's `SortList` (decision 0156). A row looks lifted while it's held, its dots take the arrow keys, Home and End, and are 44px on a phone.
-- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.29` or later, so upgrade the kernel first.
+- Changed: the bars in Add track and Add video are the kit's `UploadBar` (decision 0157). They look as they did, and never say a percent they haven't reached: 39.6% is 39%, where it was 40%.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.30` or later, so upgrade the kernel first.
 
 ## 0.2.9
 

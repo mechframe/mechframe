@@ -17,6 +17,13 @@ export function quoted(label: string): string {
   return `“${label}”`;
 }
 
+/** A file's size as people read it: "1.2 GB", "48 MB", "900 KB"; the least it says is 1 KB. */
+export function fileSize(bytes: number): string {
+  if (bytes >= 1024 ** 3) return `${String(Number((bytes / 1024 ** 3).toFixed(1)))} GB`;
+  if (bytes >= 1024 ** 2) return `${String(Math.round(bytes / 1024 ** 2))} MB`;
+  return `${String(Math.max(1, Math.round(bytes / 1024)))} KB`;
+}
+
 /** A moment, in US order like every date a person reads (decision 0107): "Nov 18, 2026, 9:40 PM"; blank for no moment. */
 export function when(iso: string | null | undefined): string {
   if (!iso) return "";

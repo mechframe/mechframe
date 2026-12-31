@@ -69,7 +69,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
 
     // Twelve at once, picked in no order; one of them isn't a photo at all.
     const files = await Promise.all([11, 2, 9, 1, 12, 3, 10, 4, 5, 8, 6, 7].map((number) => shot(page, number, tag)));
-    await page.getByLabel("Photos to upload").setInputFiles([...files, { name: "IMG_2b.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not a photo") }]);
+    await page.getByLabel("Upload photos").setInputFiles([...files, { name: "IMG_2b.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not a photo") }]);
     await expect(page.getByText("All 12 are up.")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("list", { name: "Photos that didn't go up" })).toContainText("IMG_2b.jpg");
     const tiles = page.getByRole("list", { name: "Photos, in order" });

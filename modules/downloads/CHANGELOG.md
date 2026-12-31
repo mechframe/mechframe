@@ -1,5 +1,11 @@
 # Changelog: downloads
 
+## 0.1.13
+
+- Added: **Add a file** takes a file dropped on it or pasted (the kit's `UploadBox`, decision 0157). It took one by its button alone.
+- Changed: while a file goes up, a bar shows how far it's got, where a line of words did (the kit's `UploadBar`).
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.30` or later, so upgrade the kernel first.
+
 ## 0.1.12
 
 - Fixed: the account's Downloads says "Loading your downloads…" while it's read. Its heading had nothing under it.

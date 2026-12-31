@@ -1,5 +1,11 @@
 # Changelog: galleries
 
+## 0.1.1
+
+- Added: an album's photos can be pasted, or taken with a phone's camera (the kit's `UploadBox`, decision 0157), beside chosen and dropped. A file that's too big or of another kind is named before anything is sent.
+- It needs media 0.2.23 or later.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.30` or later, so upgrade the kernel first.
+
 ## 0.1.0
 
 - The first build (`dev plans/contracts/galleries.md`, decision 0151):

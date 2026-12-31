@@ -15,7 +15,7 @@
     "Each item needs its own fields and pages; build it in its own module"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.29",
+    "kernel": "^0.1.0-dev.30",
     "modules": {
       "embeds": "^0.1"
     }

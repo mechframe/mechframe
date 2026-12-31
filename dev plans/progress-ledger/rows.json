@@ -1044,11 +1044,11 @@
    "gate": "",
    "step_order": 3,
    "step": "upload-box",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "done",
+   "status_label": "Done",
+   "prs": "#376",
+   "decisions": "0157",
+   "note": "Rated a must by the owner, 2026-12-30 (dev plans/contracts/upload-box.md): files dropped, pasted or photographed, and one bar for how far each has got. The four bars modules had built are gone. On no site yet"
   },
   {
    "milestone": "After v1.0",

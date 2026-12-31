@@ -4,28 +4,17 @@
 // pages are used in this tab (`../uploads`).
 import { useEffect, useRef } from "react";
 
-import { Button, Card, failureWords, useToast, when } from "@/kernel";
+import { Button, Card, UploadBar, failureWords, useToast, when } from "@/kernel";
 
 import { FILES, sizeOf, type Beat, type BeatFormat } from "../admin";
 import { upload, useUploads, type Upload } from "../uploads";
 
 function Progress({ going }: { going: Upload }) {
-  const percent = going.bytes ? Math.min(100, Math.round((going.sent / going.bytes) * 100)) : 0;
   return (
-    <>
-      <span role="progressbar" aria-label={`Uploading ${going.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="mf-licensing-progress">
-        <span style={{ width: `${String(percent)}%` }} />
-      </span>
-      <span className="mf-licensing-hint">
-        {/* Here from the start, empty: a screen reader says what's put into it, not one that comes with its words. */}
-        <span role="status">{going.waiting ? "Connection dropped. Trying again." : null}</span>
-        {going.waiting ? null : (
-          <span>
-            {going.name}: {going.finishing ? "finishing…" : `${String(percent)}% of ${sizeOf(going.bytes)}`}
-          </span>
-        )}
-      </span>
-    </>
+    <span className="mf-licensing-going">
+      <span className="mf-licensing-filename mf-licensing-hint">{going.name}</span>
+      <UploadBar doing={`Uploading ${going.name}`} bytes={going.bytes} sent={going.sent} waiting={going.waiting} finishing={going.finishing} />
+    </span>
   );
 }
 

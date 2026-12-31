@@ -611,7 +611,7 @@ describe("Marketplace › Downloads", () => {
     renderWithKernel(<AdminDownloads />, { session: staff, path: "/admin/downloads" });
     await userEvent.click(await screen.findByRole("button", { name: "Add a file" }));
     const dialog = screen.getByRole("dialog", { name: "Add a file" });
-    await userEvent.upload(within(dialog).getByLabelText("File"), new File(["bytes"], "track.wav", { type: "audio/wav" }));
+    await userEvent.upload(within(dialog).getByLabelText("Choose a file"), new File(["bytes"], "track.wav", { type: "audio/wav" }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Add the file" }));
 
     expect(await within(dialog).findByText("Connection dropped. Trying again.")).toBeInTheDocument();
@@ -644,7 +644,7 @@ describe("Marketplace › Downloads", () => {
     renderWithKernel(<AdminDownloads />, { session: staff, path: "/admin/downloads" });
     await userEvent.click(await screen.findByRole("button", { name: "Add a file" }));
     let dialog = screen.getByRole("dialog", { name: "Add a file" });
-    await userEvent.upload(within(dialog).getByLabelText("File"), new File(["bytes"], "track.wav", { type: "audio/wav" }));
+    await userEvent.upload(within(dialog).getByLabelText("Choose a file"), new File(["bytes"], "track.wav", { type: "audio/wav" }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Add the file" }));
     await userEvent.click(within(dialog).getByLabelText("Title"));
     await userEvent.keyboard("{Escape}");
@@ -699,7 +699,7 @@ describe("Marketplace › Downloads", () => {
       const page = renderWithKernel(<AdminDownloads />, { session: staff, path: "/admin/downloads" });
       await userEvent.click(await screen.findByRole("button", { name: "Add a file" }));
       const dialog = screen.getByRole("dialog", { name: "Add a file" });
-      await userEvent.upload(within(dialog).getByLabelText("File"), new File(["bytes"], "track.wav", { type: "audio/wav" }));
+      await userEvent.upload(within(dialog).getByLabelText("Choose a file"), new File(["bytes"], "track.wav", { type: "audio/wav" }));
       const add = () => userEvent.click(within(dialog).getByRole("button", { name: "Add the file" }));
       /** Add a file dismissed, which cancels what it was sending. */
       const dismiss = async () => {

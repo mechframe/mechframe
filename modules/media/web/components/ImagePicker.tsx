@@ -4,15 +4,15 @@
 // An image placed without alt text is asked for some first, unless it's only
 // decoration, since a screen reader would say nothing of it.
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, type ChangeEvent, type SubmitEvent } from "react";
+import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
 
-import { ApiProblem, Button, Dialog, EmptyState, Field, Input, LoadError, Switch } from "@/kernel";
+import { ApiProblem, Button, Dialog, EmptyState, Field, Input, LoadError, Switch, UploadBox } from "@/kernel";
 
 import { LIBRARY, type Image } from "../api";
 import "../media.css";
 import { useLibrary } from "./library";
 import { Picture } from "./Picture";
-import { ACCEPT, describeImage, tooLarge, uploadImage } from "./upload";
+import { ACCEPT, KINDS, MAX_BYTES, describeImage, uploadImage } from "./upload";
 
 export type ImagePickerProps = {
   /** The dialog's heading: "Choose a cover image". */
@@ -40,7 +40,6 @@ export function ImagePicker({ title, onPick, onClose }: ImagePickerProps) {
   // Alt text typed but not saved: leaving asks first (CodeRabbit on #116).
   const [dirty, setDirty] = useState(false);
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
-  const input = useRef<HTMLInputElement>(null);
   // The form is away while the question is asked, and the keyboard with it: it goes to the
   // question's first button, then back to what it was on.
   const keep = useRef<HTMLButtonElement>(null);
@@ -64,15 +63,7 @@ export function ImagePicker({ title, onPick, onClose }: ImagePickerProps) {
     then();
   }
 
-  async function upload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    const refused = tooLarge(file);
-    if (refused) {
-      setProblem(refused);
-      return;
-    }
+  async function upload(file: File) {
     setBusy(true);
     setProblem(null);
     try {
@@ -147,22 +138,16 @@ export function ImagePicker({ title, onPick, onClose }: ImagePickerProps) {
         />
       ) : (
         <>
-          <div className="mf-media-picker-upload">
-            <input
-              ref={input}
-              id={`${id}-file`}
-              type="file"
-              accept={ACCEPT}
-              className="mf-media-file"
-              aria-label="Upload an image"
-              tabIndex={-1}
-              onChange={(event) => void upload(event)}
-            />
-            <Button icon="upload" onClick={() => input.current?.click()} disabled={busy}>
-              {busy ? "Uploading…" : "Upload an image"}
-            </Button>
-            <span className="mf-media-muted">PNG, JPEG or WebP, up to 15 MB</span>
-          </div>
+          <UploadBox
+            label={busy ? "Uploading…" : "Upload an image"}
+            kinds={KINDS}
+            accept={ACCEPT}
+            maxBytes={MAX_BYTES}
+            disabled={busy}
+            onFiles={([file]) => {
+              if (file) void upload(file);
+            }}
+          />
           <Field id={`${id}-search`} label="Search the library">
             <Input
               type="search"

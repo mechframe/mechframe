@@ -1,5 +1,10 @@
 # Changelog: licensing
 
+## 0.1.6
+
+- Changed: a beat's files on their way have the kit's bar (`UploadBar`, decision 0157), the file's name over it and its percent under. The name and the percent stood on one line. Nothing about selling changes.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.30` or later, so upgrade the kernel first.
+
 ## 0.1.5
 
 - Fixed: a rarer accent mark in a beat's title goes from its address and its letter stays, as the server does it. Such a mark cut the word in two with a hyphen. A license's key does the same.
