@@ -193,6 +193,16 @@ export function ImagePicker({ title, onPick, onClose }: ImagePickerProps) {
               {listed.isFetchingNextPage ? "Loading…" : "Show more"}
             </Button>
           ) : null}
+          {/* A phone has no Escape, the only other way out. */}
+          <div className="mf-dialog-actions">
+            <Button
+              onClick={() => {
+                askToLeave(onClose);
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
         </>
       )}
     </Dialog>

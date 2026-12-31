@@ -1,5 +1,11 @@
 # Changelog: media
 
+## 0.2.24
+
+- Fixed: the picture window every editor opens has **Cancel**, at its end. Escape was the only way out of it, so on a phone it couldn't be left without choosing a picture or reading the page again, which loses what was typed. Whoever is describing a picture goes back to the library first, as before.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.2.23
 
 - Added: the picture window every editor opens takes a picture dropped on it, pasted, or, on a phone, taken with the camera (the kit's `UploadBox`, decision 0157). It took one by its button alone. One it can't take is named, with why.

@@ -320,6 +320,37 @@ describe("the picker", () => {
   });
 });
 
+describe("a way out of the picker", () => {
+  // Escape was the only one, and a phone has no Escape.
+  it("has Cancel at the end of the library, which closes it with nothing placed", async () => {
+    routed({ [LIST]: { status: 200, body: { items: [DOOR], next_cursor: null, missing_alt: 1 } } });
+    const [onPick, onClose] = [vi.fn(), vi.fn()];
+    renderWithKernel(<ImagePicker title="Choose" onPick={onPick} onClose={onClose} />, { session: staff });
+    const image = await screen.findByRole("button", { name: "door.png, 1000 × 600" });
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    expect(cancel.parentElement).toHaveClass("mf-dialog-actions");
+    expect(image.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // An image being described has its own way back, to the library and its Cancel.
+    await userEvent.click(image);
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Back to the library" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it("has it while the library is read, and when it can't be", async () => {
+    routed({ [LIST]: problem(500, "kernel.failed") });
+    const onClose = vi.fn();
+    renderWithKernel(<ImagePicker title="Choose" onPick={vi.fn()} onClose={onClose} />, { session: staff });
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
 describe("unsaved alt text (CodeRabbit on #116)", () => {
   it("asks before the picker's Back drops what's typed", async () => {
     routed({ [LIST]: { status: 200, body: { items: [DOOR], next_cursor: null, missing_alt: 1 } } });

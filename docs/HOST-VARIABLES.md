@@ -437,7 +437,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `keep_days` | int | `30` | How many days an email stays in the log; the counts by day stay 13 months, with nobody's address |
 
-### `media` 0.2.23 (experimental)
+### `media` 0.2.24 (experimental)
 
 Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.
 

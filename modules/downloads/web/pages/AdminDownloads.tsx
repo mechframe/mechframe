@@ -427,14 +427,13 @@ function AddFile({ onClose }: { onClose: () => void }) {
     }
   };
 
+  const leave = () => {
+    cancel.current?.abort();
+    onClose();
+  };
+
   return (
-    <Dialog
-      title="Add a file"
-      onClose={() => {
-        cancel.current?.abort();
-        onClose();
-      }}
-    >
+    <Dialog title="Add a file" onClose={leave}>
       <form className="mf-downloads-form" onSubmit={(event) => void submit(event)}>
         <UploadBox
           label={file ? "Choose another file" : "Choose a file"}
@@ -466,6 +465,8 @@ function AddFile({ onClose }: { onClose: () => void }) {
         </Field>
         {problem ? <p role="alert">{problem}</p> : null}
         <div className="mf-downloads-dialog-actions">
+          {/* A phone has no Escape, the only other way out. */}
+          <Button onClick={leave}>Cancel</Button>
           <Button type="submit" variant="primary" disabled={sent !== null}>
             Add the file
           </Button>

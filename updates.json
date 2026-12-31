@@ -662,7 +662,7 @@
       "module": "downloads",
       "version": "0.1.15",
       "touches": ["design"],
-      "says": "In Add a file, the name of the file you chose has no extra space over and under it."
+      "says": "Add a file has a Cancel button, for a phone, where there was no other way out. The name of the file you chose has no extra space over and under it."
     },
     {
       "id": "2026-12-31-chargebacks-none-yet",
@@ -670,6 +670,13 @@
       "version": "0.1.1",
       "touches": ["design"],
       "says": "With no chargebacks, the Chargebacks page's note stands in a card, in a dashed box, where it stood bare at the left."
+    },
+    {
+      "id": "2026-12-31-media-picker-cancel",
+      "module": "media",
+      "version": "0.2.24",
+      "touches": ["design"],
+      "says": "The window for choosing a picture has a Cancel button. On a phone there was no way out of it but choosing one, or losing what you had typed."
     }
   ]
 }
