@@ -112,22 +112,16 @@ jobs:
     needs: changes
     if: needs.changes.outputs.python == 'true'
     runs-on: ubuntu-latest
-    # Two halves side by side: one job took 39 to 44 minutes by 2026-12-30, and this limit cut off two
-    # runs with nothing failed. Halved, about 24 and 19. The kernel's half has the tools and the CLI.
-    # tests/test_ci_halves.py holds every test folder and every measured one to one of the halves.
+    # Three parts side by side: one job took 39 to 44 minutes by 2026-12-30, and this limit cut off
+    # two runs with nothing failed; a day later the modules' half alone took 44. What each part runs
+    # and measures is tools/ci_parts.py's to say, and tests/test_ci_parts.py holds every test and
+    # every measured folder to one of them.
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         python-version: ${{ fromJSON(needs.changes.outputs.pythons) }}
-        part: [kernel, modules]
-        include:
-          - part: kernel
-            tests: kernel/tests tests cli/tests
-            measures: --cov=kernel/backend/kernel --cov=harness --cov=tools --cov=cli/mechframe
-          - part: modules
-            tests: modules
-            measures: --cov=modules
+        part: [kernel, selling, modules]
     env:
       TEST_DATABASE_URL: postgresql://mechframe:mechframe@localhost:5432/postgres
       MECHFRAME_REQUIRE_DB: "1"
@@ -165,7 +159,7 @@ jobs:
           -r requirements.txt -r requirements-dev.txt -r requirements-mcp.txt
 
       - name: Lint (ruff)
-        # This and the next three read files, so one half runs them: the shorter one.
+        # This and the next three read files, so one part runs them: the shortest.
         if: matrix.part == 'modules'
         run: python -m ruff check .
 
@@ -182,16 +176,17 @@ jobs:
         run: python -m tools.validate_schemas
 
       - name: Tests, with Postgres, and coverage (85% floor, SPEC.md section 16)
-        # Each half is held to the floor over its own code, by its own tests.
+        # Each part is held to the floor over its own code, by its own tests.
         # The 30 slowest tests in each run, to choose which run only in CI and once a session (the owner, 2026-11-30).
-        run: >-
-          python -m pytest --cov-report=term --cov-report=json
-          --cov-fail-under=85 --durations=30
-          ${{ matrix.measures }} ${{ matrix.tests }}
+        run: |
+          part=$(python -m tools.ci_parts ${{ matrix.part }})
+          python -m pytest --cov-report=term --cov-report=json --cov-fail-under=85 --durations=30 $part
 
       - name: Each module's coverage (85% floor for each, SPEC.md section 16)
-        if: matrix.part == 'modules'
-        run: python -m tools.module_coverage coverage.json
+        if: matrix.part != 'kernel'
+        run: |
+          modules=$(python -m tools.ci_parts ${{ matrix.part }} --modules)
+          python -m tools.module_coverage coverage.json $modules
 
       - name: Audit the pinned dependencies (pip-audit, with the expiring allowlist)
         # Fails on any known vulnerability in any of the files that isn't in
