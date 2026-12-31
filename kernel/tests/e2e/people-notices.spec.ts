@@ -2,7 +2,7 @@
 // sent from the dialog that names them, its link leads to where a second factor is set up, and
 // "See who" lands on the list of people who never confirmed their email. The database is shared,
 // so the counts are whatever the other specs' accounts make them.
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Locator } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 
 import { PASSWORD, THEMES, axe, closeNotes, makeUser, signInTo, theme } from "./support";
@@ -11,6 +11,13 @@ async function mailed(request: APIRequestContext, to: string): Promise<string[]>
   const answer = await request.get(`/api/_test/mail?to=${encodeURIComponent(to)}`);
   return ((await answer.json()) as { messages: { text: string }[] }).messages.map((message) => message.text);
 }
+
+/** The space between each part of a dialog and the next, in pixels; the kit's notes, drawn in it but fixed, aside. */
+const gaps = (dialog: Locator) =>
+  dialog.evaluate((box) => {
+    const parts = [...box.children].filter((part) => getComputedStyle(part).position !== "fixed").map((part) => part.getBoundingClientRect());
+    return parts.slice(1).map((part, at) => Math.round(part.top - (parts[at]?.bottom ?? 0)));
+  });
 
 test("a reminder is sent only from the dialog that names who gets it, and its link leads to the setup", async ({ page, browser }) => {
   const admin = await makeUser(page.request, "notices", { totp: true, roles: ["member", "admin"] });
@@ -21,6 +28,7 @@ test("a reminder is sent only from the dialog that names who gets it, and its li
   await send.click();
   const dialog = page.getByRole("dialog", { name: "Send a reminder" });
   await expect(dialog.getByText(editor.email)).toBeVisible();
+  expect(await gaps(dialog)).toEqual([16, 16, 16]);
   for (const [name, canvas] of Object.entries(THEMES)) {
     await theme(page, name, canvas);
     expect(await axe(page), name).toEqual([]);
@@ -44,6 +52,17 @@ test("a reminder is sent only from the dialog that names who gets it, and its li
   await expect(theirs).toHaveURL(/\/account\?needs=second-factor$/);
   await expect(theirs.getByText(/second factor/).first()).toBeVisible();
   await expect(theirs.getByRole("button", { name: /passkey/i }).first()).toBeVisible();
+});
+
+test("a person's window has 16px between its parts, as the board draws it", async ({ page }) => {
+  const admin = await makeUser(page.request, "notices", { totp: true, roles: ["member", "admin"] });
+  await signInTo(page, admin, "/admin/people");
+  await page.getByRole("searchbox", { name: "Search by name or email" }).fill(admin.email);
+  await page.getByRole("button", { name: `Open ${admin.email}` }).click();
+  const dialog = page.getByRole("dialog", { name: admin.email });
+  await expect(dialog.getByRole("group", { name: "Roles" })).toBeVisible();
+  // The heading, the name with its Save, the line about roles, the roles, and the buttons.
+  expect(await gaps(dialog)).toEqual([16, 16, 16, 16]);
 });
 
 test("See who lists only the people who never confirmed, and Show everyone goes back", async ({ page }) => {

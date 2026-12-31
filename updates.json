@@ -260,7 +260,7 @@
       "id": "2026-12-30-kernel-people-notices",
       "module": "kernel",
       "touches": ["design"],
-      "says": "The admin's People page opens with up to two notices: staff who haven't set up a second factor, with a button that emails them a reminder once you've seen who gets one, and people who haven't confirmed their email, with a button that lists them. No email goes out on its own."
+      "says": "The admin's People page opens with up to two notices: staff who haven't set up a second factor, with a button that emails them a reminder once you've seen who gets one, and people who haven't confirmed their email, with a button that lists them. No email goes out on its own. The window that opens a person is spaced a little tighter."
     },
     {
       "id": "2026-12-30-payments-phone-steps",
