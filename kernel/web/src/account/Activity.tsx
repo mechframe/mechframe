@@ -46,6 +46,7 @@ export const DONE: Readonly<Record<string, string>> = {
   "auth.identity_unlinked": "Unlinked a sign-in provider",
   "auth.name_changed": "Changed the name",
   "auth.second_factor_undone": "Removed a second factor from its email",
+  "auth.user.second_factor_reminded": "Sent a reminder to set up a second factor",
   "auth.user.suspended": "The account was suspended",
   "auth.user.restored": "The account was restored",
   "auth.data_export_requested": "Asked for a copy of the account's data",

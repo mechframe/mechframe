@@ -21,6 +21,7 @@ const STAFF: Readonly<Record<string, Words>> = {
   "auth.user.suspended": (subject) => `Suspended ${subject}`,
   "auth.user.restored": (subject) => `Restored ${subject}`,
   "auth.user.roles_changed": (subject) => `Changed ${subject}'s roles`,
+  "auth.user.second_factor_reminded": (subject) => `Reminded ${subject} to set up a second factor`,
   "auth.name_changed": (subject) => `Changed ${subject}'s name`,
   "auth.user.owner_link_issued": (subject) => `Gave ${subject} an owner's link from the server`,
   "auth.invite.sent": "Invited someone",

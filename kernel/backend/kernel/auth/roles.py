@@ -1,10 +1,11 @@
 """People and roles in the admin, at /api/auth/admin (K4 contract §2,
 additions 4 and 5; SPEC.md 14.1 and 14.8; docs/contracts/auth-api.md, Staff).
 
-- **`GET /admin/users?q=&cursor=&limit=`** (`auth.user.manage`): every account
-  but a deleted one, the newest first, in pages (SPEC 7). `q` finds the
-  addresses and names holding it (decision 0061), as typed, never as a
-  pattern.
+- **`GET /admin/users?q=&unconfirmed=&cursor=&limit=`** (`auth.user.manage`):
+  every account but a deleted one, the newest first, in pages (SPEC 7). `q`
+  finds the addresses and names holding it (decision 0061), as typed, never as
+  a pattern; `unconfirmed` keeps the active ones that never confirmed their
+  email, whom the page's notice counts (`kernel.auth.unfinished`).
 - **`PUT /admin/users/{id}/roles`** (`auth.role.assign`, step-up): the
   person's roles become the ones sent, and their next request gets a new
   session token (14.5).
@@ -58,7 +59,7 @@ from starlette.responses import Response
 
 from kernel import audit, events
 from kernel.answers import answer
-from kernel.auth import tokens
+from kernel.auth import tokens, unfinished
 from kernel.auth.accounts import permissions_of
 from kernel.auth.answers import People, Person, Roles, RoleView
 from kernel.auth.dependencies import current_user, require_permission, require_recent_auth
@@ -201,6 +202,7 @@ def _after(cursor: str) -> tuple[datetime, uuid.UUID]:
 async def list_people(
     db: AsyncSession = Depends(get_db),
     q: str | None = Query(default=None, max_length=254),
+    unconfirmed: bool = False,
     cursor: str | None = None,
     limit: int = Query(default=50, ge=1, le=100),
 ) -> dict[str, Any]:
@@ -213,6 +215,8 @@ async def list_people(
                 func.lower(User.display_name).contains(typed, autoescape=True),
             )
         )
+    if unconfirmed:
+        query = query.where(*unfinished.unconfirmed())
     if cursor is not None:
         at, last = _after(cursor)
         query = query.where((User.created_at < at) | ((User.created_at == at) & (User.id < last)))

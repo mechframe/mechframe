@@ -147,6 +147,7 @@ from kernel.auth.routes import router as auth_router
 from kernel.auth.sign_up import router as sign_up_router
 from kernel.auth.summary import router as summary_router
 from kernel.auth.totp import router as totp_router
+from kernel.auth.unfinished import router as unfinished_router
 from kernel.auth.unverified import REMOVE as REMOVE_UNVERIFIED
 from kernel.config import (
     KernelConfig,
@@ -612,6 +613,7 @@ def create_app(
     app.include_router(summary_router, prefix="/api/auth")
     app.include_router(factor_undo_router, prefix="/api/auth")
     app.include_router(roles_router, prefix="/api/auth")
+    app.include_router(unfinished_router, prefix="/api/auth")
     app.include_router(oauth_router, prefix="/api/auth")
     for module in installed:
         if module.router is not None:

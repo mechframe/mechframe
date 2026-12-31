@@ -528,9 +528,9 @@
    "step": "Admin people and roles, with role editing",
    "status": "done",
    "status_label": "Done",
-   "prs": "#85 #88 #89",
+   "prs": "#85 #88 #89 #370",
    "decisions": "0042 0045",
-   "note": ""
+   "note": "The People page opens with who still has setting up to do: staff without a second factor, sent a reminder only on a press, and people who never confirmed their email (#370, the owner's pick of 2026-12-30)"
   },
   {
    "milestone": "MechFrame v1.0",

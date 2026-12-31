@@ -123,6 +123,42 @@ class People(Answer):
     next_cursor: str | None
 
 
+class NeedsFactor(Answer):
+    """Someone on the staff without a second factor, their last reminder, and
+    whether another may go to them now (one a day)."""
+
+    id: Id
+    email: str
+    name: str | None
+    reminded_at: When | None
+    due: bool
+
+
+class NeedsFactors(Answer):
+    count: int
+    #: 50 at most, those to remind first; `count` is all of them.
+    people: list[NeedsFactor]
+
+
+class Unconfirmed(Answer):
+    count: int
+    #: When an account no one confirmed is removed, unless it holds a staff role.
+    removed_after_days: int
+
+
+class Unfinished(Answer):
+    """What the People page's notices are about (`kernel.auth.unfinished`)."""
+
+    second_factor: NeedsFactors
+    unconfirmed: Unconfirmed
+
+
+class Reminded(Answer):
+    """How many of the people named were emailed."""
+
+    reminded: int
+
+
 class RoleView(Answer):
     """A role on the admin's Roles page (K4.7)."""
 

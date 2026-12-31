@@ -1,13 +1,15 @@
 /**
  * What People's two pages share (VM Website `AdminPeople.dc.html`): the
- * header, with "Invite someone" for those who may, then People and Invites as
- * tabs, each a page of its own.
+ * header, with "Invite someone" for those who may, the notices about people
+ * with something still to finish (`./PeopleNotices`), then People and Invites
+ * as tabs, each a page of its own.
  */
 import type { ReactNode } from "react";
 
 import { useSession } from "../session/session";
 import { AdminPage } from "./AdminPage";
 import { PageTabs } from "./PageTabs";
+import { PeopleNotices } from "./PeopleNotices";
 
 const TABS = [
   { to: "/admin/people", label: "People" },
@@ -29,6 +31,7 @@ export function PeoplePage({ page, action, children }: { page: "People" | "Invit
       lead={canAssign ? "Everyone with an account. Open someone to change their name or roles." : "Everyone with an account. Open someone to change their name."}
       actions={canAssign ? action : undefined}
     >
+      <PeopleNotices />
       <PageTabs label="People" tabs={TABS} />
       {children}
     </AdminPage>

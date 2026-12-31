@@ -157,6 +157,17 @@ TEMPLATES: dict[str, Template] = {
         label="Invite",
         lasts=_WEEK,
     ),
+    "kernel.second_factor_reminder": Template(
+        "Set up a second factor for your $site_name account",
+        "Your $site_name account has a role on the staff, and the site's admin opens only "
+        "to accounts with a second factor: a passkey, or an authenticator app.\n\n"
+        "Sign in here and the page walks you through adding one:\n\n"
+        "$site_url/account?needs=second-factor\n\n"
+        "If you haven't confirmed your email yet, do that first, from the same page.\n\n"
+        "Someone who looks after the site's accounts asked us to send this. If you weren't "
+        "expecting it, ignore this message: your account stays as it is.\n",
+        label="Reminder to set up a second factor",
+    ),
     "kernel.password_reset": Template(
         "Reset your $site_name password",
         "Someone asked to reset the password of your $site_name account. "
