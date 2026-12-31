@@ -232,6 +232,47 @@ async def test_active_accounts_that_never_confirmed_are_counted_and_listed(site:
     assert [each["id"] for each in found] == [str(member.id)]
 
 
+async def test_people_are_kept_by_standing_and_by_role(site: Site) -> None:
+    _, browser = await _manager(site)
+    role = await _role(site)
+    helper = await _person(site, "member", role, verified=False)
+    editor = await _person(site, "editor")
+    member = await _person(site, "member", verified=False)
+    gone = await _person(site, "member", role, status="deleted")
+
+    async def listed(**asked: str) -> list[str]:
+        response = await browser.get(USERS, params={"limit": "100", **asked})
+        assert response.status_code == 200, response.text
+        return [each["id"] for each in response.json()["items"]]
+
+    # Staff is any role but `member`, as the admin's door has it, the site's own included.
+    staff = await listed(staff="true", limit="2")
+    assert staff == [str(editor.id), str(helper.id)]
+    assert (await listed(staff="false", limit="1")) == [str(member.id)]
+    assert await listed(role=role) == [str(helper.id)]
+    assert str(gone.id) not in await listed(role=role)
+    # Together with each other, with the search and with "See who".
+    assert await listed(role=role, staff="false") == []
+    assert await listed(staff="true", unconfirmed="true", limit="1") == [str(helper.id)]
+    assert await listed(staff="false", q=helper.email) == []
+    assert await listed(staff="true", q=helper.email) == [str(helper.id)]
+    # A role deleted meanwhile has no one.
+    assert await listed(role="r-never-was") == []
+
+
+async def test_a_filtered_list_goes_on_where_it_left_off(site: Site) -> None:
+    _, browser = await _manager(site)
+    role = await _role(site)
+    held = [await _person(site, "member", role) for _ in range(3)]
+    asked = {"role": role, "limit": "2"}
+    first = (await browser.get(USERS, params=asked)).json()
+    rest = (await browser.get(USERS, params={**asked, "cursor": first["next_cursor"]})).json()
+    assert [each["id"] for each in first["items"] + rest["items"]] == [
+        str(each.id) for each in reversed(held)
+    ]
+    assert rest["next_cursor"] is None
+
+
 async def test_a_long_list_names_the_ones_to_remind_first(
     site: Site, monkeypatch: pytest.MonkeyPatch
 ) -> None:

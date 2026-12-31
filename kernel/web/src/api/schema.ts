@@ -8673,6 +8673,8 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string | null;
+                staff?: boolean | null;
+                role?: string | null;
                 unconfirmed?: boolean;
                 cursor?: string | null;
                 limit?: number;

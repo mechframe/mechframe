@@ -681,9 +681,19 @@
     margin: 0;
   }
 
-  .mf-people-search {
-    max-width: 24rem;
-    margin: 0 0 1rem;
+  /* The search and whom the list keeps, side by side; the chips under it where there's no room. */
+  .mf-people-find {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0 0 0.875rem;
+  }
+
+  .mf-people-kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
 
   /* An address breaks only where it must, so on a phone the table slides

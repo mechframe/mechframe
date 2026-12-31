@@ -14,12 +14,18 @@
  * lists only the people who never confirmed their email, under a line that
  * says so and leads back to everyone.
  *
- * Left off, not faked: Export (the owner, 2026-12-30: not wanted), the Staff
- * and Members chips (the list has no filter by role), and suspending and
- * restoring from here.
+ * The chips beside the search keep Staff, Members or one of the site's own
+ * roles, with the search and with that list. Staff is anyone with a role other
+ * than Member, as the notices count them, so someone with a site's own role is
+ * under Staff and under that role. The choice is in the address
+ * (`?who=staff`, `?who=members`, `?who=role.<id>`), so a reload keeps it and both
+ * "See who" and "Show everyone" start from all.
+ *
+ * Left off, not faked: Export (the owner, 2026-12-30: not wanted), and
+ * suspending and restoring from here.
  */
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useId, useRef, useState, type RefObject, type SubmitEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { ApiProblem, api } from "../api/client";
@@ -32,7 +38,8 @@ import { Card } from "../ui/Card";
 import { Dialog } from "../ui/Dialog";
 import { Field, Input, Switch } from "../ui/Field";
 import { LoadError } from "../ui/LoadError";
-import { Pill, type Tone } from "../ui/Pill";
+import { Chip, Pill, type Tone } from "../ui/Pill";
+import { SearchBox } from "../ui/SearchBox";
 import { Table, type Column } from "../ui/Table";
 import { useToast } from "../ui/Toast";
 import { Day } from "../ui/Day";
@@ -99,7 +106,19 @@ const PEOPLE = ["get", "/api/auth/admin/users"] as const;
  * dialog left open, then their roles for those who may grant them, saved and
  * closed. Saving either of your own refreshes the session.
  */
-function PersonDialog({ person, roles, canAssign, onClose }: { person: Person; roles: readonly RoleView[]; canAssign: boolean; onClose: () => void }) {
+function PersonDialog({
+  person,
+  roles,
+  canAssign,
+  returnTo,
+  onClose,
+}: {
+  person: Person;
+  roles: readonly RoleView[];
+  canAssign: boolean;
+  returnTo: RefObject<HTMLElement | null>;
+  onClose: () => void;
+}) {
   const session = useSession();
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -170,7 +189,7 @@ function PersonDialog({ person, roles, canAssign, onClose }: { person: Person; r
   };
 
   return (
-    <Dialog title={saved || person.email} onClose={close}>
+    <Dialog title={saved || person.email} onClose={close} returnTo={returnTo}>
       <form className="mf-people-rename" noValidate onSubmit={(event) => void saveName(event)}>
         <Field label="Name" id={nameId} hint={noRename ?? "How the site names them. Leave it empty for none."} error={nameError || undefined}>
           <Input
@@ -245,22 +264,60 @@ function useLookedFor(): string {
   return typeof state === "object" && state !== null && "q" in state && typeof state.q === "string" ? state.q : "";
 }
 
+/** Whom the list keeps, and the words for it. `who` is its place in the address; "" is everyone. */
+type Kept = { who: string; label: string; query: { staff?: boolean; role?: string }; whom: string; nobody: string };
+
+const ALL: Kept = { who: "", label: "All", query: {}, whom: "People", nobody: "No one has an account yet." };
+const STAFF: Kept = { who: "staff", label: "Staff", query: { staff: true }, whom: "Staff", nobody: "No one has a staff role yet." };
+const MEMBERS: Kept = { who: "members", label: "Members", query: { staff: false }, whom: "Members", nobody: "There are no members yet." };
+
+// A role's id never holds a full stop, so none is taken for "staff" or "members".
+const ROLE = "role.";
+
+/** One of the site's own roles, by the name the site gave it: the kernel can't make a plural of it. */
+function holding(role: RoleView): Kept {
+  return {
+    who: ROLE + role.id,
+    label: role.name,
+    query: { role: role.id },
+    whom: `People with the role ${role.name}`,
+    nobody: `No one has the role ${role.name} yet.`,
+  };
+}
+
 export default function People() {
-  const searchId = useId();
   const [typed, setTyped] = useState(useLookedFor());
   const q = useRested(typed.trim(), SEARCH_REST_MS);
   const roles = useRoles();
   const [open, setOpen] = useState<Person | null>(null);
   const canAssign = useCanAssign();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const unconfirmed = params.get("show") === UNCONFIRMED.search;
+  const known = roles.data?.roles;
+  const choices = [ALL, STAFF, ...(known ?? []).filter((role) => !role.builtin).map(holding), MEMBERS];
+  const who = params.get("who") ?? "";
+  // Everyone for one that isn't there, such as a role deleted since.
+  const kept = choices.find((each) => each.who === who) ?? ALL;
+  const keep = (next: string) => {
+    setParams(
+      (now) => {
+        const asked = new URLSearchParams(now);
+        if (next) asked.set("who", next);
+        else asked.delete("who");
+        return asked;
+      },
+      { replace: true, preventScrollReset: true },
+    );
+  };
   const navigate = useNavigate();
   const search = useRef<HTMLInputElement>(null);
   const pages = useInfiniteQuery({
-    queryKey: ["get", "/api/auth/admin/users", "pages", q, unconfirmed],
+    queryKey: ["get", "/api/auth/admin/users", "pages", q, unconfirmed, kept.query],
+    // A role asked for in the address waits for the roles, which say whether it's there.
+    enabled: !(who.startsWith(ROLE) && roles.isPending),
     initialPageParam: "",
     queryFn: async ({ pageParam }) => {
-      const query = { ...(q ? { q } : {}), ...(unconfirmed ? { unconfirmed } : {}), ...(pageParam ? { cursor: pageParam } : {}) };
+      const query = { ...(q ? { q } : {}), ...kept.query, ...(unconfirmed ? { unconfirmed } : {}), ...(pageParam ? { cursor: pageParam } : {}) };
       const { data } = await api.GET("/api/auth/admin/users", { params: { query } });
       if (!data) throw ApiProblem.unreachable();
       return data;
@@ -268,10 +325,17 @@ export default function People() {
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
   const people = pages.data?.pages.flatMap((page) => page.items) ?? [];
-  const known = roles.data?.roles;
-  const whom = unconfirmed ? "People who haven't confirmed their email" : "People";
+  const whom = unconfirmed ? `${kept.whom} who haven't confirmed their email` : kept.whom;
   const caption = q ? `${whom}${unconfirmed ? "," : ""} whose name or email holds "${q}", newest first` : `${whom}, newest first`;
-  const nobody = q ? "No one's name or email holds that." : unconfirmed ? "Everyone has confirmed their email." : "No one has an account yet.";
+  const nobody = q
+    ? unconfirmed || kept !== ALL
+      ? "No one in this list matches. Try other words, or show everyone."
+      : "No one's name or email holds that."
+    : unconfirmed
+      ? kept === ALL
+        ? "Everyone has confirmed their email."
+        : "No one in this list has an email left to confirm."
+      : kept.nobody;
 
   const columns: Column<Person>[] = [
     {
@@ -345,18 +409,31 @@ export default function People() {
         </LinkButton>
       }
     >
-      <div className="mf-people-search">
-        <Field label="Search by name or email" id={searchId}>
-          <Input
-            ref={search}
-            id={searchId}
-            type="search"
-            value={typed}
-            onChange={(event) => {
-              setTyped(event.target.value);
-            }}
-          />
-        </Field>
+      <div className="mf-people-find">
+        <SearchBox
+          ref={search}
+          label="Search by name or email"
+          value={typed}
+          onChange={(event) => {
+            setTyped(event.target.value);
+          }}
+        />
+        {roles.isPending ? null : (
+          // Once the roles are read, so none is moved along by one that comes later.
+          <div role="group" aria-label="Show" className="mf-people-kinds">
+            {choices.map((each) => (
+              <Chip
+                key={each.who}
+                pressed={each === kept}
+                onPressedChange={(pressed) => {
+                  keep(pressed ? each.who : "");
+                }}
+              >
+                {each.label}
+              </Chip>
+            ))}
+          </div>
+        )}
       </div>
       {unconfirmed ? (
         <div id={UNCONFIRMED.place} className="mf-people-only">
@@ -407,6 +484,8 @@ export default function People() {
           person={open}
           roles={known}
           canAssign={canAssign}
+          // A role changed can take the person off a list kept to one, and the Open button with them.
+          returnTo={search}
           onClose={() => {
             setOpen(null);
           }}

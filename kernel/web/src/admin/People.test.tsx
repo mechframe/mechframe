@@ -124,6 +124,90 @@ describe("the people list", () => {
     expect(screen.queryByText("The next people couldn't be loaded.")).toBeNull();
   });
 
+  it("keeps staff, members or one of the site's own roles, with the search", async () => {
+    const { sent } = routedFetch({
+      ...BASE,
+      "GET /api/auth/admin/users": (request) => {
+        const query = new URL(request.url).searchParams;
+        if (query.get("q")) return page([]);
+        if (query.get("role") === "jobs-crew") return page([]);
+        return page(query.get("staff") === "true" ? [ANN, BO] : query.get("staff") === "false" ? [CY] : [ANN, BO, CY]);
+      },
+    });
+    await opened();
+    const show = within(await screen.findByRole("group", { name: "Show" }));
+    // The site's own roles by their own names; the built-in ones are Staff, or Members.
+    expect(show.getAllByRole("button").map((chip) => chip.textContent)).toEqual(["All", "Staff", "Jobs crew", "Members"]);
+    expect(show.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+
+    await userEvent.click(show.getByRole("button", { name: "Staff" }));
+    expect(within(await screen.findByRole("table", { name: "Staff, newest first" })).getAllByRole("row")).toHaveLength(3);
+    expect(show.getByRole("button", { name: "Staff" })).toHaveAttribute("aria-pressed", "true");
+    expect(show.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "false");
+
+    await userEvent.click(show.getByRole("button", { name: "Members" }));
+    expect(within(await screen.findByRole("table", { name: "Members, newest first" })).getByText("c3@site.test")).toBeInTheDocument();
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search by name or email" }), "bo");
+    expect(await screen.findByText("No one in this list matches. Try other words, or show everyone.")).toBeInTheDocument();
+    await userEvent.clear(screen.getByRole("searchbox", { name: "Search by name or email" }));
+    await screen.findByRole("table", { name: "Members, newest first" });
+
+    await userEvent.click(show.getByRole("button", { name: "Jobs crew" }));
+    expect(await screen.findByText("No one has the role Jobs crew yet.")).toBeInTheDocument();
+    // Pressed again, it's everyone.
+    await userEvent.click(show.getByRole("button", { name: "Jobs crew" }));
+    await screen.findByRole("table", { name: "People, newest first" });
+    expect(show.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    const asked = sent.filter((request) => request.url.includes("/api/auth/admin/users")).map((r) => new URL(r.url).search);
+    expect([...new Set(asked)]).toEqual(["", "?staff=true", "?staff=false", "?q=bo&staff=false", "?role=jobs-crew"]);
+  });
+
+  it("opens on whom its address asks for, once the roles are read, and on everyone for a role that's gone", async () => {
+    const { sent } = routedFetch({ ...BASE, "GET /api/auth/admin/users": page([ANN]) });
+    const asked = () => sent.filter((request) => request.url.includes("/api/auth/admin/users")).map((r) => new URL(r.url).search);
+    const { unmount } = renderApp({ path: "/admin/people?who=role.jobs-crew", session: admin });
+    await screen.findByRole("table", { name: "People with the role Jobs crew, newest first" });
+    expect(asked()).toEqual(["?role=jobs-crew"]);
+    unmount();
+    sent.length = 0;
+    renderApp({ path: "/admin/people?who=role.long-gone", session: admin });
+    await screen.findByRole("table", { name: "People, newest first" });
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    expect(asked()).toEqual([""]);
+  });
+
+  it("still keeps staff or members when the roles can't be read", async () => {
+    routedFetch({ ...BASE, "GET /api/auth/admin/roles": problem(500, "kernel.internal_error"), "GET /api/auth/admin/users": page([ANN]) });
+    await opened();
+    const show = within(await screen.findByRole("group", { name: "Show" }));
+    expect(show.getAllByRole("button").map((chip) => chip.textContent)).toEqual(["All", "Staff", "Members"]);
+  });
+
+  it("puts the focus on the search when a role saved takes the person off the list", async () => {
+    let staff = true;
+    routedFetch({
+      ...BASE,
+      "GET /api/auth/admin/users": () => page(staff ? [BO] : []),
+      [`PUT /api/auth/admin/users/${BO.id}/roles`]: () => {
+        staff = false;
+        return { status: 200, body: { ...BO, roles: ["member"] } };
+      },
+    });
+    await opened();
+    await userEvent.click(await screen.findByRole("button", { name: "Staff" }));
+    const table = within(await screen.findByRole("table", { name: "Staff, newest first" }));
+    await userEvent.click(await table.findByRole("button", { name: "Open b2@site.test" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "b2@site.test" }));
+    await userEvent.click(dialog.getByRole("switch", { name: /^Editor/ }));
+    await userEvent.click(dialog.getByRole("switch", { name: /^Member/ }));
+    await userEvent.click(dialog.getByRole("button", { name: "Save roles" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(screen.queryByText("b2@site.test")).toBeNull();
+    expect(screen.getByRole("searchbox", { name: "Search by name or email" })).toHaveFocus();
+  });
+
   it("offers another try when the list can't be read", async () => {
     routedFetch({ ...BASE, "GET /api/auth/admin/users": problem(500, "kernel.internal_error") });
     renderApp({ path: "/admin/people", session: admin });

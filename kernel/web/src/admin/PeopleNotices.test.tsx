@@ -247,7 +247,7 @@ describe("see who", () => {
     expect(screen.getByText("Showing only people who haven't confirmed their email.")).toBeInTheDocument();
 
     await userEvent.type(screen.getByRole("searchbox", { name: "Search by name or email" }), "bo");
-    expect(await screen.findByText("No one's name or email holds that.")).toBeInTheDocument();
+    expect(await screen.findByText("No one in this list matches. Try other words, or show everyone.")).toBeInTheDocument();
     const asked = sent.filter((r) => r.url.includes("/admin/users")).map((r) => new URL(r.url).search);
     expect(asked).toEqual(["", "?unconfirmed=true", "?q=bo&unconfirmed=true"]);
 
@@ -256,6 +256,30 @@ describe("see who", () => {
     expect(await screen.findByText("a7@site.test")).toBeInTheDocument();
     expect(screen.getByRole("searchbox", { name: "Search by name or email" })).toHaveFocus();
     expect(screen.queryByText("Showing only people who haven't confirmed their email.")).toBeNull();
+  });
+
+  it("goes together with Staff and Members, and starts from everyone each time", async () => {
+    const { sent } = served(unfinished([], 1), {
+      "GET /api/auth/admin/users": (request) => (new URL(request.url).searchParams.get("staff") === "true" ? NONE : { status: 200, body: { items: [ROW], next_cursor: null } }),
+    });
+    await opened("/admin/people?who=members");
+    await screen.findByRole("table", { name: "Members, newest first" });
+    // The notice counts everyone, so its list is everyone's too.
+    await userEvent.click(await screen.findByRole("link", { name: "See who" }));
+    await screen.findByRole("table", { name: "People who haven't confirmed their email, newest first" });
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+
+    await userEvent.click(screen.getByRole("button", { name: "Members" }));
+    await screen.findByRole("table", { name: "Members who haven't confirmed their email, newest first" });
+    expect(screen.getByText("Showing only people who haven't confirmed their email.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Staff" }));
+    expect(await screen.findByText("No one in this list has an email left to confirm.")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Show everyone" }));
+    await screen.findByRole("table", { name: "People, newest first" });
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    const asked = sent.filter((r) => r.url.includes("/admin/users")).map((r) => new URL(r.url).search);
+    expect(asked).toEqual(["?staff=false", "?unconfirmed=true", "?staff=false&unconfirmed=true", "?staff=true&unconfirmed=true", ""]);
   });
 
   it("says so when everyone has confirmed since", async () => {
