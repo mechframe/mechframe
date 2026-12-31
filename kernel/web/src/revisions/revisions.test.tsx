@@ -140,10 +140,11 @@ describe("an editor's History", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Bringing it back…" })).toBeDisabled();
     read();
+    // The dialog gives the focus back once it has gone, so a tick after it leaves the page.
     await waitFor(() => {
-      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.getByRole("button", { name: "History" })).toHaveFocus();
     });
-    expect(screen.getByRole("button", { name: "History" })).toHaveFocus();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("names what couldn't come back, and warns of changes that aren't saved", async () => {
