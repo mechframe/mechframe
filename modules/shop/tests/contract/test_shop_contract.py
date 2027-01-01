@@ -656,10 +656,14 @@ async def test_an_order_the_bank_has_doesn_t_ship_until_it_s_won(browser: Browse
     assert order["held_at"] is not None
     assert order["refundable"] is False
     assert (order["status"], order["fulfilment"]) == ("paid", "to_ship")
-    number = str(order["number"])
-    assert (await browser.orders(view="to_ship", q=number))["items"] == []
-    [listed] = (await browser.orders(q=number))["items"]
-    assert listed["held"] is True
+
+    async def listed(**params: Any) -> list[dict[str, Any]]:
+        # The search finds a number in an address or a title too, so another order may hold it.
+        found = await browser.orders(q=str(order["number"]), **params)
+        return [each for each in found["items"] if each["id"] == started.order_id]
+
+    assert await listed(view="to_ship") == []
+    assert [each["held"] for each in await listed()] == [True]
     refused = await browser.http.post(f"{ADMIN}/orders/{started.order_id}/ship", json={})
     assert (refused.status_code, refused.json()["code"]) == (409, "shop.held")
     refused = await browser.http.post(f"{ADMIN}/orders/{started.order_id}/refund")
@@ -670,7 +674,7 @@ async def test_an_order_the_bank_has_doesn_t_ship_until_it_s_won(browser: Browse
     order = await browser.order(started.order_id)
     assert order["held_at"] is None
     assert order["refundable"] is True
-    assert len((await browser.orders(view="to_ship", q=number))["items"]) == 1
+    assert len(await listed(view="to_ship")) == 1
     viewed = await browser.stranger().http.get(f"{API}/orders/view/{started.key}")
     assert viewed.json()["held"] is False
     shipped = await browser.http.post(f"{ADMIN}/orders/{started.order_id}/ship", json={})

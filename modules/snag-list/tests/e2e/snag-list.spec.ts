@@ -161,6 +161,15 @@ test("a finger picks as it scrolls the page, and the flag can be put away", asyn
   await finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
   await expect(page.getByRole("application", { name: "Point at what's wrong" })).toBeVisible();
+  // It can go on moving once the finger's up, and a tap meanwhile misses the link.
+  let before = -1;
+  await expect
+    .poll(async () => {
+      const [was, now] = [before, await page.evaluate(() => window.scrollY)];
+      before = now;
+      return now === was;
+    }, { intervals: [100] })
+    .toBe(true);
   const link = page.getByRole("link", { name: "about the tour" });
   await link.scrollIntoViewIfNeeded();
   const box = await link.boundingBox();
