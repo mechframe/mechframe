@@ -1,5 +1,11 @@
 # Changelog: roster
 
+## 0.1.10
+
+- Changed (the owner's pick, 2026-12-31): on a phone, 600px and under, a member's name on Members stands on a line of its own, under the arrows and Edit, so it shows whole. That was so under 390px alone; at 390px a longer name still broke in the middle of a word. At 601px and wider nothing moves.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: in a browser at 320, 360, 390, 430, 600 and 601px, seen failing first.
+
 ## 0.1.9
 
 - Changed: adding work to a member's page is done in the kit's window (`ItemPicker`, decision 0155): every kind of thing is searched at once as it's typed, with a chip for each kind.

@@ -1,5 +1,12 @@
 # Changelog: shop
 
+## 0.1.18
+
+- Fixed: an order whose chargeback was lost says so on Orders. It said "With their bank" and "On hold" for good, as if the bank were still deciding. Its payment reads **Chargeback lost** now, its delivery **Not shipped**, or **Withdrawn** where nothing ships, and the order says the bank gave the buyer the money back. The words alone change: it still doesn't ship, and what it delivered stays closed.
+- Added: `lost` on an order's answers to staff, beside `held` and `held_at`.
+- **To upgrade:** upgrade payments first (it requires `^0.1.13`), then copy the module's files again over the site's. No migration: orders already lost say so at once.
+- Tests: each seen failing first.
+
 ## 0.1.17
 
 - Added: **an order whose buyer's bank took the money back waits** (decision 0153). It leaves the to-ship list and doesn't ship, 409 `shop.held`, and Orders says so where Refund and Mark as shipped were. Its buyer reads that their bank is looking into the payment. It goes on by itself if the bank decides for the owner.

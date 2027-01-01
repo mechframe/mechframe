@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.10
+
+- Fixed: on a phone, the dots a channel is dragged by, on Admin › Community, stand 14px in from the edge of the list, as they do on a computer. The kit draws a phone's dots 4px over the gap on each side, so they stood 10px in and the names 32px, where they're 40px on a computer.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: in a browser at 1440 and 390px, in both themes, seen failing first.
+
 ## 0.4.9
 
 - Fixed: on a phone, Admin › Community's channels can be put in order. They were dragged with a mouse or moved with the arrow keys, and a finger could do neither. Pressing a channel's dots now shows Move up and Move down beside them, and a finger can drag by the dots.

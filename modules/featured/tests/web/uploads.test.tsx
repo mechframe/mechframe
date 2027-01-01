@@ -17,6 +17,7 @@ import { bodyOf, changesOf, rowOf, wide, type AdminPlacement, type AdminRef, typ
 import featured from "../../web/module.web";
 
 const TRACK = "probe.track";
+const VIDEO = "makers.video";
 const OLD = "11111111-1111-4111-8111-111111111111";
 const NEW = "51111111-1111-4111-8111-111111111111";
 const NEXT = "61111111-1111-4111-8111-111111111111";
@@ -187,6 +188,41 @@ describe("who is offered an upload", () => {
     expect(within(picker).getByRole("button", { name: "Upload a track" })).toBeEnabled();
     expect(within(picker).getByText("WAV or MP3, up to 60 MB each. Each one goes into Music as a single.")).toBeInTheDocument();
     expect(within(picker).getByLabelText("Upload a track: choose files")).toHaveAttribute("accept", "audio/wav,audio/mpeg");
+  });
+
+  it("offers the upload of the kind its button named, and no other, whatever the player takes", async () => {
+    const offer = { hint: "One at a time.", into: "Media", accept: "*/*", multiple: false, permission: "probe.upload", lazy: () => Promise.resolve({ default: uploader }) };
+    const makers = defineModule({
+      id: "makers",
+      routes: { public: [], member: [], admin: [] },
+      slots: {
+        "refs.upload": [
+          { ...offer, type: VIDEO, label: "Upload a video" },
+          { ...offer, type: "makers.poster", label: "Upload a poster" },
+        ],
+      },
+    });
+    const both: FullSlot = { ...SPOTLIGHT, accepts: [TRACK, VIDEO] };
+    routed(
+      {
+        "GET /api/featured/admin/slots": {
+          status: 200,
+          body: { items: [summary(both)], types: [{ type: TRACK, label: "Tracks" }, { type: VIDEO, label: "Videos" }, { type: "makers.poster", label: "Posters" }], site_names: false },
+        },
+      },
+      both,
+    );
+    renderApp({ path: "/admin/featured", modules: [featured, probe, makers], session: uploads, strict: true });
+    await screen.findByRole("list", { name: "The Spotlight, in order" });
+    const offered = (picker: HTMLElement) =>
+      within(picker)
+        .getAllByRole("button", { name: /^Upload a/ })
+        .map((each) => each.textContent);
+
+    expect(offered(await openPicker())).toEqual(["Upload a track"]);
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add video" }));
+    expect(offered(await screen.findByRole("dialog", { name: "Add video" }))).toEqual(["Upload a video"]);
   });
 
   it("offers none to someone without the entry's permission", async () => {

@@ -161,6 +161,7 @@ test("Add video: a video uploaded from the picker goes into Media and the player
   await page.getByRole("button", { name: "Add video" }).click();
   const picker = page.getByRole("dialog", { name: "Add video" });
   await expect(picker.getByText("MP4 or WebM, up to 500 MB. It goes into Media too.")).toBeVisible();
+  await expect(picker.getByRole("button", { name: /^Upload a / })).toHaveText(["Upload a video"]);
   await picker.getByLabel("Upload a video: choose a file").setInputFiles({ name: `${title}.webm`, mimeType: "video/webm", buffer: await recordWebm(page, 5000) });
   await expect(picker.getByRole("button", { name: `Added: ${title}` })).toBeVisible({ timeout: 45_000 });
   expect(await axe(page)).toEqual([]);
