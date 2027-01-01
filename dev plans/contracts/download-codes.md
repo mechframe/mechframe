@@ -43,7 +43,7 @@ One permission, `download-codes.batch.manage`, an admin's alone to start with, a
 
 **For a site's own page** (`@/modules/download-codes/public`): `useCode()`, to draw `/code` another way.
 
-## 3. What downloads gives (0.1.15)
+## 3. What downloads gives (0.1.16)
 
 Opening a code makes a grant in `downloads` for each file, from the source `download-codes.claim:<id>`. So what's opened is behind hook 9 like any purchase, and downloads' own page already lists it, allows more, revokes it, exports it and erases it. For that, `downloads.public` gains:
 

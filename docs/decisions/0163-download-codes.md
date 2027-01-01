@@ -7,7 +7,7 @@
   - Hook 9 lets a module say who may have a file, with no count: a grant of its own spends no use. A code that's on a card anyone can photograph needs one.
 - **Decision:**
   1. **The module `download-codes`** (`dev plans/contracts/download-codes.md`) makes the codes and knows who opened them. It keeps no file and signs no link.
-  2. **`downloads.public` gives files for another module** (0.1.15): `give`, `given`, `link`, `allow_more` and `own`, by a source the module names. The grant is downloads' own row, so its uses, its race for the last one, the account's list, staff's Revoke and Allow more, and the erasure are the ones that are there already.
+  2. **`downloads.public` gives files for another module** (0.1.16): `give`, `given`, `link`, `allow_more` and `own`, by a source the module names. The grant is downloads' own row, so its uses, its race for the last one, the account's list, staff's Revoke and Allow more, and the erasure are the ones that are there already.
   3. **A code of one's own is its own key.** The first to open it makes the claim, and whoever types it again has the same downloads with what's left of them, on any device. No email, no account, nothing to lose but the card.
   4. **A shared code gives each browser a key,** and each account a place, so coming back takes no second one.
   5. **The code never reaches a log.** It's looked up by its hash, sealed for staff to print again, sent in a body, and after the `#` in a QR code's link.

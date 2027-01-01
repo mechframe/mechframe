@@ -15,7 +15,6 @@
 }
 
 .mf-chargebacks > .mf-card,
-.mf-chargebacks > .mf-empty,
 .mf-chargebacks > .mf-attention {
   justify-self: stretch;
 }

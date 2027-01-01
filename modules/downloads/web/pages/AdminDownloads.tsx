@@ -364,6 +364,8 @@ function AddFile({ onClose }: { onClose: () => void }) {
   const [waiting, setWaiting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const cancel = useRef<AbortController | null>(null);
+  // The bucket has it: from here it's kept whether anyone stays or not.
+  const finishing = file !== null && sent !== null && sent >= file.size;
 
   const submit = async (event: SyntheticEvent) => {
     event.preventDefault();
@@ -430,14 +432,13 @@ function AddFile({ onClose }: { onClose: () => void }) {
     }
   };
 
+  const leave = () => {
+    cancel.current?.abort();
+    onClose();
+  };
+
   return (
-    <Dialog
-      title="Add a file"
-      onClose={() => {
-        cancel.current?.abort();
-        onClose();
-      }}
-    >
+    <Dialog title="Add a file" onClose={leave}>
       <form className="mf-downloads-form" onSubmit={(event) => void submit(event)}>
         <UploadBox
           label={file ? "Choose another file" : "Choose a file"}
@@ -456,7 +457,7 @@ function AddFile({ onClose }: { onClose: () => void }) {
               {file.name}, {size(file.size)}
             </p>
           ) : null}
-          {file && sent !== null ? <UploadBar doing={`Uploading ${file.name}`} bytes={file.size} sent={sent} waiting={waiting} finishing={sent >= file.size} /> : null}
+          {file && sent !== null ? <UploadBar doing={`Uploading ${file.name}`} bytes={file.size} sent={sent} waiting={waiting} finishing={finishing} /> : null}
         </UploadBox>
         <Field label="Title" hint="What buyers see: Night Drive (video).">
           <Input
@@ -469,6 +470,8 @@ function AddFile({ onClose }: { onClose: () => void }) {
         </Field>
         {problem ? <p role="alert">{problem}</p> : null}
         <div className="mf-downloads-dialog-actions">
+          {/* A phone has no Escape, the only other way out. */}
+          <Button onClick={leave}>{finishing ? "Close" : "Cancel"}</Button>
           <Button type="submit" variant="primary" disabled={sent !== null}>
             Add the file
           </Button>

@@ -49,7 +49,7 @@ None of its own. The files are in downloads' private bucket, so the site needs t
 
 ## Install notes
 
-`mechframe add download-codes`, migrate, deploy. It needs the kernel at `0.1.0-dev.33`, and downloads at 0.1.15 or later: `add` checks both.
+`mechframe add download-codes`, migrate, deploy. It needs the kernel at `0.1.0-dev.33`, and downloads at 0.1.16 or later: `add` checks both.
 
 Before printing hundreds, print one page, open one of its codes on a phone and download a file. The cards and the QR codes hold the site's address (`SITE_URL`), so make them once the site is at the address it will keep: codes keep working after a move, but a printed link still goes to the old name (`redirects` can bring it along).
 

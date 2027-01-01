@@ -623,6 +623,68 @@
       "says": "A module can now put a tool for staff over the site's own pages. The first is the new Snag list, where staff press what's wrong on a page and say why. Nothing changes until a module that uses it is added, and visitors never see or download any of it."
     },
     {
+      "id": "2026-12-31-kernel-item-picker-kinds",
+      "module": "kernel",
+      "touches": ["design"],
+      "says": "The admin's window for finding one of the site's things has no button for a kind of thing with nothing in it to choose, such as Messages."
+    },
+    {
+      "id": "2026-12-31-featured-own-upload",
+      "module": "featured",
+      "version": "0.2.11",
+      "touches": ["design"],
+      "says": "Add track offers Upload a track alone, and Add video offers Upload a video alone. Each offered both."
+    },
+    {
+      "id": "2026-12-31-payments-lost",
+      "module": "payments",
+      "version": "0.1.13",
+      "touches": [],
+      "says": "The shop can tell a chargeback you lost from one the bank is still deciding. Nothing about taking money changes."
+    },
+    {
+      "id": "2026-12-31-shop-lost-orders",
+      "module": "shop",
+      "version": "0.1.18",
+      "touches": ["design"],
+      "says": "An order whose chargeback was lost says Chargeback lost, where it went on saying With their bank and On hold. Only the words change: what the buyer can open stays as it was."
+    },
+    {
+      "id": "2026-12-31-roster-names-on-phones",
+      "module": "roster",
+      "version": "0.1.10",
+      "touches": ["design"],
+      "says": "On a phone, each name on the admin's Members page has a line of its own, under its buttons, so a longer one no longer breaks in the middle of a word."
+    },
+    {
+      "id": "2026-12-31-community-channel-dots",
+      "module": "community",
+      "version": "0.4.10",
+      "touches": ["design"],
+      "says": "On a phone, the dots each channel is dragged by, on the admin's Channels page, stand as far in from the edge as they do on a computer."
+    },
+    {
+      "id": "2026-12-31-downloads-chosen-file",
+      "module": "downloads",
+      "version": "0.1.15",
+      "touches": ["design"],
+      "says": "Add a file has a Cancel button, for a phone, where there was no other way out. The name of the file you chose has no extra space over and under it."
+    },
+    {
+      "id": "2026-12-31-chargebacks-none-yet",
+      "module": "chargebacks",
+      "version": "0.1.1",
+      "touches": ["design"],
+      "says": "With no chargebacks, the Chargebacks page's note stands in a card, in a dashed box, where it stood bare at the left."
+    },
+    {
+      "id": "2026-12-31-media-picker-cancel",
+      "module": "media",
+      "version": "0.2.24",
+      "touches": ["design"],
+      "says": "The window for choosing a picture has a Cancel button. On a phone there was no way out of it but choosing one, or losing what you had typed."
+    },
+    {
       "id": "2026-12-31-kernel-made-files",
       "module": "kernel",
       "touches": [],

@@ -18,7 +18,7 @@
   "requires": {
     "kernel": "^0.1.0-dev.33",
     "modules": {
-      "downloads": "^0.1.15"
+      "downloads": "^0.1.16"
     }
   },
   "conflicts": [],

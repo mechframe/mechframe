@@ -100,7 +100,7 @@
     {
       "id": "chargebacks",
       "name": "Chargebacks",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "status": "experimental",
       "category": "commerce",
       "summary": "When a buyer's bank asks for the money back: what it wants, by when, and the proof, put in Stripe as a draft.",
@@ -148,7 +148,7 @@
     {
       "id": "community",
       "name": "Community",
-      "version": "0.4.9",
+      "version": "0.4.10",
       "status": "stable",
       "category": "community",
       "summary": "Live channels where members talk, reply in threads and mention each other, and direct messages between members",
@@ -285,7 +285,7 @@
       "requires": {
         "kernel": "^0.1.0-dev.33",
         "modules": {
-          "downloads": "^0.1.15"
+          "downloads": "^0.1.16"
         }
       },
       "conflicts": []
@@ -293,7 +293,7 @@
     {
       "id": "downloads",
       "name": "Downloads",
-      "version": "0.1.15",
+      "version": "0.1.16",
       "status": "experimental",
       "category": "commerce",
       "summary": "Private files bought through shop or granted, downloaded by short signed links, a few times each.",
@@ -364,7 +364,7 @@
     {
       "id": "featured",
       "name": "Featured",
-      "version": "0.2.10",
+      "version": "0.2.11",
       "status": "experimental",
       "category": "content",
       "summary": "Homepage players staff choose: ordered, schedulable lists of other modules' items or YouTube links.",
@@ -530,7 +530,7 @@
     {
       "id": "media",
       "name": "Media library",
-      "version": "0.2.23",
+      "version": "0.2.24",
       "status": "experimental",
       "category": "media",
       "summary": "Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.",
@@ -602,7 +602,7 @@
     {
       "id": "payments",
       "name": "Payments",
-      "version": "0.1.12",
+      "version": "0.1.13",
       "status": "stable",
       "category": "commerce",
       "summary": "Takes money for any module through Stripe's own hosted Checkout, with signed notices, whole refunds and disputes.",
@@ -719,7 +719,7 @@
     {
       "id": "roster",
       "name": "Roster",
-      "version": "0.1.9",
+      "version": "0.1.10",
       "status": "experimental",
       "category": "community",
       "summary": "A page per member of a collective, band or team: photo, what they do, bio, links and their work.",
@@ -765,7 +765,7 @@
     {
       "id": "shop",
       "name": "Shop",
-      "version": "0.1.17",
+      "version": "0.1.18",
       "status": "experimental",
       "category": "commerce",
       "summary": "Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.",
@@ -782,7 +782,7 @@
       "requires": {
         "kernel": "^0.1.0-dev.32",
         "modules": {
-          "payments": "^0.1.12",
+          "payments": "^0.1.13",
           "media": ">=0.2.15 <0.3"
         }
       },

@@ -278,7 +278,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `footer_note` | string | `You're getting this because you asked for news from ${site_name}.` | The footer's first line; ${site_name} is the site's name |
 | `send_per_hour` | int | `400` | How many newsletter copies may go out in an hour, 1 to 10,000: a sixtieth each minute. 400 by default, under a Spacemail mailbox's 500 with room for the site's own mail |
 
-### `chargebacks` 0.1.0 (experimental)
+### `chargebacks` 0.1.1 (experimental)
 
 When a buyer's bank asks for the money back: what it wants, by when, and the proof, put in Stripe as a draft.
 
@@ -300,7 +300,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `max_links` | int | `2` | Links one comment may hold; past it, it's held as spam |
 | `badges` | json | `["artist"]` | The roles, by key, whose name shows beside a commenter's as a badge |
 
-### `community` 0.4.9 (stable)
+### `community` 0.4.10 (stable)
 
 Live channels where members talk, reply in threads and mention each other, and direct messages between members
 
@@ -368,7 +368,7 @@ A code printed on a CD, a tag or a card: whoever has it gets the files, with no 
 
 No host variables of its own.
 
-### `downloads` 0.1.15 (experimental)
+### `downloads` 0.1.16 (experimental)
 
 Private files bought through shop or granted, downloaded by short signed links, a few times each.
 
@@ -395,7 +395,7 @@ A page for each video a site puts out: its YouTube player, date, summary and wha
 
 No host variables of its own.
 
-### `featured` 0.2.10 (experimental)
+### `featured` 0.2.11 (experimental)
 
 Homepage players staff choose: ordered, schedulable lists of other modules' items or YouTube links.
 
@@ -472,7 +472,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `keep_days` | int | `30` | How many days an email stays in the log; the counts by day stay 13 months, with nobody's address |
 
-### `media` 0.2.23 (experimental)
+### `media` 0.2.24 (experimental)
 
 Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.
 
@@ -494,7 +494,7 @@ No host variables of its own.
 
 **From the kernel:** Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.
 
-### `payments` 0.1.12 (stable)
+### `payments` 0.1.13 (stable)
 
 Takes money for any module through Stripe's own hosted Checkout, with signed notices, whole refunds and disputes.
 
@@ -572,7 +572,7 @@ Set in the site's admin (Admin → Settings), not on the host. Only Content → 
 | `remind_days` | int | `7` | How many days after the email its reminder goes, 3 to 30 |
 | `per_day` | int | `50` | The most review emails in any 24 hours, 1 to 500 |
 
-### `roster` 0.1.9 (experimental)
+### `roster` 0.1.10 (experimental)
 
 A page per member of a collective, band or team: photo, what they do, bio, links and their work.
 
@@ -602,7 +602,7 @@ Set in the site's admin on SEO, not on the host (Admin → Settings can't save t
 | `make_pictures` | bool | `false` | Make a share picture for every page that has none; changed on SEO alone |
 | `colours` | json | a list (see the module's MODULE.md) | The colours those pictures are drawn in, read from the site's theme when the switch is turned on |
 
-### `shop` 0.1.17 (experimental)
+### `shop` 0.1.18 (experimental)
 
 Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.
 

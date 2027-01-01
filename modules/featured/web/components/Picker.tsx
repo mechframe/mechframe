@@ -1,8 +1,7 @@
 // The picker (`dev plans/contracts/featured.md` §8, 7): what "Add track" opens. The
 // kit's `ItemPicker` (decision 0155) over every type the player takes, drafts too
 // (they go live with their own page). Where a module offers to make a thing from a
-// file (`refs.upload`, 0.2.1), its button and hint are at the top, and each file's
-// row over the search.
+// file XX
 import { ItemPicker, type ItemAsk } from "@/kernel";
 
 import { api, singular, SLOT, type AdminRef, type TypeLabel } from "../api";
@@ -19,7 +18,7 @@ export type PickerProps = {
   taken: ReadonlySet<string>;
   onAdd: (type: string, ref: AdminRef) => void;
   onClose: () => void;
-  /** The offers to make a thing from a file that this person may use, of any type. */
+  /** The offers to make a thing from a file that this person may use, of any type: the ones of `first`'s are drawn. */
   offers: readonly Offer[];
   /** This player's uploads, going up or in. */
   uploads: readonly Upload[];
@@ -57,16 +56,19 @@ export function Picker({ slotKey, types, first, taken, onAdd, onClose, offers, u
       }}
       onClose={onClose}
     >
-      {offers.map((offer) => (
-        <UploadOffer
-          key={offer.key}
-          offer={offer}
-          disabled={room <= 0}
-          onFiles={(files) => {
-            onFiles(offer, files);
-          }}
-        />
-      ))}
+      {/* "Add track" offers a track's alone, whichever kinds are looked through: a video has its own button. */}
+      {offers
+        .filter((offer) => offer.type === first)
+        .map((offer) => (
+          <UploadOffer
+            key={offer.key}
+            offer={offer}
+            disabled={room <= 0}
+            onFiles={(files) => {
+              onFiles(offer, files);
+            }}
+          />
+        ))}
       {/* "Added" alone read as done (the owner's upload test). At the top, as a long list puts the foot out of view (VM Website's UP9). */}
       <p className="mf-featured-hint">What you add isn't in the site's player until you press Done, then Save and go live.</p>
       {uploads.length ? (

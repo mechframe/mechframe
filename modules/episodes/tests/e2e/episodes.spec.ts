@@ -73,6 +73,9 @@ for (const [name, canvas] of Object.entries(THEMES)) {
 
     await page.getByRole("button", { name: "Choose what it's about" }).click();
     const about = page.getByRole("dialog", { name: "What's it about?" });
+    // Every kind there's something in has a chip; community's messages are never anyone's to choose.
+    await expect(about.getByRole("group", { name: "Show" }).getByRole("button", { name: "Everything" })).toBeVisible();
+    await expect(about.getByRole("button", { name: "Messages" })).toHaveCount(0);
     await about.getByRole("searchbox").fill(tag);
     await expect(about.getByRole("button", { name: `Choose ${thing}` })).toBeVisible();
     await cleanAtEachWidth(page);
