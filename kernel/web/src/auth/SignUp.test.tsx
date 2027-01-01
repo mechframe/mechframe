@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -196,9 +196,18 @@ describe("signing up", () => {
       },
       "POST /api/auth/sign-up": sentEmail,
     });
-    renderApp({ path: "/sign-up" });
+    const { queryClient } = renderApp({ path: "/sign-up" });
     await fill("new@mechframe.test", "copper heron valley");
-    expect(await screen.findByRole("heading", { level: 1, name: "Check your email" })).toBeInTheDocument();
+    const next = { level: 1, name: "Check your email" };
+    expect(await screen.findByRole("heading", next)).toBeInTheDocument();
+    // Read again, as on coming back to the tab, and closed by now.
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ["get", "/api/auth/sign-up"] });
+      await new Promise((told) => setTimeout(told, 0)); // the page is told a tick later
+    });
+    expect(queryClient.getQueriesData({ queryKey: ["get", "/api/auth/sign-up"] }).map(([, data]) => data)).toEqual([{ mode: "closed" }]);
+    expect(screen.getByRole("heading", next)).toBeInTheDocument();
+    expect(screen.queryByText("Sign-ups are closed")).toBeNull();
   });
 
   it("says when the site isn't taking accounts, or wants an invite, or the email is no address", async () => {

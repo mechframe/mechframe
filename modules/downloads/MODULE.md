@@ -73,7 +73,7 @@ A site that draws its own account Downloads page from `useMyDownloads` leaves do
 - It's offered only to staff holding `downloads.access.manage`: someone who manages orders without it (`shop.order.manage` alone) sees Refund and not the resend, as the route would refuse them.
 - A refund revokes the whole order's grants: refunds are whole (shop). A bank's hold is the whole order's too.
 - A purchase keeps how many times its link was given and when last, not each one's own time or address, nor whether the file then came down, so that's all it can show a bank.
-- A chargeback lost before 0.1.17 says On hold here until the bank says something more: shop told of it once, before there was a word for it. Orders says it was lost.
+- A chargeback lost before 0.1.17 goes on saying On hold here, unless the bank changes its mind: shop told of it once, before there was a word for it, and nothing tells of it again. Orders says it was lost.
 - A link is a signed URL for `link_minutes`: whoever has it in that time downloads with it. Uses count links made, not bytes received.
 - An account deleted unverified (the kernel's 7-day prune) leaves its purchases to their address, where its emailed keys still work.
 - `GET /mine` is one item a file, not a purchase each: a file bought twice shows once, its grants' uses added up, with the newest order's number and day, so it isn't a purchase history (staff see each grant under Marketplace › Downloads). It answers all of an account's files at once, without the cursor SPEC 7 gives every list (`?cursor=&limit=`, at most 100): an account's files are few, and a site's own Downloads page reads them whole.

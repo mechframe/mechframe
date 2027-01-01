@@ -5,7 +5,7 @@
 - Fixed: a purchase whose chargeback was lost says so. It went on saying "On hold", and told its buyer that their bank was still looking into the payment. The account's Downloads and the emailed key's page say **Closed** now, and that the bank gave them the payment back. Staff read **Chargeback lost**, and why Resend download links sent nothing. The words alone change: what was closed stays closed (decision 0164).
 - Added: `lost` beside `held` on a purchase, for its buyer, by its key and to staff, and on the 409 `downloads.held`. `public.ts` gains `LOST` and `closedWords`, for a site's own Downloads pages.
 - **To upgrade:** copy the module's files again over the site's, then migrate: `downloads_0003` adds `downloads_hold.lost`. Take shop 0.1.19 with it, which says when a chargeback is lost. With an older shop it's On hold, as before. A site that draws its own Downloads page shows `closedWords(item)` where it says On hold.
-- A chargeback lost before the update goes on saying On hold here, until the bank says something more: shop told of it once, before there was a word for it. Orders says it was lost.
+- A chargeback lost before the update goes on saying On hold here, unless the bank changes its mind: shop told of it once, before there was a word for it, and nothing tells of it again. Orders says it was lost.
 - Tests: each seen failing first.
 
 ## 0.1.16

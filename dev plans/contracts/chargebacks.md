@@ -88,7 +88,7 @@ Requires `payments`. **Marketplace › Chargebacks**, `/admin/chargebacks`, for 
 - Files (a picture of a signature, a PDF) aren't put in Stripe from here: they're added there.
 - Nothing decides whether to fight: small ones may cost more than they're worth, since Stripe charges a fee to answer by hand, returned on a win. The page says so.
 - A sale made before this update has its proof too. A dispute opened before it isn't here until Stripe's next notice about it.
-- A chargeback lost before downloads 0.1.17 says On hold on Downloads until Stripe's next notice about it. Orders and Licenses sold say it was lost at once.
+- A chargeback lost before downloads 0.1.17 goes on saying On hold on Downloads, unless the bank changes its mind: payments tells of a change only, so another notice that says "lost" changes nothing. Orders and Licenses sold say it was lost at once.
 - Card payments alone, as payments takes.
 - An order lost before it shipped keeps its stock taken: put it back by hand.
 - downloads keeps how many times a file's link was given and when last, not each time and address, nor whether the file then came down. shop knows its receipt was queued, not that it arrived.

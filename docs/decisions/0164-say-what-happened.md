@@ -27,6 +27,6 @@
 - **Consequences:**
   - The sign-up mode is public. It was already, to anyone who sent the form.
   - A panel on the site that says "A lab's analysis" may be wrong, and nothing can tell. nutrition-facts' changelog asks its owner to look.
-  - A chargeback lost before the update says On hold on Downloads until the bank says something more.
+  - A chargeback lost before the update goes on saying On hold on Downloads, unless the bank changes its mind: nothing tells downloads of it again.
   - The spec is 1.31, a minor. The kernel is `0.1.0-dev.36`.
 - **See:** SPEC 14.7; `docs/contracts/auth-api.md`; `dev plans/contracts/chargebacks.md` §2; `kernel/web/src/auth/SignUp.tsx`; `modules/downloads/web/api.ts` (`closedWords`).
