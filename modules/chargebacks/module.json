@@ -1,7 +1,7 @@
 {
   "id": "chargebacks",
   "name": "Chargebacks",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "status": "experimental",
   "category": "commerce",
   "summary": "When a buyer's bank asks for the money back: what it wants, by when, and the proof, put in Stripe as a draft.",

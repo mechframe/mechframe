@@ -1,5 +1,11 @@
 # Changelog: payments
 
+## 0.1.13
+
+- Added: `payments.public`'s `lost(db, checkout_ids)`, the payments among these the bank gave to the buyer, told from the ones it's still deciding. It's for a seller's words alone: what's closed is still `held`'s to say, and nothing about it changes. One let go, or with another chargeback still open, isn't among them.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: lost, still open, won, let go, and one of each on one payment.
+
 ## 0.1.12
 
 - Added: **what a buyer's bank does with a payment** (`dev plans/contracts/chargebacks.md`, decision 0153). Payments hears three more of Stripe's notices, `charge.dispute.created`, `.updated` and `.closed`, and keeps each dispute: the amount, the bank's reason, how it stands and when to answer by, with nobody's name or address. While the bank has the money, and after it gave it to the buyer, what the payment bought is held; it opens again if the bank decides for the owner. A bank that only asks, with no money taken, holds nothing.

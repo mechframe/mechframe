@@ -198,6 +198,11 @@
   gap: 16px;
 }
 
+/* The upload box's own gap parts it from what's over and under it. */
+.mf-downloads-chosen {
+  margin: 0;
+}
+
 .mf-downloads-done {
   font-weight: 600;
   color: var(--mf-color-text-muted);

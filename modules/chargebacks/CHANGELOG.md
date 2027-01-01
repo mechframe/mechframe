@@ -1,5 +1,11 @@
 # Changelog: chargebacks
 
+## 0.1.1
+
+- Fixed: with no chargebacks, the page's note stands in a card, in the kit's dashed box. It stood bare at the left of the page.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: seen failing first.
+
 ## 0.1.0
 
 The first version (`dev plans/contracts/chargebacks.md`, decision 0153).

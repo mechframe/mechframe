@@ -472,6 +472,8 @@ class AdminOrderRow(Answer):
     refund_asked: bool
     #: The buyer's bank has the payment back: it doesn't ship meanwhile.
     held: bool
+    #: It's held, and the bank decided: the money is the buyer's.
+    lost: bool
     total: int | None
     currency: str
     live: bool
@@ -546,6 +548,8 @@ class AdminOrder(Answer):
     refund_asked_at: When | None
     #: Since when the buyer's bank has had the payment back; null when it hasn't.
     held_at: When | None
+    #: It's held, and the bank decided: the money is the buyer's.
+    lost: bool
     #: Refund is offered: paid, not shipped, not held, and no refund asked yet.
     refundable: bool
 

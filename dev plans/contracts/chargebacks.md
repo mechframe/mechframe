@@ -42,6 +42,8 @@ This half is a hole in what's built, so every site that sells gets it with an up
 
 **shop** (0.1.17): an order held says so on Orders and doesn't ship (409 `shop.held`). It emits `shop.order.held` v1 `{order_id, held}`. **downloads** (0.1.14) hears it: a held purchase's links answer 409 `downloads.held`, in the account and by the mailed key, and staff see "On hold". **licensing** (0.1.7): a held license's files answer 409 `licensing.held`, and its public check page says it's on hold. An exclusive's beat stays off the site.
 
+**Once it's lost,** Orders says that and not "On hold" (shop 0.1.18): "Chargeback lost", and "Not shipped" or "Withdrawn". `payments.public`'s `lost(db, checkout_ids)` (0.1.13) tells it from one the bank is still deciding. What's closed stays closed: only the words differ.
+
 **What the buyer reads** is the same three times: "Your bank is looking into this payment, so this is on hold. If that's a mistake, tell your bank or write to us."
 
 ## 3. The proof: a hook in the kernel

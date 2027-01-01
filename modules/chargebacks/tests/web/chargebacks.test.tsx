@@ -160,9 +160,12 @@ describe("the list", () => {
     expect(screen.queryByText("Stripe has to tell this site first")).toBeNull();
   });
 
-  it("says there are none", async () => {
+  it("says there are none, in a card, as the kit draws a page with nothing in it", async () => {
     open(PAGE, { [LIST]: list() });
-    expect(await screen.findByText("No chargebacks")).toBeVisible();
+    const none = await screen.findByText("No chargebacks");
+    expect(none).toBeVisible();
+    // The kit's dashed box is for `.mf-card > .mf-empty` alone.
+    expect(none.closest(".mf-empty")?.parentElement).toHaveClass("mf-card");
   });
 
   it("keeps what it has when the older ones can't be read, and reads them again", async () => {

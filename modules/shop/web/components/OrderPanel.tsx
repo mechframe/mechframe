@@ -32,7 +32,7 @@ function history(order: AdminOrder): { words: string; at: string }[] {
     { words: "Paid on Stripe", at: order.paid_at },
     { words: "Receipt emailed", at: order.receipt_at },
     { words: order.tracking ? `Shipped, tracking ${order.tracking}` : "Shipped", at: order.shipped_at },
-    { words: "On hold: their bank took the payment back", at: order.held_at },
+    { words: order.lost ? "Their bank took the payment back" : "On hold: their bank took the payment back", at: order.held_at },
     { words: "Refund asked", at: order.refund_asked_at },
     { words: "Refunded", at: order.refunded_at },
   ];
@@ -157,7 +157,13 @@ export function OrderPanel({ order }: { order: AdminOrder }) {
         </div>
       ) : order.status === "paid" || order.status === "refunded" ? (
         <div className="mf-shop-order-act">
-          {held ? (
+          {held && order.lost ? (
+            <p className="mf-shop-hint" role="status">
+              {`The buyer’s bank decided for the buyer and gave them the money back${
+                order.fulfilment === "shipped" ? ". It had shipped already." : ships ? ", so it doesn’t ship." : ", so what it delivered stays closed."
+              }`}
+            </p>
+          ) : held ? (
             <p className="mf-shop-hint" role="status">
               {order.fulfilment === "shipped"
                 ? "The buyer’s bank took this payment back while it looks into it. It had shipped already."

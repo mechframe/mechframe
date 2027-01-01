@@ -1,5 +1,11 @@
 # Changelog: featured
 
+## 0.2.11
+
+- Fixed: Add track offers Upload a track alone, and Add video offers Upload a video alone. Since 0.2.10 each drew every upload the site has, a kind the player doesn't take among them.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: seen failing first.
+
 ## 0.2.10
 
 - Changed: Add track, Add video and Add album are the kit's window (`ItemPicker`, decision 0155): it looks as it's typed, and where a player takes more than one kind they're searched together, with a chip for each. Files going up have a list of their own over the search, whatever kind is chosen.

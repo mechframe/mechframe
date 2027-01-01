@@ -2011,6 +2011,13 @@ async def oldest_to_ship(db: AsyncSession) -> dict[str, Any] | None:
     return {"id": str(found.id), "number": found.number, "paid_at": _when(found.paid_at)}
 
 
+async def _lost(db: AsyncSession, orders: Sequence[Order]) -> set[uuid.UUID]:
+    """The held orders among these whose payment the bank gave to the buyer, by
+    id: Orders says that, where it would say the bank has it still."""
+    held = {str(order.checkout_id): order.id for order in orders if order.held_at is not None}
+    return {held[each] for each in await payments.lost(db, list(held))}
+
+
 async def orders_page(
     db: AsyncSession, *, view: str | None, q: str | None, cursor: str | None, limit: int
 ) -> dict[str, Any]:
@@ -2029,6 +2036,7 @@ async def orders_page(
     )
     page = rows[:limit]
     lines = await lines_of(db, [row.id for row in page])
+    lost = await _lost(db, page)
     return {
         "items": [
             {
@@ -2044,6 +2052,7 @@ async def orders_page(
                 "member": row.user_id is not None,
                 "refund_asked": row.refund_asked_at is not None,
                 "held": row.held_at is not None,
+                "lost": row.id in lost,
                 "total": row.total,
                 "currency": row.currency,
                 "live": row.live,
@@ -2147,6 +2156,7 @@ async def order_view(db: AsyncSession, order: Order) -> dict[str, Any]:
         "refunded_at": _when(order.refunded_at),
         "refund_asked_at": _when(order.refund_asked_at),
         "held_at": _when(order.held_at),
+        "lost": order.id in await _lost(db, [order]),
         "refundable": (
             order.status == "paid"
             and order.fulfilment != "shipped"

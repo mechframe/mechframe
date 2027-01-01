@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Shop",
-    "version": "0.1.17"
+    "version": "0.1.18"
   },
   "paths": {
     "/api/shop/status": {
@@ -1893,6 +1893,10 @@
             ],
             "title": "Held At"
           },
+          "lost": {
+            "type": "boolean",
+            "title": "Lost"
+          },
           "refundable": {
             "type": "boolean",
             "title": "Refundable"
@@ -1928,6 +1932,7 @@
           "refunded_at",
           "refund_asked_at",
           "held_at",
+          "lost",
           "refundable"
         ],
         "title": "AdminOrder"
@@ -2126,6 +2131,10 @@
             "type": "boolean",
             "title": "Held"
           },
+          "lost": {
+            "type": "boolean",
+            "title": "Lost"
+          },
           "total": {
             "anyOf": [
               {
@@ -2178,6 +2187,7 @@
           "member",
           "refund_asked",
           "held",
+          "lost",
           "total",
           "currency",
           "live",
