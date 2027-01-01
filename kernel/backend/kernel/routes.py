@@ -4,8 +4,8 @@ contract §2, addition 9), each person's notices (decision 0038), and
 moderation: reports, the queue, actions, time-outs and the moderators' log
 (decision 0039); and the terms of the vocabularies modules declare, with
 staff's changes to them (decision 0052, hook 2); site search (hook 3);
-the site's consent categories (hook 6); and the modules' setup steps
-(hook 8)."""
+the site's consent categories (hook 6); the modules' setup steps
+(hook 8); and what its visitors do, tried with nothing kept (hook 18)."""
 
 from __future__ import annotations
 
@@ -84,6 +84,21 @@ class Health(Answer):
 
 class ModulesOn(Answer):
     on: list[str]
+
+
+class RehearsalListed(Answer):
+    key: str
+    label: str
+
+
+class Rehearsals(Answer):
+    items: list[RehearsalListed]
+
+
+class RehearsalTried(RehearsalListed):
+    #: None when there was nothing to try: the shop is closed, nothing is in stock.
+    worked: bool | None
+    at: When
 
 
 class SiteConsent(Answer):
@@ -353,6 +368,36 @@ async def modules_on(request: Request) -> dict[str, Any]:
     off aren't named: a visitor learns nothing of what the site lacks."""
     registry = request.app.state.modules
     return {"on": sorted(await registry.current(request.app.state.database.sessions))}
+
+
+@router.get("/rehearsals", dependencies=[Depends(public)], response_model=Rehearsals)
+async def rehearsals(request: Request) -> dict[str, Any]:
+    """What can be tried on this site with nothing kept (`kernel.rehearsal`, hook 18)."""
+    state = request.app.state
+    on = await state.modules.current(state.database.sessions)
+    return {"items": [{"key": e.key, "label": e.label} for e in state.rehearsals.listed(on)]}
+
+
+@router.post(
+    "/rehearsals/{key}",
+    dependencies=[Depends(public), Depends(rate_limit("30/10m"))],
+    response_model=RehearsalTried,
+)
+async def rehearse(request: Request, key: str) -> dict[str, Any]:
+    """Tries one as a visitor would, keeping nothing: whether it worked, never why not,
+    which is in the site's log. An answer stands a while, so asking again is cheap."""
+    state = request.app.state
+    on = await state.modules.current(state.database.sessions)
+    each = state.rehearsals.one(key, on)
+    if each is None:
+        raise Problem("kernel.rehearsal_not_found", 404, "There's nothing by that name to try.")
+    found = await state.rehearsals.outcome(state.database, each, request)
+    return {
+        "key": each.key,
+        "label": each.label,
+        "worked": found.worked,
+        "at": found.at.isoformat(),
+    }
 
 
 @router.get("/site", dependencies=[Depends(public)], response_model=Site)

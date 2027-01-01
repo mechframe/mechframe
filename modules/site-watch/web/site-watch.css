@@ -1,0 +1,94 @@
+/* Site watch (`dev plans/contracts/site-watch.md` §4), on the theme's tokens only. */
+
+.mf-site-watch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-6);
+}
+
+.mf-site-watch-part,
+.mf-site-watch-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-3);
+  min-inline-size: 0;
+}
+
+.mf-site-watch-stack {
+  gap: var(--mf-space-4);
+}
+
+.mf-site-watch-stack > p,
+.mf-site-watch > p {
+  max-width: 70ch;
+  margin: 0;
+}
+
+.mf-site-watch-heading {
+  margin: 0;
+  color: var(--mf-color-text-strong);
+  font: var(--mf-type-section-title);
+  letter-spacing: var(--mf-type-section-title-tracking);
+}
+
+.mf-site-watch-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2) var(--mf-space-3);
+}
+
+.mf-site-watch-quiet {
+  color: var(--mf-color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.mf-site-watch-strong {
+  margin: 0;
+  color: var(--mf-color-text-strong);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* A name somebody typed, or an address, which has no space to break at. */
+.mf-site-watch-breaks,
+.mf-site-watch .mf-attention-words,
+.mf-site-watch .mf-table td,
+.mf-site-watch .mf-table th {
+  overflow-wrap: anywhere;
+}
+
+.mf-site-watch-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mf-site-watch-words > .mf-site-watch-quiet {
+  font: var(--mf-type-small);
+  letter-spacing: var(--mf-type-small-tracking);
+}
+
+.mf-site-watch-link {
+  box-sizing: border-box;
+  display: inline-block;
+  min-height: 24px;
+  margin-block: -3px;
+  padding-block: 3px;
+  color: var(--mf-color-text-strong);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mf-site-watch-link:hover {
+  text-decoration: underline;
+}
+
+.mf-site-watch-empty {
+  margin: 0;
+  padding: var(--mf-space-5);
+  color: var(--mf-color-text-muted);
+  overflow-wrap: anywhere;
+}

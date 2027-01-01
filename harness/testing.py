@@ -96,6 +96,7 @@ async def reset(request: Request, body: Reset | None = None) -> Response:
     await limiter.reset()
     clock.reset()
     request.app.state.breached = set()
+    request.app.state.rehearsals.forget()
     async with request.app.state.database.sessions() as session:
         # Mail still waiting in the queue is forgotten with the mailbox, or
         # it would land in the mailbox this reset empties.

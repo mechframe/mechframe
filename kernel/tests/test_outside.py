@@ -304,6 +304,52 @@ async def test_the_certificate_is_checked_against_the_name(
                 await http.get(f"https://bad.example:{port}/")
 
 
+@pytest.mark.usefixtures("_localhost_is_public")
+async def test_how_long_a_site_s_certificate_is_good_for(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Read off the connection while the answer is open. Plain http has none."""
+    tls, trusted = _certified(tmp_path, "good.example")
+    async with _server(tls) as (port, _):
+        monkeypatch.setitem(outside._PORTS, "https", port)
+        guard = outside.Guard(outside._connects(2, trusted), Looked("127.0.0.1"))
+        async with (
+            httpx.AsyncClient(transport=guard, trust_env=False) as http,
+            http.stream("GET", f"https://good.example:{port}/") as answer,
+        ):
+            found = outside.certificate(answer)
+    assert found is not None
+    assert timedelta(minutes=59) < datetime.now(UTC) - found.since < timedelta(minutes=61)
+    assert timedelta(minutes=59) < found.until - datetime.now(UTC) < timedelta(minutes=61)
+
+    async with _server() as (port, _):
+        monkeypatch.setitem(outside._PORTS, "http", port)
+        async with (
+            outside.client() as http,
+            http.stream("GET", f"http://localhost:{port}/") as answer,
+        ):
+            assert outside.certificate(answer) is None
+    assert outside.certificate(httpx.Response(200)) is None
+
+
+def _refused(cause: Exception) -> httpx.ConnectError:
+    error = httpx.ConnectError("It didn't connect.")
+    error.__cause__ = cause
+    return error
+
+
+def test_a_certificate_a_browser_would_stop_at_is_told_from_the_rest() -> None:
+    expired = ssl.SSLCertVerificationError(1, "certificate has expired")
+    expired.verify_code = 10
+    no_chain = ssl.SSLCertVerificationError(1, "unable to get local issuer certificate")
+    no_chain.verify_code = 20
+    assert outside.certificate_fault(_refused(expired)) == "bad"
+    assert outside.certificate_fault(_refused(no_chain)) == "unclear"
+    assert outside.certificate_fault(_refused(ssl.SSLError(1, "wrong version"))) == "unclear"
+    assert outside.certificate_fault(_refused(ConnectionRefusedError())) is None
+    assert outside.certificate_fault(outside.NoSuchHost()) is None
+
+
 # --- the harness ------------------------------------------------------------------------------
 
 

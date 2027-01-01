@@ -1424,13 +1424,15 @@ async def checkout(
     *,
     user_id: uuid.UUID | None,
     user_email: str | None,
+    number: int | None = None,
 ) -> tuple[str, str]:
     """The order made pending with its stock held, and payments' checkout
     started, in the caller's transaction; answers Stripe's page's address and
     the order's key. The buyer's last checkout (`replaces`) is ended before
     this, in a transaction of its own (`end_checkout`, the route's), so a
     refusal here can't roll its end back over a page Stripe has closed, and
-    this one never waits on a variant's lock while holding another's."""
+    this one never waits on a variant's lock while holding another's. An order's
+    `number` is the next one, unless it's never to be kept (`shop.rehearsals`)."""
     cart = await _cart(db, lines)
     unbuyable = [line.variant_id for line in cart if line.gone or line.short]
     if unbuyable:
@@ -1479,6 +1481,7 @@ async def checkout(
     order = Order(
         id=order_id,
         view_hash=_key_hash(key),
+        **({} if number is None else {"number": number}),
         status="pending",
         fulfilment="none",
         checkout_id=uuid.UUID(started.id),

@@ -510,6 +510,13 @@ _SEED = [
     "VALUES (gen_random_uuid(), 'fix', 'Cut off.', '/music', 'picture', 390, 844, now(), now())",
     "INSERT INTO hours_day (id, first_on, last_on, kind, name) VALUES "
     "(gen_random_uuid(), '2026-12-25', '2026-12-25', 'closed', 'Christmas Day')",
+    "INSERT INTO site_watch_site (id, address, name, created_at) VALUES "
+    "('00000000-0000-0000-0000-0000000000d2', 'https://shop.example', 'Shop', now())",
+    "INSERT INTO site_watch_check (id, site_id, kind, key, state, worked) VALUES "
+    "(gen_random_uuid(), '00000000-0000-0000-0000-0000000000d2', 'page', '/', 'good', true)",
+    "INSERT INTO site_watch_trouble (id, site_id, kind, key, says, why, began_at) VALUES "
+    "(gen_random_uuid(), '00000000-0000-0000-0000-0000000000d2', 'page', '/a', 'It broke.', "
+    "'down', now())",
 ]
 
 

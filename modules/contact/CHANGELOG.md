@@ -1,5 +1,10 @@
 # Changelog: contact
 
+## 0.1.7
+
+- Added: the form can be tried with nothing kept (`rehearsals.py`, hook 18, decision 0165), so `site-watch` on another site can say when it stops working. No message is kept, and nobody is told.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.37` or later, so upgrade the kernel first.
+
 ## 0.1.6
 
 - Fixed: in an open message, the comma stays with the address before it. On a phone the line under the name began with a comma, and on a computer there was a gap before it. A long address breaks inside the card.

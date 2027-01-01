@@ -51,7 +51,7 @@ Use it when people should ask for the site's news by email and the site's people
 - **Events heard:** `contact.news.requested` v1, `auth.news.requested` v1 and `blog.post.published` v1, each delivery taken once.
 - **Jobs:** `campaigns.send` each minute, `campaigns.bounces` every 15 minutes, `campaigns.prune` daily at 03:40 UTC (unconfirmed sign-ups and a sent email's queued rows after 30 days; an email keeps its count; and every token sealed again with the newest of `ENCRYPTION_KEYS`, so the key before can leave the day after a new one goes in front).
 - **The emails:** `campaigns.confirm`, a template whose link works for 30 days; `campaigns.newsletter` and `campaigns.newsletter_test`, rendered by the module.
-- **Hooks:** bot check `campaigns.subscribe`; export and erase by address or account, erasing the address from every send's rows and leaving a set-aside row; seed (subscribers in each state, two addresses set aside, a draft, a scheduled and a sent email, all `@example.com`); dashboard `campaigns.set_aside`, `campaigns.no_address` and `campaigns.held`; recovery (`recovery.py`); versions and the trash (0.1.8, hook 15: `campaigns.email`, every save of an unsent one); mail watch: it says why a sign-up was sent nothing (`EMAIL_SKIPS`) and passes on every bounce, spam report and delivery it reads, whichever part of the site sent the email.
+- **Hooks:** bot check `campaigns.subscribe`; export and erase by address or account, erasing the address from every send's rows and leaving a set-aside row; seed (subscribers in each state, two addresses set aside, a draft, a scheduled and a sent email, all `@example.com`); dashboard `campaigns.set_aside`, `campaigns.no_address` and `campaigns.held`; a rehearsal (hook 18, `campaigns.sign_up`): a sign-up taken as a visitor's is, with nobody kept and no email sent; recovery (`recovery.py`); versions and the trash (0.1.8, hook 15: `campaigns.email`, every save of an unsent one); mail watch: it says why a sign-up was sent nothing (`EMAIL_SKIPS`) and passes on every bounce, spam report and delivery it reads, whichever part of the site sent the email.
 
 ## Settings and env vars
 
@@ -67,7 +67,7 @@ Env vars, all optional, typed into the host's variables by the owner:
 
 ## Install notes
 
-`mechframe add campaigns`, then the migrations. It needs nothing beyond the kernel (`0.1.0-dev.31` or later); contact's news box and blog's "Email it to subscribers" reach it by events. Put the postal address in Settings › Newsletter before the first send. A site draws `NewsletterSignup` in its own sections (Music's "New music in your inbox", Blog's, Videos'), giving each a `source` so the Subscribers tab says where people signed up.
+`mechframe add campaigns`, then the migrations. It needs nothing beyond the kernel (`0.1.0-dev.37` or later); contact's news box and blog's "Email it to subscribers" reach it by events. Put the postal address in Settings › Newsletter before the first send. A site draws `NewsletterSignup` in its own sections (Music's "New music in your inbox", Blog's, Videos'), giving each a `source` so the Subscribers tab says where people signed up.
 
 ## Extension points
 

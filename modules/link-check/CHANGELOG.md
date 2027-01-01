@@ -1,5 +1,10 @@
 # Changelog: link-check
 
+## 0.1.2
+
+- Changed: whether another site's certificate would stop a browser is worked out by the kernel (`outside.certificate_fault`, decision 0165). What it says of a link is the same.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.37` or later, so upgrade the kernel first.
+
 ## 0.1.1
 
 - A link to an old address that was sent on to another site (`redirects`, decision 0154) isn't called broken.

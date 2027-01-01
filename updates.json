@@ -696,6 +696,19 @@
       "version": "0.1.19",
       "touches": [],
       "says": "On a site with the new Feeds module, people who follow it in a reader get each post's whole text. The blog itself is the same."
+    },
+    {
+      "id": "2027-01-01-kernel-rehearsals",
+      "module": "kernel",
+      "touches": [],
+      "says": "The site can say whether its contact form, newsletter sign-up and checkout work, tried for real with nothing kept, to another site that runs the new Site watch module. Nobody sees a difference here."
+    },
+    {
+      "id": "2027-01-01-shop-checkout-tried",
+      "module": "shop",
+      "version": "0.1.19",
+      "touches": ["money"],
+      "says": "Another site that runs Site watch can try your checkout, once an hour. It starts one at Stripe for one of your products and ends it there at once: nobody is charged, no order is made and no stock is held. Stripe's list of checkout sessions shows each as expired."
     }
   ]
 }

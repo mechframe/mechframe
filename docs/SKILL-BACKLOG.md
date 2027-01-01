@@ -45,6 +45,8 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 
 **Hook 19, a file a module makes (decision 0161):** `module-contract-lint`'s hooks section and `mechframe-module-extractor`'s step have it. Their account copies need the same edits at the next batch, with `mechframe-hook-designer`'s batch table (hook 19's row).
 
+**Hook 18, a rehearsal (decision 0165):** `module-contract-lint`'s hooks section and `mechframe-module-extractor`'s step have it. Their account copies need the same edits at the next batch, with `mechframe-hook-designer`'s batch table (hook 18's row).
+
 ## Waiting to be built
 
 | Skill | What it would do | Raised | Blocks anything? |
@@ -89,6 +91,8 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 | `snag-to-fix` | Works through a site's snag list with an agent: reads the list as text, finds each spot's code from its selector and words, opens the page at the width it was seen, proves the fault with a picture before and after, and marks it fixed for a person to look at, never done | 2026-12-31 | No. Pairs with `snag-list`, and `site-remote` later |
 | `feed-doctor` | Reads any RSS, Atom or podcast feed the way readers do and says what's wrong with it in plain words: ids that change, dates that don't parse, addresses that only work on the site, characters XML can't hold, a cover Apple won't take; then writes the fixed one | 2026-12-31 | No. `feeds`' tests check their own |
 | `open-hours-right-everywhere` | Checks that a business's hours say the same thing wherever people read them: its site, the JSON-LD on it, its Google, Apple and Facebook listings, and its voicemail; lists what differs, with the holidays ahead that none of them answer, and the words to paste into each | 2026-12-31 | No. `hours` does the site's half |
+| `dry-run-for-real` | Adds a way to try any app's form, checkout or sign-up for real with nothing kept: the same service the real one calls, in a transaction that's always rolled back, with a list of what a rollback can't undo (mail sent at once, files, other companies, sequences) and a test that proves each is undone | 2027-01-01 | No. Done by hand for hook 18 (decision 0165) |
+| `quiet-alarm-rules` | Goes through any alert, monitor or notification and says which would cry wolf: no second look, no check of its own connection first, one email for each of fifty things, no word when it's over, a limit that's always crossed; then writes the better rule and the test for it | 2027-01-01 | No. Done by hand for `site-watch` |
 | `print-sheet-that-lines-up` | Any run of small printed things, cards, tags, tickets or labels, as a PDF for a sheet people can buy (its real measurements, crosses to cut by, a page printed first and laid over the sheet), each with its own number and QR code, and one QR code read back from a picture of the page before hundreds are printed | 2026-12-31 | No. Done by hand for `download-codes` |
 
 ## Dropped

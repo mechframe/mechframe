@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import ssl
 from collections import defaultdict
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -38,10 +37,6 @@ AT_ONCE: Final = 8
 GAP_SECONDS = 1.0
 MAX_MOVES: Final = 10
 _MOVES: Final = {301, 302, 303, 307, 308}
-#: What a browser would stop at too (OpenSSL's codes): not valid yet, expired, signed
-#: by nobody but itself, another site's. One whose chain is missing a part isn't
-#: here: a browser fetches the part itself.
-_BAD_CERTIFICATE: Final = {9, 10, 18, 62}
 
 #: What can be wrong with an address, this site's own first.
 Why = Literal[
@@ -146,15 +141,10 @@ async def ask(
 
 def _no_connection(error: BaseException) -> Finding:
     """Whether the certificate stopped it, the only trouble with TLS that's surely theirs."""
-    cause: BaseException | None = error
-    while cause is not None:
-        if isinstance(cause, ssl.SSLCertVerificationError):
-            known = cause.verify_code in _BAD_CERTIFICATE
-            return Finding("certificate") if known else Finding("unclear", sure=False)
-        if isinstance(cause, ssl.SSLError):
-            return Finding("unclear", sure=False)
-        cause = cause.__cause__ or cause.__context__
-    return Finding("down")
+    fault = outside.certificate_fault(error)
+    if fault is None:
+        return Finding("down")
+    return Finding("certificate") if fault == "bad" else Finding("unclear", sure=False)
 
 
 async def _player(http: httpx.AsyncClient, turns: Turns, about: str) -> Finding:

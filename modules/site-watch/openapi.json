@@ -1,0 +1,864 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Site watch",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/site-watch/admin/sites": {
+      "get": {
+        "summary": "Sites",
+        "description": "Every site that's watched and how it stands, the ones in trouble first.",
+        "operationId": "sites_api_site_watch_admin_sites_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchedSites"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add",
+        "description": "Watches one more, and looks at it at once: 422 for what isn't a site's address,\n409 `site-watch.already_watched` and `site-watch.full`.",
+        "operationId": "add_api_site_watch_admin_sites_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteToWatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteWatched"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/site-watch/admin/sites/{site_id}": {
+      "get": {
+        "summary": "Site",
+        "description": "One site, each thing that's looked at on it and what broke in the last 90 days:\n404 `site-watch.site_not_found`.",
+        "operationId": "site_api_site_watch_admin_sites__site_id__get",
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchedSiteOpened"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Change",
+        "description": "Its name, its pages, and whether it's watched: 409 `site-watch.changed` when\nsomebody else changed it since it was opened.",
+        "operationId": "change_api_site_watch_admin_sites__site_id__put",
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchedSiteSave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchedSiteOpened"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove",
+        "description": "Not watched any more, and what was known of it gone.",
+        "operationId": "remove_api_site_watch_admin_sites__site_id__delete",
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/site-watch/admin/sites/{site_id}/look": {
+      "post": {
+        "summary": "Look",
+        "description": "Asks for a look at everything on it, which the jobs worker does: 409\n`site-watch.off` for one that's switched off.",
+        "operationId": "look_api_site_watch_admin_sites__site_id__look_post",
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchedSiteOpened"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Problem": {
+        "title": "Problem",
+        "description": "RFC 9457 problem details (SPEC 7): `type` is `urn:mechframe:problem:<code>`, `code` is stable, and field errors are in `errors` by dotted path. Some problems carry more members, such as `retry_after`.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code"
+        ],
+        "additionalProperties": true
+      },
+      "SiteToWatch": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Address"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "title": "SiteToWatch"
+      },
+      "SiteWatched": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "SiteWatched",
+        "description": "A site just added."
+      },
+      "WatchedSite": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "on": {
+            "type": "boolean",
+            "title": "On"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "new",
+              "good",
+              "unsure",
+              "soon",
+              "broken",
+              "off"
+            ],
+            "title": "State"
+          },
+          "says": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Says"
+          },
+          "wrong": {
+            "type": "integer",
+            "title": "Wrong"
+          },
+          "things": {
+            "type": "integer",
+            "title": "Things"
+          },
+          "looked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Looked At"
+          },
+          "looking": {
+            "type": "boolean",
+            "title": "Looking"
+          },
+          "late": {
+            "type": "boolean",
+            "title": "Late"
+          },
+          "unreached": {
+            "type": "boolean",
+            "title": "Unreached"
+          },
+          "own": {
+            "type": "boolean",
+            "title": "Own"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "address",
+          "on",
+          "state",
+          "says",
+          "wrong",
+          "things",
+          "looked_at",
+          "looking",
+          "late",
+          "unreached",
+          "own"
+        ],
+        "title": "WatchedSite"
+      },
+      "WatchedSiteOpened": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "on": {
+            "type": "boolean",
+            "title": "On"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "new",
+              "good",
+              "unsure",
+              "soon",
+              "broken",
+              "off"
+            ],
+            "title": "State"
+          },
+          "says": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Says"
+          },
+          "wrong": {
+            "type": "integer",
+            "title": "Wrong"
+          },
+          "things": {
+            "type": "integer",
+            "title": "Things"
+          },
+          "looked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Looked At"
+          },
+          "looking": {
+            "type": "boolean",
+            "title": "Looking"
+          },
+          "late": {
+            "type": "boolean",
+            "title": "Late"
+          },
+          "unreached": {
+            "type": "boolean",
+            "title": "Unreached"
+          },
+          "own": {
+            "type": "boolean",
+            "title": "Own"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Paths"
+          },
+          "most_paths": {
+            "type": "integer",
+            "title": "Most Paths"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/WatchedThing"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "troubles": {
+            "items": {
+              "$ref": "#/components/schemas/WatchedTrouble"
+            },
+            "type": "array",
+            "title": "Troubles"
+          },
+          "up": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Up"
+          },
+          "up_since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Up Since"
+          },
+          "has_forms": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Forms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "address",
+          "on",
+          "state",
+          "says",
+          "wrong",
+          "things",
+          "looked_at",
+          "looking",
+          "late",
+          "unreached",
+          "own",
+          "version",
+          "paths",
+          "most_paths",
+          "checks",
+          "troubles",
+          "up",
+          "up_since",
+          "has_forms"
+        ],
+        "title": "WatchedSiteOpened"
+      },
+      "WatchedSiteSave": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]*$",
+            "title": "Name"
+          },
+          "paths": {
+            "items": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Paths"
+          },
+          "on": {
+            "type": "boolean",
+            "title": "On"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "paths",
+          "on",
+          "version"
+        ],
+        "title": "WatchedSiteSave"
+      },
+      "WatchedSites": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WatchedSite"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "most": {
+            "type": "integer",
+            "title": "Most"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "most"
+        ],
+        "title": "WatchedSites"
+      },
+      "WatchedThing": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "page",
+              "files",
+              "form",
+              "certificate",
+              "domain"
+            ],
+            "title": "Kind"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "new",
+              "good",
+              "unsure",
+              "soon",
+              "broken",
+              "nothing"
+            ],
+            "title": "State"
+          },
+          "says": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Says"
+          },
+          "fix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fix"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "took_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Took Ms"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          },
+          "again": {
+            "type": "boolean",
+            "title": "Again"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "key",
+          "name",
+          "title",
+          "state",
+          "says",
+          "fix",
+          "since",
+          "checked_at",
+          "took_ms",
+          "until",
+          "again"
+        ],
+        "title": "WatchedThing",
+        "description": "One thing looked at on a site."
+      },
+      "WatchedTrouble": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "says": {
+            "type": "string",
+            "title": "Says"
+          },
+          "began_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Began At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "lasted": {
+            "type": "string",
+            "title": "Lasted"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "says",
+          "began_at",
+          "ended_at",
+          "lasted"
+        ],
+        "title": "WatchedTrouble",
+        "description": "Something that broke."
+      }
+    }
+  }
+}

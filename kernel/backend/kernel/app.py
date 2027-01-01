@@ -111,6 +111,7 @@ from kernel import (
     proof,
     recovery,
     refs,
+    rehearsal,
     revisions,
     search,
     server_copy,
@@ -252,6 +253,8 @@ class Assembled:
     jobs: tuple[jobs.Job, ...]
     #: The modules' public and member pages (kernel.server_copy).
     public: server_copy.Routes
+    #: What the modules' visitors do that can be tried (kernel.rehearsal), by key.
+    rehearsals: Mapping[str, tuple[str, rehearsal.Rehearsal]]
 
     def database(self) -> Database:
         return Database(
@@ -319,6 +322,7 @@ def assemble(
         data_hooks = privacy.build(installed)
         settling = recovery.build(installed)
         provers = proof.build(installed)
+        rehearsals = rehearsal.build(installed)
         skips = email.build_skips(installed)
         watches = email.build_watches(installed)
         checks = email.build_checks(installed, kinds)
@@ -415,7 +419,7 @@ def assemble(
     for module in installed:
         if module.settings is not None:
             settings.register(module.id, module.settings, own_route=module.own_route)
-    return Assembled(config, installed, registry, checked, declared, public)
+    return Assembled(config, installed, registry, checked, declared, public, rehearsals)
 
 
 #: The most a module's route may take (decision 0054): media's uploads ask for 16 MB.
@@ -594,6 +598,7 @@ def create_app(
     app.state.client_ip_header = config.client_ip_header
     app.state.mailer = built.mailer
     app.state.worker = worker
+    app.state.rehearsals = rehearsal.Stage(dict(built.rehearsals))
     app.state.passwords = Passwords.from_config(config)
     app.state.breach_lookup = breach_lookup if breach_lookup is not None else ask_range
     #: Every permission the kernel or an installed module declares, with what

@@ -1,5 +1,10 @@
 # Changelog: shop
 
+## 0.1.19
+
+- Added: the checkout can be tried with nothing kept (`rehearsals.py`, hook 18, decision 0165), so `site-watch` on another site can say when it stops working. One thing that's for sale is taken through it: the checkout is started at Stripe and ended there at once, so nobody can pay it, and no stock is held, no order kept and no order number used up. A shop that isn't open, or has nothing in stock, says there's nothing to try.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.37` or later, so upgrade the kernel first.
+
 ## 0.1.18
 
 - Fixed: an order whose chargeback was lost says so on Orders. It said "With their bank" and "On hold" for good, as if the bank were still deciding. Its payment reads **Chargeback lost** now, its delivery **Not shipped**, or **Withdrawn** where nothing ships, and the order says the bank gave the buyer the money back. The words alone change: it still doesn't ship, and what it delivered stays closed.

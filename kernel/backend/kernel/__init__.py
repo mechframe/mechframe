@@ -29,7 +29,8 @@ asking an address a person typed, and only when it's on the public internet.
 Hook 16 (decision 0153): `proof`, what the modules can show of a sale when a
 buyer's bank asks. Hook 17 (decision 0154): `server_copy.Finder`, where an
 address the site doesn't have went. Hook 19 (decision 0161): `server_copy.Files`,
-a file a module makes, such as a feed.
+a file a module makes, such as a feed. Hook 18 (decision 0165): `rehearsal`, what a
+visitor does on the site, tried for real with nothing kept.
 """
 
 from kernel import (
@@ -52,6 +53,7 @@ from kernel import (
     proof,
     recovery,
     refs,
+    rehearsal,
     revisions,
     search,
     seed,
@@ -128,6 +130,7 @@ __all__ = [
     "rate_limit",
     "recovery",
     "refs",
+    "rehearsal",
     "require_access",
     "require_module",
     "require_owner_or",

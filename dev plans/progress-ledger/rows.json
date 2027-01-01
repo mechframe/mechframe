@@ -974,11 +974,11 @@
    "gate": "",
    "step_order": 5,
    "step": "site-watch",
-   "status": "todo",
-   "status_label": "To do",
+   "status": "review",
+   "status_label": "In review",
    "prs": "",
-   "decisions": "",
-   "note": ""
+   "decisions": "0165",
+   "note": "Rated Must by the owner, 2026-12-30, and picked to be built next, 2027-01-01 (dev plans/contracts/site-watch.md): run on one site, it opens another's pages every five minutes, tries its forms and checkout each hour with nothing kept, and emails when something breaks, and when a certificate or a domain is about to run out. With it, hook 18, a form tried for real with nothing kept, filled by contact, campaigns and shop. On no site yet"
   },
   {
    "milestone": "After v1.0",

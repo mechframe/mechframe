@@ -61,6 +61,7 @@ if TYPE_CHECKING:  # kernel.moderation reads OFF from here; server_copy builds f
     from kernel.entitlements import Source as EntitlementSource
     from kernel.moderation import Kind
     from kernel.refs import Source as RefSource
+    from kernel.rehearsal import Rehearsal
     from kernel.search import Source
     from kernel.server_copy import Files, Finder, Pages, Part, Pictures
 
@@ -209,6 +210,10 @@ class InstalledModule:
     #: (kernel.proof, decision 0153, hook 16): its `proof.py`'s `PROOF`,
     #: `async (db, purpose) -> proof.Proof | None`, or None.
     proof: Callable[[Any, str], Awaitable[Any]] | None = None
+    #: What a visitor does in the module that can be tried with nothing kept
+    #: (kernel.rehearsal, decision 0165, hook 18): its `rehearsals.py`'s
+    #: `REHEARSALS`, a tuple of `rehearsal.Rehearsal`.
+    rehearsals: tuple[Rehearsal, ...] = ()
 
     @property
     def id(self) -> str:
@@ -322,7 +327,9 @@ def load_module(manifest: Path) -> InstalledModule:
       code gives it (kernel.site_options);
     - `<id_>/entitlements.py`'s `GRANTS`, what it can open, by kind
       (kernel.entitlements);
-    - `<id_>/proof.py`'s `PROOF`, what it can show of a sale (kernel.proof).
+    - `<id_>/proof.py`'s `PROOF`, what it can show of a sale (kernel.proof);
+    - `<id_>/rehearsals.py`'s `REHEARSALS`, what its visitors do that can be
+      tried with nothing kept (kernel.rehearsal).
 
     The package `<id_>` must be importable: the caller puts its folder on
     `sys.path`. A package that isn't there gives the manifest alone."""
@@ -367,6 +374,7 @@ def load_module(manifest: Path) -> InstalledModule:
         site_options=_attribute(package, "SITE_OPTIONS"),
         entitlements=tuple(_attribute(f"{package}.entitlements", "GRANTS") or ()),
         proof=_attribute(f"{package}.proof", "PROOF"),
+        rehearsals=tuple(_attribute(f"{package}.rehearsals", "REHEARSALS") or ()),
     )
 
 

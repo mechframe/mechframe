@@ -48,7 +48,8 @@ Use it when visitors should reach the site's people without an account, each mes
   - bot check, `contact.message`;
   - export and erase: a person's messages by address (in any case) or by account, listed, then deleted;
   - seed: a message in each tab and one the filters held, telling nobody;
-  - dashboard: `contact.waiting`.
+  - dashboard: `contact.waiting`;
+  - a rehearsal (hook 18), `contact.message`: a message taken as a visitor's is, and not kept.
 
 ## Settings and env vars
 

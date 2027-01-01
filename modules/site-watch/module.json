@@ -1,0 +1,88 @@
+{
+  "id": "site-watch",
+  "name": "Site watch",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "admin",
+  "summary": "Uses a site like a visitor, its forms and checkout too, and tells its owner when something breaks.",
+  "use_when": [
+    "An owner has a site that earns money, and wants to hear that it broke before a customer says so",
+    "Somebody looks after several sites and wants them all on one page",
+    "There are two sites, which can watch each other"
+  ],
+  "avoid_when": [
+    "There's one site and nothing else to run this on: it can't say that it's down itself",
+    "You want the links on a site's pages checked: that's link-check, on the site itself",
+    "You want the public to see whether a site is up"
+  ],
+  "requires": {
+    "kernel": "^0.1.0-dev.37",
+    "modules": {}
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "site-watch.site.manage",
+      "description": "See the sites that are watched and how they stand, and say which ones are",
+      "default_roles": [
+        "admin"
+      ]
+    }
+  ],
+  "settings": [],
+  "env": [],
+  "routes": {
+    "api": "/api/site-watch",
+    "public": [],
+    "member": [],
+    "admin": [
+      "/admin/watch",
+      "/admin/watch/:id"
+    ]
+  },
+  "tables": [
+    "site_watch_site",
+    "site_watch_check",
+    "site_watch_trouble"
+  ],
+  "events": {
+    "emits": [],
+    "listens": []
+  },
+  "slots": [
+    "nav.admin"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [
+    {
+      "name": "round",
+      "schedule": "*/5 * * * *"
+    }
+  ],
+  "notifications": [
+    {
+      "key": "site-watch.broke",
+      "description": "Something on a site you watch stopped working, or runs out soon",
+      "default": "both"
+    },
+    {
+      "key": "site-watch.mended",
+      "description": "Something on a site you watch works again",
+      "default": "both"
+    }
+  ],
+  "vocabularies": [],
+  "content_types": [],
+  "grants": [],
+  "data_hooks": {
+    "export": false,
+    "delete": false
+  },
+  "source": {
+    "from": "new (dev plans/contracts/site-watch.md, 2027-01-01)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}

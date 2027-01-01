@@ -27,6 +27,10 @@ catches `httpx.HTTPError` is safe with either.
 
 An answer is whatever a stranger chose to send, of any size: read no more of it
 than you need (`stream`), and never show it as it is.
+
+Two readings of a site's certificate, which a visitor's browser stops at
+(decision 0165): `certificate(answer)`, how long the one behind an answer is
+good for, and `certificate_fault(error)`, whether one is why there's no answer.
 """
 
 from __future__ import annotations
@@ -37,6 +41,7 @@ import socket
 import ssl
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 from typing import Final, Literal
 
@@ -51,6 +56,10 @@ _PORTS: Final = {"http": 80, "https": 443}
 _IPV6: Final = ipaddress.IPv6Network("2000::/3")
 #: An IPv4 address behind NAT64 (RFC 6052), which a host with IPv6 alone is given.
 _NAT64: Final = ipaddress.IPv6Network("64:ff9b::/96")
+#: What a browser would stop at too (OpenSSL's codes): not valid yet, expired, signed
+#: by nobody but itself, another site's. One whose chain is missing a part isn't
+#: here: a browser fetches the part itself.
+_BAD_CERTIFICATE: Final = {9, 10, 18, 62}
 _NO_SUCH_NAME: Final = {socket.EAI_NONAME, getattr(socket, "EAI_NODATA", socket.EAI_NONAME)}
 
 Why = Literal["scheme", "port", "sign_in", "private"]
@@ -119,6 +128,44 @@ def use(transport: httpx.AsyncBaseTransport | None) -> httpx.AsyncBaseTransport 
     before = _installed.transport
     _installed.transport = transport
     return before
+
+
+@dataclass(frozen=True)
+class Certificate:
+    """When a site's certificate is good: from `since` until `until`."""
+
+    since: datetime
+    until: datetime
+
+
+def certificate(answer: httpx.Response) -> Certificate | None:
+    """The certificate the site that answered showed, read while the answer is open
+    (`stream`). None over plain `http`, and for one that doesn't say when."""
+    stream = answer.extensions.get("network_stream")
+    shown = None if stream is None else stream.get_extra_info("ssl_object")
+    found = (None if shown is None else shown.getpeercert()) or {}
+    try:
+        since, until = (
+            datetime.fromtimestamp(ssl.cert_time_to_seconds(str(found[each])), UTC)
+            for each in ("notBefore", "notAfter")
+        )
+    except (KeyError, ValueError):
+        return None
+    return Certificate(since, until)
+
+
+def certificate_fault(error: BaseException) -> Literal["bad", "unclear"] | None:
+    """Whether TLS is why a site didn't answer: `bad`, a certificate a browser would
+    stop at too; `unclear`, anything else about TLS, which a browser may well get
+    past; None when it's neither."""
+    cause: BaseException | None = error
+    while cause is not None:
+        if isinstance(cause, ssl.SSLCertVerificationError):
+            return "bad" if cause.verify_code in _BAD_CERTIFICATE else "unclear"
+        if isinstance(cause, ssl.SSLError):
+            return "unclear"
+        cause = cause.__cause__ or cause.__context__
+    return None
 
 
 def _typed(host: str) -> Address | None:

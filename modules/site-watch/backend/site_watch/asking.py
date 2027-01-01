@@ -1,0 +1,466 @@
+"""Opens a site's pages as a visitor's browser would, short of running their scripts
+(contract §2 and §5). Raises nothing for what a site does: each look is a `Finding`.
+
+**Manners:** it says what it is, keeps no cookie, and has `AT_ONCE` requests to a site
+at a time (`Visit`). It reads `MOST` of a page, and of a script or a style only whether it's there.
+
+**What can't be told from here** is `sure=False`: a site that turns checkers away, one
+that goes to another site, a certificate only some programs stop at. `verdict` calls
+that a break only on something that worked before.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import logging
+import re
+import time
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from datetime import datetime
+from html import unescape
+from html.parser import HTMLParser
+from typing import Any, Final, Literal
+from urllib.parse import unquote
+
+import httpx
+
+from kernel import outside
+
+log = logging.getLogger("site_watch")
+
+USER_AGENT: Final = "MechFrame site watch"
+#: The longest a page may take, its moves included, before a visitor has given up.
+LONGEST: Final = 20.0
+#: The longest the site may take to try one of its forms: its own limit, and the way there.
+LONGEST_FORM: Final = 30.0
+AT_ONCE: Final = 4
+MAX_MOVES: Final = 10
+#: How much of a page is read.
+MOST: Final = 2 * 1024 * 1024
+#: The scripts and styles looked at on one page, and the forms on one site.
+MAX_FILES: Final = 20
+MAX_FORMS: Final = 20
+#: A stranger's words are cut to this before they're kept or said.
+MAX_WORDS: Final = 80
+_MOVES: Final = {301, 302, 303, 307, 308}
+#: Two that answer when anything does, asked when a site doesn't.
+WITNESSES: Final = ("https://example.com/", "https://www.iana.org/")
+
+Why = Literal[
+    "down",
+    "no_site",
+    "certificate",
+    "slow",
+    "breaks",
+    "gone",
+    "loops",
+    "blank",
+    "turned_away",
+    "elsewhere",
+    "unclear",
+    "private",
+    "files",
+    "failed",
+    "runs_out",
+    "runs_out_soon",
+]
+#: What could as well be this host's own network.
+NOBODY: Final = frozenset({"down", "no_site", "slow"})
+
+
+@dataclass(frozen=True)
+class Finding:
+    """What a look at one thing found. `why` is None for a good one."""
+
+    why: Why | None = None
+    #: False when a visitor's browser might well open it.
+    sure: bool = True
+    status: int | None = None
+    #: The file, or the other site.
+    detail: str | None = None
+    took_ms: int | None = None
+    #: There's nothing to look at: the shop is closed, the registry doesn't say.
+    nothing: bool = False
+    #: When a certificate or a domain runs out.
+    until: datetime | None = None
+
+
+@dataclass(frozen=True)
+class Opened:
+    """A page looked at: how it went, and what it says of the rest of the site."""
+
+    finding: Finding
+    title: str = ""
+    #: Where it ended up, which its files and the site's forms are asked at.
+    url: httpx.URL | None = None
+    html: str = ""
+    certificate: outside.Certificate | None = None
+
+
+@dataclass(frozen=True)
+class Visit:
+    """One look's way to a site. Whoever asks takes a slot first and only then starts to
+    count the time, so waiting here is never the site being slow."""
+
+    http: httpx.AsyncClient
+    slots: asyncio.Semaphore
+
+    @asynccontextmanager
+    async def turn(self, longest: float = LONGEST) -> AsyncIterator[None]:
+        async with self.slots, asyncio.timeout(longest):
+            yield
+
+
+@asynccontextmanager
+async def visit() -> AsyncIterator[Visit]:
+    """Room for more connections than slots, so none is ever waited for."""
+    async with outside.client(timeout=LONGEST, user_agent=USER_AGENT, at_once=2 * AT_ONCE) as http:
+        yield Visit(http, asyncio.Semaphore(AT_ONCE))
+
+
+def plain(words: str, most: int = MAX_WORDS) -> str:
+    """A stranger's words on one line, with nothing in them that isn't printed."""
+    line = " ".join("".join(c if c.isprintable() else " " for c in words).split())
+    return line if len(line) <= most else line[: most - 1].rstrip() + "…"
+
+
+def same_site(one: httpx.URL, other: httpx.URL) -> bool:
+    """Whether two addresses are one site: `www.` and https make no difference."""
+    a, b = (each.raw_host.lower().removeprefix(b"www.").rstrip(b".") for each in (one, other))
+    return a == b
+
+
+def host_of(url: httpx.URL) -> str:
+    """A host as a person reads it. `url.host` raises for a name with an emoji in it."""
+    try:
+        return url.host
+    except (UnicodeError, ValueError):
+        return url.raw_host.decode("ascii", "replace")
+
+
+@asynccontextmanager
+async def asked(
+    http: httpx.AsyncClient, method: str, url: httpx.URL, **extra: Any
+) -> AsyncIterator[httpx.Response]:
+    """httpx reads `url.host` to write the Host header, which raises for a name with an
+    emoji in it, so it's given the one it would write."""
+    headers = {"host": url.netloc.decode("ascii"), **extra.pop("headers", {})}
+    async with http.stream(method, url, headers=headers, **extra) as answer:
+        yield answer
+
+
+def _trouble(error: BaseException) -> Finding:
+    """What kept a site from answering."""
+    if isinstance(error, outside.Refused):
+        return Finding("private", sure=False)
+    if isinstance(error, outside.NoSuchHost):
+        return Finding("no_site")
+    fault = outside.certificate_fault(error)
+    if fault is not None:
+        return Finding("certificate") if fault == "bad" else Finding("unclear", sure=False)
+    if isinstance(error, TimeoutError | httpx.TimeoutException):
+        return Finding("slow")
+    return Finding("down")
+
+
+async def read(answer: httpx.Response, most: int = MOST) -> bytes:
+    found = bytearray()
+    async for part in answer.aiter_bytes():
+        found += part
+        if len(found) >= most:
+            break
+    return bytes(found[:most])
+
+
+def _html(answer: httpx.Response) -> bool:
+    kind = answer.headers.get("content-type", "").partition(";")[0].strip().lower()
+    return kind in ("text/html", "application/xhtml+xml")
+
+
+def _decoded(answer: httpx.Response, body: bytes) -> str:
+    try:
+        return body.decode(answer.charset_encoding or "utf-8", "replace")
+    except LookupError:  # a charset nobody has heard of
+        return body.decode("utf-8", "replace")
+
+
+def _by_status(status: int) -> Finding | None:
+    if status in (404, 410):
+        return Finding("gone", status=status)
+    if status >= 500:
+        return Finding("breaks", status=status)
+    if status >= 400:
+        return Finding("turned_away", sure=False, status=status)
+    return None
+
+
+async def page(visit: Visit, address: str) -> Opened:
+    """One page opened, its moves followed."""
+    began = time.monotonic()
+    seen: list[outside.Certificate] = []
+    try:
+        async with visit.turn():
+            began = time.monotonic()
+            opened = await _follow(visit.http, httpx.URL(address), seen)
+    except (TimeoutError, httpx.HTTPError) as error:
+        opened = Opened(_trouble(error))
+    except Exception as error:  # a stranger's answer mustn't stop the rest being looked at
+        log.warning("A page couldn't be looked at (%s).", type(error).__name__)
+        opened = Opened(Finding("unclear", sure=False))
+    took = round((time.monotonic() - began) * 1000)
+    found = opened.finding
+    return Opened(
+        Finding(found.why, found.sure, found.status, found.detail, took),
+        opened.title,
+        opened.url,
+        opened.html,
+        min(seen, key=lambda each: each.until, default=None),
+    )
+
+
+async def _follow(
+    http: httpx.AsyncClient, url: httpx.URL, seen: list[outside.Certificate]
+) -> Opened:
+    first = url
+    for _ in range(MAX_MOVES + 1):
+        async with asked(http, "GET", url) as answer:
+            shown = outside.certificate(answer)
+            if shown is not None:
+                seen.append(shown)
+            status, where = answer.status_code, answer.headers.get("location")
+            if status not in _MOVES or not where:
+                bad = _by_status(status)
+                if bad is not None:
+                    return Opened(bad, url=url)
+                body = await read(answer)
+                if not _html(answer):
+                    blank = Finding("blank", status=status) if not body else Finding(status=status)
+                    return Opened(blank, url=url)
+                html = _decoded(answer, body)
+                shown_ = _Page.of(html)
+                good = Finding(status=status) if shown_.shows else Finding("blank", status=status)
+                return Opened(good, plain(shown_.title), url, html)
+        url = url.join(where).copy_with(fragment=None)
+        if not same_site(first, url):
+            return Opened(Finding("elsewhere", sure=False, detail=plain(host_of(url))))
+    return Opened(Finding("loops"))
+
+
+#: A script a browser runs, by its `type`.
+_RUN: Final = frozenset({"", "module", "text/javascript", "application/javascript"})
+
+
+class _Page(HTMLParser):
+    """What a page shows and asks for. Nothing in it is ever run or drawn."""
+
+    _SILENT: Final = frozenset({"script", "style", "template", "noscript", "title"})
+    _SEEN: Final = frozenset({"img", "svg", "video", "audio", "canvas", "iframe", "object"})
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.title = ""
+        self.words = False
+        self.scripts: list[str] = []
+        self.styles: list[str] = []
+        self.links: list[str] = []
+        self.draws = False
+        self._in: list[str] = []
+        self._titled = False
+
+    @classmethod
+    def of(cls, html: str) -> _Page:
+        found = cls()
+        found.feed(html)
+        found.close()
+        return found
+
+    @property
+    def shows(self) -> bool:
+        """Something to see: words, a picture, or a script that may draw them."""
+        return self.words or self.draws
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        given = {name: value or "" for name, value in attrs}
+        if tag in self._SILENT:
+            self._in.append(tag)
+        if tag in self._SEEN or (tag == "script" and given.get("type", "").lower() in _RUN):
+            self.draws = True
+        if tag == "script" and given.get("src"):
+            self.scripts.append(given["src"])
+        elif tag == "link" and given.get("href"):
+            rel = given.get("rel", "").lower().split()
+            if "modulepreload" in rel:
+                self.scripts.append(given["href"])
+            elif "stylesheet" in rel and "alternate" not in rel:
+                self.styles.append(given["href"])
+        elif tag == "a" and given.get("href"):
+            self.links.append(given["href"])
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in self._in:
+            while self._in.pop() != tag:
+                pass
+            self._titled = self._titled or tag == "title"
+
+    def handle_data(self, data: str) -> None:
+        if self._in and self._in[-1] == "title":
+            if not self._titled and len(self.title) < 500:  # a picture may have one too
+                self.title += data
+        elif not self._in and data.strip():
+            self.words = True
+
+
+def files(opened: Opened) -> list[str]:
+    """The page's own scripts and styles, whole addresses, each once. Another site's
+    aren't this one's to answer for."""
+    if opened.url is None or not opened.html:
+        return []
+    page_ = _Page.of(opened.html)
+    return _own(opened.url, [*page_.styles, *page_.scripts])[:MAX_FILES]
+
+
+def links(opened: Opened) -> list[str]:
+    """The other pages of the site that a page links to, as paths."""
+    if opened.url is None or not opened.html:
+        return []
+    return [_path(each) for each in _own(opened.url, _Page.of(opened.html).links)]
+
+
+def _path(address: str) -> str:
+    return httpx.URL(address).raw_path.decode("ascii").partition("?")[0]
+
+
+def _own(base: httpx.URL, given: Sequence[str]) -> list[str]:
+    found: dict[str, None] = {}
+    for each in given:
+        try:
+            url = base.join(each.strip()).copy_with(fragment=None)
+        except (httpx.InvalidURL, ValueError, UnicodeError):
+            continue
+        if url.scheme in ("http", "https") and same_site(base, url):
+            found[str(url)] = None
+    return list(found)
+
+
+def mark(addresses: Sequence[str]) -> str:
+    """One short word for a page's files, another once any of them changes."""
+    return hashlib.sha256("\n".join(sorted(addresses)).encode()).hexdigest()[:32]
+
+
+async def loads(visit: Visit, addresses: Sequence[str]) -> Finding:
+    """Whether a page's files are there. One answered with a page of words instead is
+    how a site says a file is gone when it answers everything."""
+
+    async def one(address: str) -> bool | None:
+        try:
+            async with visit.turn(), asked(visit.http, "GET", httpx.URL(address)) as answer:
+                status = answer.status_code
+                if status in _MOVES:
+                    return True
+                if status in (401, 403, 429):
+                    return None
+                return status < 400 and not _html(answer)
+        except (TimeoutError, httpx.HTTPError, httpx.InvalidURL):
+            return False
+
+    went = await asyncio.gather(*(one(each) for each in addresses))
+    missing = [address for address, fine in zip(addresses, went, strict=True) if fine is False]
+    if not missing:
+        return Finding()
+    return Finding("files", detail=plain(unquote(httpx.URL(missing[0]).path), 200))
+
+
+@dataclass(frozen=True)
+class Form:
+    key: str
+    label: str
+
+
+async def forms(visit: Visit, base: httpx.URL) -> list[Form] | None:
+    """What the site says can be tried on it (`kernel.rehearsal`), or None when it
+    doesn't say: it isn't a MechFrame site, or it's one from before this."""
+    body = await _json(visit, base.join("/api/kernel/rehearsals"))
+    items = body.get("items") if isinstance(body, dict) else None
+    if not isinstance(items, list):
+        return None
+    found: dict[str, Form] = {}
+    for each in items[:MAX_FORMS]:
+        key, label = (each.get("key"), each.get("label")) if isinstance(each, dict) else ("", "")
+        if isinstance(key, str) and _FORM.fullmatch(key) and isinstance(label, str):
+            found[key] = Form(key, plain(label) or key)
+    return list(found.values())
+
+
+_FORM: Final = re.compile(r"[a-z0-9_.-]{3,80}")
+
+
+async def rehearse(visit: Visit, base: httpx.URL, key: str) -> Finding | None:
+    """One form tried on the site, with nothing kept there. None when it says nothing
+    about it: it's gone, or it's been asked too often."""
+    where = base.join(f"/api/kernel/rehearsals/{key}")
+    try:
+        async with (
+            visit.turn(LONGEST_FORM),
+            asked(visit.http, "POST", where, timeout=LONGEST_FORM) as answer,
+        ):
+            status, body = answer.status_code, _parsed(await read(answer))
+    except (TimeoutError, httpx.HTTPError):
+        return Finding("failed")
+    if status >= 500:
+        return Finding("failed", status=status)
+    if status != 200 or not isinstance(body, dict) or "worked" not in body:
+        return None
+    worked = body["worked"]
+    return Finding(nothing=True) if worked is None else Finding(None if worked else "failed")
+
+
+async def _json(visit: Visit, url: httpx.URL) -> Any:
+    try:
+        async with visit.turn(), asked(visit.http, "GET", url) as answer:
+            return _parsed(await read(answer)) if answer.status_code == 200 else None
+    except (TimeoutError, httpx.HTTPError):
+        return None
+
+
+def _parsed(body: bytes) -> Any:
+    try:
+        return json.loads(body)
+    except (ValueError, RecursionError):
+        return None
+
+
+_LOC: Final = re.compile(r"<loc>\s*([^<\s]{1,2000})\s*</loc>", re.IGNORECASE)
+
+
+async def listed(visit: Visit, base: httpx.URL) -> list[str]:
+    """The pages the site's sitemap lists, as paths; of a sitemap of sitemaps, the
+    first one's. Read with no XML parser, since a stranger wrote it."""
+    where = base.join("/sitemap.xml")
+    for _ in range(2):
+        try:
+            async with visit.turn(), asked(visit.http, "GET", where) as answer:
+                text = _decoded(answer, await read(answer)) if answer.status_code == 200 else ""
+        except (TimeoutError, httpx.HTTPError):
+            return []
+        found = _own(base, [unescape(each) for each in _LOC.findall(text)])
+        if not found or "<sitemapindex" not in text[:2000].lower():
+            return [_path(each) for each in found]
+        where = httpx.URL(found[0])
+    return []
+
+
+async def anyone(visit: Visit) -> bool:
+    """Whether anything at all answers from here."""
+
+    async def one(address: str) -> bool:
+        try:
+            async with visit.turn(10), asked(visit.http, "HEAD", httpx.URL(address)):
+                return True
+        except (TimeoutError, httpx.HTTPError):
+            return False
+
+    return any(await asyncio.gather(*(one(each) for each in WITNESSES)))

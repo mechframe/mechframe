@@ -280,6 +280,12 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
             r"\bpreview\.(text|image_from)\b"
         ),
     },
+    "0.1.0-dev.37": {
+        "decision 0165, a thing tried with nothing kept": r"\brehearsal\.(Rehearsal|NotNow)\b",
+        "decision 0165, another site's certificate": (
+            r"\boutside\.(Certificate|certificate|certificate_fault)\b"
+        ),
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
@@ -308,6 +314,7 @@ BEFORE = {
     "0.1.0-dev.33": "0.1.0-dev.32",
     "0.1.0-dev.34": "0.1.0-dev.33",
     "0.1.0-dev.35": "0.1.0-dev.34",
+    "0.1.0-dev.37": "0.1.0-dev.36",
 }
 
 

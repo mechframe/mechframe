@@ -1,7 +1,7 @@
 {
   "id": "link-check",
   "name": "Link check",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "status": "experimental",
   "category": "admin",
   "summary": "Finds the site's dead links, missing pictures and videos or songs that stopped playing, and the pages they're on.",
@@ -15,7 +15,7 @@
     "You want links changed for you: this says and links, and changes nothing"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.33",
+    "kernel": "^0.1.0-dev.37",
     "modules": {}
   },
   "conflicts": [],

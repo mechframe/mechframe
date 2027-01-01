@@ -45,6 +45,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/kernel/rehearsals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rehearsals
+         * @description What can be tried on this site with nothing kept (`kernel.rehearsal`, hook 18).
+         */
+        get: operations["rehearsals_api_kernel_rehearsals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/kernel/rehearsals/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rehearse
+         * @description Tries one as a visitor would, keeping nothing: whether it worked, never why not,
+         *     which is in the site's log. An answer stands a while, so asking again is cheap.
+         */
+        post: operations["rehearse_api_kernel_rehearsals__key__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/kernel/site": {
         parameters: {
             query?: never;
@@ -3515,6 +3556,32 @@ export interface components {
             type: "public-key";
             response: components["schemas"]["AttestationResponse"];
         };
+        /** RehearsalListed */
+        RehearsalListed: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /** RehearsalTried */
+        RehearsalTried: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Worked */
+            worked: boolean | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
+        /** Rehearsals */
+        Rehearsals: {
+            /** Items */
+            items: components["schemas"]["RehearsalListed"][];
+        };
         /** RelyingParty */
         RelyingParty: {
             /** Name */
@@ -4483,6 +4550,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModulesOn"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rehearsals_api_kernel_rehearsals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rehearsals"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rehearse_api_kernel_rehearsals__key__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RehearsalTried"];
+                };
+            };
+            /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description A problem (RFC 9457) */
