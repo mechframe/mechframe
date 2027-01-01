@@ -148,10 +148,21 @@ _SYSTEMS = (
 )
 
 
-def device_label(user_agent: str) -> str:
-    """What the account page calls a session: "Chrome on Android"."""
+#: The number after a browser's own name; Safari's own is after `Version/`, and what's
+#: after `Safari/` is its engine's.
+_VERSION = re.compile(r"(?<=/)\d{1,4}")
+
+
+def device_label(user_agent: str, *, version: bool = False) -> str:
+    """What the account page calls a session: "Chrome on Android"; with its `version`,
+    "Chrome 141 on Android", for what breaks in an old one alone."""
     agent = (user_agent or "")[:500]
-    browser = next((name for name, pattern in _BROWSERS if pattern.search(agent)), "")
+    browser = ""
+    for name, pattern in _BROWSERS:
+        if (found := pattern.search(agent)) is not None:
+            number = _VERSION.search(agent, found.start()) if version else None
+            browser = f"{name} {number.group()}" if number else name
+            break
     system = next((name for name, pattern in _SYSTEMS if pattern.search(agent)), "")
     if browser and system:
         return f"{browser} on {system}"

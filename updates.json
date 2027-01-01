@@ -757,6 +757,12 @@
       "version": "0.1.20",
       "touches": ["money"],
       "says": "Another site that runs Site watch can try your checkout, once an hour. It starts one at Stripe for one of your products and ends it there at once, or Stripe ends it half an hour later if it doesn't answer: nobody is charged, no order is made and no stock is held. Stripe's list of checkout sessions shows each as expired."
+    },
+    {
+      "id": "2027-01-01-kernel-page-errors",
+      "module": "kernel",
+      "touches": [],
+      "says": "When something on a page breaks in a visitor's browser, their browser tells the site, with nothing that says who they are. The new Page errors module lists them; without it, nothing is kept. Visitors see no difference."
     }
   ]
 }

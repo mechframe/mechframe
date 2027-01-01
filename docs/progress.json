@@ -194,7 +194,7 @@
         {"name": "snag-list", "status": "done", "prs": [379], "decisions": ["0160"], "note": "Rated a must by the owner, 2026-12-30, and picked to be built next on 2026-12-31 (dev plans/contracts/snag-list.md): staff press what's wrong on the live page and say why, the spot and the screen are kept, and what's fixed is looked at once more before it's done. With it, the slot site.tools. On no site yet"},
         {"name": "site-watch", "status": "done", "prs": [384], "decisions": ["0165"], "note": "Rated Must by the owner, 2026-12-30, and picked to be built next, 2027-01-01 (dev plans/contracts/site-watch.md): run on one site, it opens another's pages every five minutes, tries its forms and checkout each hour with nothing kept, and emails when something breaks, and when a certificate or a domain is about to run out. With it, hook 18, a form tried for real with nothing kept, filled by contact, campaigns and shop. On no site yet"},
         {"name": "test-copy", "status": "todo"},
-        {"name": "error-desk", "status": "todo"}
+        {"name": "error-desk", "status": "done", "prs": [], "decisions": ["0166"], "note": "Rated by the owner, 2026-12-30, and picked to be built next, 2027-01-01 (dev plans/contracts/error-desk.md): what breaks in a visitor's browser, one row an error however often, with its page, its browser and its line of code, and nothing that says who. With it, hook 20, and a new site's build makes source maps that are never served. On no site yet"}
       ]
     },
     {

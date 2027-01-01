@@ -1536,8 +1536,9 @@ def leaves(path: str) -> bool:
 
 def app_file(root: Path, full_path: str) -> Path | None:
     """The file `full_path` names inside the built app, or None: never
-    anything outside it, a folder, or the shell itself."""
-    if not full_path:
+    anything outside it, a folder, the shell itself, or a source map, which
+    holds the site's own code (decision 0166)."""
+    if not full_path or full_path.casefold().endswith(".map"):
         return None
     try:
         base = root.resolve()

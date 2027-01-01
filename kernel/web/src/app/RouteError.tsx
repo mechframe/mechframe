@@ -3,8 +3,10 @@
  * element). A page whose code can't be fetched usually means a new build
  * replaced it, so the person is offered a reload.
  */
+import { useEffect } from "react";
 import { isRouteErrorResponse, useRouteError } from "react-router";
 
+import { pageErrored } from "./pageErrors";
 import { NotFound } from "./pages/KernelPages";
 
 /** Whether `error` is a page's code that didn't arrive (a new build, a dropped connection). */
@@ -33,7 +35,11 @@ function Failed({ heading, words }: { heading: string; words: string }) {
 
 export function RouteError() {
   const error = useRouteError();
-  if (isRouteErrorResponse(error) && error.status === 404) {
+  const missing = isRouteErrorResponse(error) && error.status === 404;
+  useEffect(() => {
+    if (!missing) pageErrored(error, "page");
+  }, [error, missing]);
+  if (missing) {
     // The root's error page stands in for the frames, so it brings its own main (cubic on #79).
     return (
       <main id="main">

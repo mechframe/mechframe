@@ -60,6 +60,7 @@ from kernel.models import ModuleState
 if TYPE_CHECKING:  # kernel.moderation reads OFF from here; server_copy builds from these
     from kernel.entitlements import Source as EntitlementSource
     from kernel.moderation import Kind
+    from kernel.page_errors import Hearer
     from kernel.refs import Source as RefSource
     from kernel.rehearsal import Rehearsal
     from kernel.search import Source
@@ -214,6 +215,9 @@ class InstalledModule:
     #: (kernel.rehearsal, decision 0165, hook 18): its `rehearsals.py`'s
     #: `REHEARSALS`, a tuple of `rehearsal.Rehearsal`.
     rehearsals: tuple[Rehearsal, ...] = ()
+    #: Hears of each error a visitor's browser hit (kernel.page_errors, decision 0166,
+    #: hook 20): its `page_errors.py`'s `HEAR`, `async (db, error) -> None`, or None.
+    hear_page_error: Hearer | None = None
 
     @property
     def id(self) -> str:
@@ -329,7 +333,9 @@ def load_module(manifest: Path) -> InstalledModule:
       (kernel.entitlements);
     - `<id_>/proof.py`'s `PROOF`, what it can show of a sale (kernel.proof);
     - `<id_>/rehearsals.py`'s `REHEARSALS`, what its visitors do that can be
-      tried with nothing kept (kernel.rehearsal).
+      tried with nothing kept (kernel.rehearsal);
+    - `<id_>/page_errors.py`'s `HEAR`, which hears of each error a visitor's
+      browser hit (kernel.page_errors).
 
     The package `<id_>` must be importable: the caller puts its folder on
     `sys.path`. A package that isn't there gives the manifest alone."""
@@ -375,6 +381,7 @@ def load_module(manifest: Path) -> InstalledModule:
         entitlements=tuple(_attribute(f"{package}.entitlements", "GRANTS") or ()),
         proof=_attribute(f"{package}.proof", "PROOF"),
         rehearsals=tuple(_attribute(f"{package}.rehearsals", "REHEARSALS") or ()),
+        hear_page_error=_attribute(f"{package}.page_errors", "HEAR"),
     )
 
 

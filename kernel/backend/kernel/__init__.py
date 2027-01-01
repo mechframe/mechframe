@@ -30,7 +30,8 @@ Hook 16 (decision 0153): `proof`, what the modules can show of a sale when a
 buyer's bank asks. Hook 17 (decision 0154): `server_copy.Finder`, where an
 address the site doesn't have went. Hook 19 (decision 0161): `server_copy.Files`,
 a file a module makes, such as a feed. Hook 18 (decision 0165): `rehearsal`, what a
-visitor does on the site, tried for real with nothing kept.
+visitor does on the site, tried for real with nothing kept. Hook 20 (decision 0166):
+`page_errors`, what broke on a page in a visitor's browser.
 """
 
 from kernel import (
@@ -48,6 +49,7 @@ from kernel import (
     moderation,
     notifications,
     outside,
+    page_errors,
     people,
     privacy,
     proof,
@@ -123,6 +125,7 @@ __all__ = [
     "opt_out",
     "optional_user",
     "outside",
+    "page_errors",
     "people",
     "privacy",
     "proof",

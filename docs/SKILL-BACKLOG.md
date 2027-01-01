@@ -47,6 +47,8 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 
 **Hook 18, a rehearsal (decision 0165):** `module-contract-lint`'s hooks section and `mechframe-module-extractor`'s step have it. Their account copies need the same edits at the next batch, with `mechframe-hook-designer`'s batch table (hook 18's row).
 
+**Hook 20, an error in a visitor's browser (decision 0166):** `module-contract-lint`'s hooks section and `mechframe-module-extractor`'s step have it. Their account copies need the same edits at the next batch, with `mechframe-hook-designer`'s batch table (hook 20's row).
+
 ## Waiting to be built
 
 | Skill | What it would do | Raised | Blocks anything? |
@@ -93,6 +95,8 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 | `open-hours-right-everywhere` | Checks that a business's hours say the same thing wherever people read them: its site, the JSON-LD on it, its Google, Apple and Facebook listings, and its voicemail; lists what differs, with the holidays ahead that none of them answer, and the words to paste into each | 2026-12-31 | No. `hours` does the site's half |
 | `dry-run-for-real` | Adds a way to try any app's form, checkout or sign-up for real with nothing kept: the same service the real one calls, in a transaction that's always rolled back, with a list of what a rollback can't undo (mail sent at once, files, other companies, sequences) and a test that proves each is undone | 2027-01-01 | No. Done by hand for hook 18 (decision 0165) |
 | `quiet-alarm-rules` | Goes through any alert, monitor or notification and says which would cry wolf: no second look, no check of its own connection first, one email for each of fifty things, no word when it's over, a limit that's always crossed; then writes the better rule and the test for it | 2027-01-01 | No. Done by hand for `site-watch` |
+| `browser-errors-at-home` | Gives any web app its own list of the errors visitors' browsers hit, with no outside service: what to catch, what to leave out (extensions, old tabs, dropped connections, crawlers), hidden source maps read on the server alone, one row an error by its line's words rather than its number, and a test that breaks the built app on purpose | 2027-01-01 | No. Done by hand for hook 20 (decision 0166) |
+| `nothing-that-says-who` | Goes through any log, error report or analytics event for what could lead to a person: an address with an id in it, words in quotes, a token, a browser's full name, a time beside a place; then gives the shape to keep instead and a test that sends each one and looks for it in the database | 2027-01-01 | No. Done by hand for `error-desk` |
 | `print-sheet-that-lines-up` | Any run of small printed things, cards, tags, tickets or labels, as a PDF for a sheet people can buy (its real measurements, crosses to cut by, a page printed first and laid over the sheet), each with its own number and QR code, and one QR code read back from a picture of the page before hundreds are printed | 2026-12-31 | No. Done by hand for `download-codes` |
 
 ## Dropped

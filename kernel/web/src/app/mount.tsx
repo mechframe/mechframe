@@ -22,8 +22,13 @@ import { SessionHandlers } from "../session/session";
 import { ADMIN_SECTIONS } from "../slots/sidebar";
 import { ToastProvider } from "../ui/Toast";
 import { KernelContext, type AdminSection, type KernelSetup } from "./context";
+import { catchPageErrors, pagesAre } from "./pageErrors";
 import { buildRoutes } from "./routes";
 import { TextPartsFromSlots } from "./textParts";
+
+// At once, not in `mountApp`: a module or a page of the site's may fail as it's read, before
+// the app is mounted at all (decision 0166).
+catchPageErrors();
 
 export type AppOptions = {
   /** Every module's binding (`module.web.ts`'s default export). */
@@ -109,6 +114,11 @@ async function modulesOn(queryClient: QueryClient): Promise<ReadonlySet<string> 
   }
 }
 
+/** The pattern of the page shown, "/blog/:slug": the innermost route with a path, and "/" where none has. */
+function pattern(matches: readonly { route: { path?: string } }[]): string {
+  return matches.findLast((match) => match.route.path !== undefined)?.route.path ?? "/";
+}
+
 /**
  * Mounts the app. The page and the modules are checked at once (a mistake
  * throws here); the app draws once it knows which modules are on. Gives the
@@ -123,6 +133,7 @@ export function mountApp(options: AppOptions): Promise<Root> {
   const queryClient = kernelQueryClient();
   return modulesOn(queryClient).then((on) => {
     const router = createBrowserRouter(buildRoutes(setup.modules, on));
+    pagesAre(() => ({ path: router.state.location.pathname, route: pattern(router.state.matches) }));
     const app = createRoot(root);
     app.render(
       <StrictMode>

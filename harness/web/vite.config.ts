@@ -18,6 +18,8 @@ const modules = fileURLToPath(new URL("../../modules/", import.meta.url));
 export default defineConfig({
   plugins: [react()],
   build: {
+    // As a new site's (templates/site/web/vite.config.ts).
+    sourcemap: "hidden",
     rolldownOptions: {
       input: {
         main: fileURLToPath(new URL("./index.html", import.meta.url)),

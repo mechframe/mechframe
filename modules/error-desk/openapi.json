@@ -1,0 +1,719 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Error desk",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/error-desk/admin/errors": {
+      "get": {
+        "summary": "Errors",
+        "description": "The ones that stand so, the last seen first, 50 at a time, with how many there are of\neach.",
+        "operationId": "errors_api_error_desk_admin_errors_get",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "open",
+                "fixed",
+                "ignored"
+              ],
+              "type": "string",
+              "default": "open",
+              "title": "State"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Faults"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/error-desk/admin/errors/{error_id}": {
+      "get": {
+        "summary": "Error",
+        "description": "All of one: 404 `error-desk.error_not_found`.",
+        "operationId": "error_api_error_desk_admin_errors__error_id__get",
+        "parameters": [
+          {
+            "name": "error_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Error Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaultOpened"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Move",
+        "description": "Says it's fixed, or to be ignored, or open after all: 404 `error-desk.error_not_found`.",
+        "operationId": "move_api_error_desk_admin_errors__error_id__put",
+        "parameters": [
+          {
+            "name": "error_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Error Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FaultMove"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaultOpened"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/error-desk/admin/text": {
+      "get": {
+        "summary": "As Text",
+        "description": "The open ones in words, 50 at most, for a person or an agent who fixes them.",
+        "operationId": "as_text_api_error_desk_admin_text_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaultsText"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "FaultCounts": {
+        "properties": {
+          "open": {
+            "type": "integer",
+            "title": "Open"
+          },
+          "fixed": {
+            "type": "integer",
+            "title": "Fixed"
+          },
+          "ignored": {
+            "type": "integer",
+            "title": "Ignored"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "open",
+          "fixed",
+          "ignored"
+        ],
+        "title": "FaultCounts"
+      },
+      "FaultFrame": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "title": "File"
+          },
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "column": {
+            "type": "integer",
+            "title": "Column"
+          },
+          "own": {
+            "type": "boolean",
+            "title": "Own"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "file",
+          "line",
+          "column",
+          "own"
+        ],
+        "title": "FaultFrame"
+      },
+      "FaultMove": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "fixed",
+              "ignored"
+            ],
+            "title": "State"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "title": "FaultMove"
+      },
+      "FaultOpened": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "fixed",
+              "ignored"
+            ],
+            "title": "State"
+          },
+          "saw": {
+            "type": "string",
+            "enum": [
+              "page",
+              "part",
+              "nothing"
+            ],
+            "title": "Saw"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "part": {
+            "type": "string",
+            "title": "Part"
+          },
+          "file": {
+            "type": "string",
+            "title": "File"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column"
+          },
+          "mapped": {
+            "type": "boolean",
+            "title": "Mapped"
+          },
+          "page": {
+            "type": "string",
+            "title": "Page"
+          },
+          "more_pages": {
+            "type": "integer",
+            "title": "More Pages"
+          },
+          "browser": {
+            "type": "string",
+            "title": "Browser"
+          },
+          "more_browsers": {
+            "type": "integer",
+            "title": "More Browsers"
+          },
+          "times": {
+            "type": "integer",
+            "title": "Times"
+          },
+          "first_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "First At"
+          },
+          "last_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last At"
+          },
+          "back_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Back At"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "frames": {
+            "items": {
+              "$ref": "#/components/schemas/FaultFrame"
+            },
+            "type": "array",
+            "title": "Frames"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/FaultTimes"
+            },
+            "type": "array",
+            "title": "Pages"
+          },
+          "browsers": {
+            "items": {
+              "$ref": "#/components/schemas/FaultTimes"
+            },
+            "type": "array",
+            "title": "Browsers"
+          },
+          "build": {
+            "type": "string",
+            "title": "Build"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "saw",
+          "name",
+          "message",
+          "part",
+          "file",
+          "line",
+          "column",
+          "mapped",
+          "page",
+          "more_pages",
+          "browser",
+          "more_browsers",
+          "times",
+          "first_at",
+          "last_at",
+          "back_at",
+          "code",
+          "frames",
+          "pages",
+          "browsers",
+          "build",
+          "text"
+        ],
+        "title": "FaultOpened"
+      },
+      "FaultTimes": {
+        "properties": {
+          "which": {
+            "type": "string",
+            "title": "Which"
+          },
+          "times": {
+            "type": "integer",
+            "title": "Times"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "which",
+          "times"
+        ],
+        "title": "FaultTimes"
+      },
+      "FaultView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "fixed",
+              "ignored"
+            ],
+            "title": "State"
+          },
+          "saw": {
+            "type": "string",
+            "enum": [
+              "page",
+              "part",
+              "nothing"
+            ],
+            "title": "Saw"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "part": {
+            "type": "string",
+            "title": "Part"
+          },
+          "file": {
+            "type": "string",
+            "title": "File"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column"
+          },
+          "mapped": {
+            "type": "boolean",
+            "title": "Mapped"
+          },
+          "page": {
+            "type": "string",
+            "title": "Page"
+          },
+          "more_pages": {
+            "type": "integer",
+            "title": "More Pages"
+          },
+          "browser": {
+            "type": "string",
+            "title": "Browser"
+          },
+          "more_browsers": {
+            "type": "integer",
+            "title": "More Browsers"
+          },
+          "times": {
+            "type": "integer",
+            "title": "Times"
+          },
+          "first_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "First At"
+          },
+          "last_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last At"
+          },
+          "back_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Back At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "saw",
+          "name",
+          "message",
+          "part",
+          "file",
+          "line",
+          "column",
+          "mapped",
+          "page",
+          "more_pages",
+          "browser",
+          "more_browsers",
+          "times",
+          "first_at",
+          "last_at",
+          "back_at"
+        ],
+        "title": "FaultView"
+      },
+      "Faults": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FaultView"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/FaultCounts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor",
+          "counts"
+        ],
+        "title": "Faults"
+      },
+      "FaultsText": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "count",
+          "total"
+        ],
+        "title": "FaultsText"
+      },
+      "Problem": {
+        "title": "Problem",
+        "description": "RFC 9457 problem details (SPEC 7): `type` is `urn:mechframe:problem:<code>`, `code` is stable, and field errors are in `errors` by dotted path. Some problems carry more members, such as `retry_after`.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code"
+        ],
+        "additionalProperties": true
+      }
+    }
+  }
+}

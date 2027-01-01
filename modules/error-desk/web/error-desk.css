@@ -1,0 +1,137 @@
+/* Page errors (`dev plans/contracts/error-desk.md` §4), on the theme's tokens only. What a
+   browser or the code said can be one long word, so everything here may break anywhere. */
+
+.mf-error-desk-stack,
+.mf-error-desk-part,
+.mf-error-desk-cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-4);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.mf-error-desk-part {
+  align-content: start;
+  gap: var(--mf-space-2);
+}
+
+.mf-error-desk-cell {
+  gap: var(--mf-space-1);
+}
+
+.mf-error-desk-part > p {
+  margin: 0;
+}
+
+.mf-error-desk-heading {
+  margin: 0;
+  color: var(--mf-color-text-strong);
+  font: var(--mf-type-small);
+  font-weight: 600;
+  letter-spacing: var(--mf-type-small-tracking);
+}
+
+.mf-error-desk-strong {
+  color: var(--mf-color-text-strong);
+  font-weight: 600;
+}
+
+/* Four lines of a message say what it is; the rest is a press away. */
+.mf-error-desk-words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
+
+.mf-error-desk-quiet {
+  margin: 0;
+  color: var(--mf-color-text-muted);
+  font-weight: 400;
+}
+
+.mf-error-desk-back {
+  color: var(--mf-color-warning);
+  font-weight: 400;
+}
+
+.mf-error-desk-code {
+  font-family: var(--mf-font-mono, monospace);
+  font-size: 0.875em;
+}
+
+.mf-error-desk-line {
+  padding: var(--mf-space-3);
+  border: 1px solid var(--mf-color-border);
+  border-radius: var(--mf-radius-control);
+  background: var(--mf-color-well);
+  color: var(--mf-color-text-strong);
+  white-space: pre-wrap;
+}
+
+.mf-error-desk-led > summary {
+  box-sizing: border-box;
+  inline-size: fit-content;
+  min-block-size: 24px;
+  border-radius: var(--mf-radius-sm);
+  color: var(--mf-color-text-strong);
+  cursor: pointer;
+}
+
+.mf-error-desk-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-error-desk-led > .mf-error-desk-list {
+  margin-block-start: var(--mf-space-2);
+}
+
+.mf-error-desk-times {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--mf-space-3);
+}
+
+.mf-error-desk-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--mf-space-4) var(--mf-space-6);
+}
+
+.mf-error-desk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+.mf-error-desk-row-actions {
+  justify-content: flex-end;
+}
+
+.mf-error-desk-empty {
+  margin: 0;
+  padding: var(--mf-space-5);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-error-desk-more {
+  justify-self: start;
+}
+
+.mf-error-desk-text {
+  font-family: var(--mf-font-mono, monospace);
+}
+
+@media (max-width: 600px) {
+  .mf-error-desk-row-actions {
+    justify-content: flex-start;
+  }
+}

@@ -86,6 +86,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/kernel/page-errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Page Error
+         * @description An error a visitor's browser hit on one of the site's pages, for the modules that
+         *     listen (`kernel.page_errors`, hook 20): 204, whatever came of it.
+         */
+        post: operations["page_error_api_kernel_page_errors_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/kernel/site": {
         parameters: {
             query?: never;
@@ -3371,6 +3392,49 @@ export interface components {
             /** By You */
             by_you: boolean;
         };
+        /**
+         * PageReport
+         * @description What a browser sends.
+         */
+        PageReport: {
+            /**
+             * Saw
+             * @enum {string}
+             */
+            saw: "page" | "part" | "nothing";
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /**
+             * Stack
+             * @default
+             */
+            stack: string;
+            /**
+             * Part
+             * @default
+             */
+            part: string;
+            /**
+             * Path
+             * @default
+             */
+            path: string;
+            /**
+             * Route
+             * @default
+             */
+            route: string;
+            /** Build */
+            build: string;
+        };
         /** PasskeyName */
         PasskeyName: {
             /** Name */
@@ -4626,6 +4690,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RehearsalTried"];
                 };
+            };
+            /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    page_error_api_kernel_page_errors_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
             422: {

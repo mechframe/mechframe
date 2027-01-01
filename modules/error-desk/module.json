@@ -1,0 +1,74 @@
+{
+  "id": "error-desk",
+  "name": "Error desk",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "admin",
+  "summary": "Collects what breaks in visitors' browsers: the page, the browser and the line of code, and nothing that says who.",
+  "use_when": [
+    "The site is live, and somebody fixes it when it breaks",
+    "Visitors say a page or a button doesn't work, and nobody can make it happen",
+    "An agent keeps the site, and needs to be handed what's wrong with where it is in the code"
+  ],
+  "avoid_when": [
+    "You want to hear that the site is down or a form doesn't work: that's site-watch, on another site",
+    "You want what breaks on the server: set SENTRY_DSN",
+    "You want to know who hit it, or to replay what they did"
+  ],
+  "requires": {
+    "kernel": "^0.1.0-dev.38",
+    "modules": {}
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "error-desk.error.manage",
+      "description": "See the errors visitors' browsers hit, and say which are fixed",
+      "default_roles": [
+        "admin"
+      ]
+    }
+  ],
+  "settings": [],
+  "env": [],
+  "routes": {
+    "api": "/api/error-desk",
+    "public": [],
+    "member": [],
+    "admin": [
+      "/admin/errors"
+    ]
+  },
+  "tables": [
+    "error_desk_error"
+  ],
+  "events": {
+    "emits": [],
+    "listens": []
+  },
+  "slots": [
+    "nav.admin"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [
+    {
+      "name": "tidy",
+      "schedule": "45 3 * * *"
+    }
+  ],
+  "notifications": [],
+  "vocabularies": [],
+  "content_types": [],
+  "grants": [],
+  "data_hooks": {
+    "export": false,
+    "delete": false
+  },
+  "source": {
+    "from": "new (dev plans/contracts/error-desk.md, 2027-01-01)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}

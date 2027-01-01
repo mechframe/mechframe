@@ -25,7 +25,7 @@ Report every row as pass or fail with the command or file that shows it. A row t
 
 ```
 modules/<id>/module.json MODULE.md CHANGELOG.md
-  backend/<id_>/ models.py schemas.py service.py router.py [events.py jobs.py server_copy.py public.py emails.py revisions.py proof.py rehearsals.py]
+  backend/<id_>/ models.py schemas.py service.py router.py [events.py jobs.py server_copy.py public.py emails.py revisions.py proof.py rehearsals.py page_errors.py]
   migrations/     its own Alembic branch
   web/            module.web.ts api.ts public.ts pages/ components/
   tests/          backend/ web/ e2e/ contract/
@@ -107,6 +107,7 @@ A hook is optional: check only the ones the module takes part in, and that it do
 - **Staff's tools on the site's pages:** an entry in `site.tools` names its `permission`, and every route its part reads asks for the same one. It's an overlay: it takes no room on the page, marks what it draws so it never picks or counts itself, sits under the kit's notes (`z-index` below 1000), leaves the page's own keys alone while it's shut, and draws nothing when its read answers 403 (decision 0160).
 - **A file it makes:** a module with `routes.files` in module.json has `server_copy.py`'s `MADE_FILES`, a `server_copy.Files`, and neither without the other. `file` answers for anyone, so it holds only what the public may see, read as its pages read it (`lifecycle.visible`), and is the same, byte for byte, until something in it changes, or no reader ever gets a 304. It answers None for what isn't there and lets a database error through. `alternates` is asked for every public page, so it reads next to nothing. A page that only carries a thing's words says so with `Page.text`, so a feed has them whole (decision 0161).
 - **A rehearsal:** a module with a public form, a sign-up or something to buy has `rehearsals.py`'s `REHEARSALS`, a tuple of `rehearsal.Rehearsal`, and each `run` calls the service its real route calls, never a copy of it. It raises `rehearsal.NotNow` when there's nothing to try and lets everything else through. Its tests try it against a real database and count every table it could touch before and after, and show that what a rollback can't undo was avoided or undone: an email sent at once, a file stored, a thing made at another company, a sequence's number (decision 0165).
+- **An error in a visitor's browser:** only a module that does something with each has `page_errors.py`'s `HEAR`, `async def (db, error: page_errors.PageError)`. It keeps a count, never a row each time, and treats `message` as anybody's words, since anybody can send one. No module sets `window.onerror` or sends errors itself: a part that may fail to draw is inside the kit's `ErrorBoundary` with its `where`, and the kernel does the rest (decision 0166).
 
 ## Report
 

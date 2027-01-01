@@ -76,5 +76,6 @@ The five tools that write answer with a plan first and write only when called ag
 | How every page looks on Google and when it's shared, and what's missing | `seo` | |
 | Links that go nowhere, pictures that won't load, videos and songs that stopped playing | `link-check` | |
 | Hearing that a site broke before a customer says so: its pages, forms and checkout, its certificate and domain | `site-watch`, on another site than the one it watches | |
+| What breaks in visitors' browsers: on which page, in which browser, and the line of code | `error-desk` | |
 
 Accounts are a cost: add member sign-up only when a picked module needs it.

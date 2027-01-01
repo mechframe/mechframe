@@ -517,6 +517,8 @@ _SEED = [
     "INSERT INTO site_watch_trouble (id, site_id, kind, key, says, why, began_at) VALUES "
     "(gen_random_uuid(), '00000000-0000-0000-0000-0000000000d2', 'page', '/a', 'It broke.', "
     "'down', now())",
+    "INSERT INTO error_desk_error (id, mark, saw, name, message, build, first_at, last_at) VALUES "
+    "(gen_random_uuid(), 'a mark', 'nothing', 'TypeError', 'It broke.', 'index.js', now(), now())",
 ]
 
 

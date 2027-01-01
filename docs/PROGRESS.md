@@ -9,8 +9,8 @@ Updated 2026-12-30, `main` at `f9de81f2`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 26 | 2 | 0 | 135 | 0 | 3 | █░░░░░░░░░ 15% (26 of 166) |
-| Everything | 84 | 2 | 1 | 136 | 0 | 5 | ███░░░░░░░ 36% (84 of 228) |
+| After v1.0 | 27 | 2 | 0 | 134 | 0 | 3 | █░░░░░░░░░ 16% (27 of 166) |
+| Everything | 85 | 2 | 1 | 135 | 0 | 5 | ███░░░░░░░ 37% (85 of 228) |
 
 ## MechFrame v1.0
 
@@ -172,7 +172,7 @@ The beat store and the apparel designer.
 | Step 7: print on demand, the apparel designer | To do |  |  |  |
 | pages: VybeSite's builder, its sections, designs and layout | To do |  |  | the owner, 2026-11-21: ported after the Markdown pages (dev plans/contracts/pages.md) |
 
-### Care: keep live sites safe · 5 of 7 done
+### Care: keep live sites safe · 6 of 7 done
 
 docs/plans/module-roadmap.md
 
@@ -184,7 +184,7 @@ docs/plans/module-roadmap.md
 | snag-list | Done | [#379](https://github.com/mechframe/mechframe/pull/379) | [0160](decisions/0160-tools-over-the-page.md) | Rated a must by the owner, 2026-12-30, and picked to be built next on 2026-12-31 (dev plans/contracts/snag-list.md): staff press what's wrong on the live page and say why, the spot and the screen are kept, and what's fixed is looked at once more before it's done. With it, the slot site.tools. On no site yet |
 | site-watch | Done | [#384](https://github.com/mechframe/mechframe/pull/384) | [0165](decisions/0165-site-watch.md) | Rated Must by the owner, 2026-12-30, and picked to be built next, 2027-01-01 (dev plans/contracts/site-watch.md): run on one site, it opens another's pages every five minutes, tries its forms and checkout each hour with nothing kept, and emails when something breaks, and when a certificate or a domain is about to run out. With it, hook 18, a form tried for real with nothing kept, filled by contact, campaigns and shop. On no site yet |
 | test-copy | To do |  |  |  |
-| error-desk | To do |  |  |  |
+| error-desk | Done |  | [0166](decisions/0166-error-desk.md) | Rated by the owner, 2026-12-30, and picked to be built next, 2027-01-01 (dev plans/contracts/error-desk.md): what breaks in a visitor's browser, one row an error however often, with its page, its browser and its line of code, and nothing that says who. With it, hook 20, and a new site's build makes source maps that are never served. On no site yet |
 
 ### Kit: the parts modules share · 4 of 16 done
 

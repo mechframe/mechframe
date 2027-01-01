@@ -107,6 +107,7 @@ from kernel import (
     moderation,
     notifications,
     openapi,
+    page_errors,
     privacy,
     proof,
     recovery,
@@ -179,6 +180,7 @@ from kernel.security import (
     public_origin,
 )
 from kernel.settings import settings
+from kernel.source_maps import WebBuild
 from kernel.version import __version__
 from kernel.worker import Worker
 
@@ -255,6 +257,8 @@ class Assembled:
     public: server_copy.Routes
     #: What the modules' visitors do that can be tried (kernel.rehearsal), by key.
     rehearsals: Mapping[str, tuple[str, rehearsal.Rehearsal]]
+    #: Who hears of the errors visitors' browsers hit (kernel.page_errors), by module.
+    hearers: tuple[tuple[str, page_errors.Hearer], ...]
 
     def database(self) -> Database:
         return Database(
@@ -323,6 +327,7 @@ def assemble(
         settling = recovery.build(installed)
         provers = proof.build(installed)
         rehearsals = rehearsal.build(installed)
+        hearers = page_errors.build(installed)
         skips = email.build_skips(installed)
         watches = email.build_watches(installed)
         checks = email.build_checks(installed, kinds)
@@ -419,7 +424,7 @@ def assemble(
     for module in installed:
         if module.settings is not None:
             settings.register(module.id, module.settings, own_route=module.own_route)
-    return Assembled(config, installed, registry, checked, declared, public, rehearsals)
+    return Assembled(config, installed, registry, checked, declared, public, rehearsals, hearers)
 
 
 #: The most a module's route may take (decision 0054): media's uploads ask for 16 MB.
@@ -642,6 +647,9 @@ def create_app(
             )
     # Last: the kernel's files, then every other address (kernel.shell).
     shell.install(app, built.public, app_shell)
+    app.state.page_errors = page_errors.Desk(
+        built.hearers, WebBuild.of(app_shell.root, app_shell.text)
+    )
 
     # Starlette runs the last added outermost.
     app.add_middleware(UnexpectedErrors)

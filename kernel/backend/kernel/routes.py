@@ -5,7 +5,8 @@ moderation: reports, the queue, actions, time-outs and the moderators' log
 (decision 0039); and the terms of the vocabularies modules declare, with
 staff's changes to them (decision 0052, hook 2); site search (hook 3);
 the site's consent categories (hook 6); the modules' setup steps
-(hook 8); and what its visitors do, tried with nothing kept (hook 18)."""
+(hook 8); what its visitors do, tried with nothing kept (hook 18); and the
+errors their browsers hit (hook 20)."""
 
 from __future__ import annotations
 
@@ -51,6 +52,7 @@ from kernel.auth.models import Role, User, UserRole
 from kernel.db import get_db
 from kernel.errors import Problem
 from kernel.models import AuditEvent
+from kernel.page_errors import PageReport
 from kernel.ratelimit import rate_limit
 from kernel.rehearsal import Busy
 from kernel.version import __version__
@@ -404,6 +406,30 @@ async def rehearse(request: Request, key: str) -> dict[str, Any]:
         "worked": found.worked,
         "at": found.at.isoformat(),
     }
+
+
+@router.post(
+    "/page-errors",
+    dependencies=[Depends(public), Depends(rate_limit("20/10m"))],
+    status_code=204,
+)
+async def page_error(
+    request: Request, report: PageReport, db: AsyncSession = Depends(get_db)
+) -> None:
+    """An error a visitor's browser hit on one of the site's pages, for the modules that
+    listen (`kernel.page_errors`, hook 20): 204, whatever came of it."""
+    state = request.app.state
+    if not state.page_errors.hearers:
+        return
+    heard = await state.page_errors.take(
+        db,
+        report,
+        agent=request.headers.get("user-agent", ""),
+        routes=state.public_routes,
+        on=await state.modules.on(db),
+    )
+    if heard:
+        await db.commit()
 
 
 @router.get("/site", dependencies=[Depends(public)], response_model=Site)

@@ -5,6 +5,8 @@
  */
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
+import { pageErrored } from "../app/pageErrors";
+
 type Props = {
   children: ReactNode;
   /** What failed, for the console: "blog's part of site.footer". */
@@ -26,6 +28,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   override componentDidCatch(error: unknown, info: ErrorInfo): void {
     console.error(`${this.props.where} failed to show.`, error, info.componentStack);
+    pageErrored(error, "part", this.props.where);
   }
 
   retry = (): void => {

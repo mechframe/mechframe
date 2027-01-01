@@ -28,7 +28,13 @@ export default defineConfig({
   // font's smaller subsets are (VM Website's first deploy, 2026-11-22; e2e
   // "every page loads with no console error once its fonts are in"). Other
   // small files keep Vite's default.
-  build: { assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/i.test(file) ? false : undefined) },
+  build: {
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/i.test(file) ? false : undefined),
+    // Source maps beside the built files, named in none of them: where in this folder a
+    // visitor's error happened (the module error-desk). The server reads them, and never
+    // serves one.
+    sourcemap: "hidden",
+  },
   test: {
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
