@@ -24,7 +24,9 @@ A refund or a revocation ends both.
 decision 0153) the license stands and its files are closed: 409
 `licensing.held`, for the buyer; staff open them, to answer the bank. An
 exclusive's beat stays off the site. It opens again by itself when that's
-over; a bank can change its mind, so nothing is ended.
+over; a bank can change its mind, so nothing is ended. Once the bank has given
+the buyer the money, the same refusal says so (decision 0164), and the page
+that checks a license says what it says of one refunded.
 """
 
 from __future__ import annotations
@@ -96,6 +98,9 @@ ON_HOLD = (
 STAFF_ON_HOLD = (
     "The buyer's bank took this payment back, so its link isn't sent until that's settled."
 )
+#: The same once the bank has decided, and the money is the buyer's.
+LOST = "Your bank gave you this payment back, so this is closed. If that's a mistake, write to us."
+STAFF_LOST = "The buyer's bank gave them this payment back, so its link isn't sent."
 FORM = "licensing.request"
 USES = {
     "film": "A film",
@@ -572,6 +577,17 @@ async def held(db: AsyncSession, purpose: str) -> None:
     )
 
 
+async def _lost(db: AsyncSession, licenses: Sequence[License]) -> set[uuid.UUID]:
+    """The held licenses among these whose payment the bank gave to the buyer, by
+    id: a page says that, where it would say the bank has it still."""
+    waiting = {each.sale_id: each.id for each in licenses if each.held_at is not None}
+    if not waiting:
+        return set()
+    rows = await db.execute(select(Sale.id, Sale.checkout_id).where(Sale.id.in_(waiting)))
+    paid_by = {str(checkout): waiting[sale] for sale, checkout in rows.all()}
+    return {paid_by[each] for each in await payments.lost(db, list(paid_by))}
+
+
 async def _revoke(db: AsyncSession, found: License, *, by: uuid.UUID | None) -> None:
     """The license ended with its links. An exclusive's beat is off the site,
     `withdrawn`, for staff to list again."""
@@ -683,7 +699,9 @@ async def link(
             "licensing.revoked", 410, "This license was refunded or ended, so its files are closed."
         )
     if found.held_at is not None and not staff:
-        raise Problem("licensing.held", 409, ON_HOLD)
+        lost = bool(await _lost(db, [found]))
+        words = LOST if lost else ON_HOLD
+        raise Problem("licensing.held", 409, words, extra={"lost": lost})
     missing = Problem("licensing.file_not_found", 404, "This license doesn't come with that file.")
     if name not in held_files(found):
         raise missing
@@ -718,8 +736,12 @@ async def by_key(db: AsyncSession, key: str) -> License:
     return found
 
 
-def license_view(found: License) -> dict[str, Any]:
+async def license_view(db: AsyncSession, found: License) -> dict[str, Any]:
     """The license as its holder sees it."""
+    return _view(found, lost=bool(await _lost(db, [found])))
+
+
+def _view(found: License, *, lost: bool) -> dict[str, Any]:
     return {
         "id": str(found.id),
         "license_id": found.public_id,
@@ -729,12 +751,15 @@ def license_view(found: License) -> dict[str, Any]:
         "issued_at": found.issued_at.isoformat(),
         "status": found.status,
         "held": found.held_at is not None,
+        "lost": lost,
         "files": held_files(found) if found.status == "active" and found.held_at is None else [],
     }
 
 
 async def checked(db: AsyncSession, public_id: str) -> dict[str, Any]:
-    """What anyone may know of a license; one 404 for unknown and malformed."""
+    """What anyone may know of a license; one 404 for unknown and malformed. One
+    whose payment the bank gave back reads as one refunded: it gives no rights,
+    and how the money went is its buyer's business."""
     row = None
     if terms.LICENSE_ID.fullmatch(public_id):
         row = (
@@ -747,14 +772,16 @@ async def checked(db: AsyncSession, public_id: str) -> dict[str, Any]:
     if row is None:
         raise Problem("licensing.license_not_found", 404, "There's no license with that number.")
     found, live = row
+    lost = bool(await _lost(db, [found]))
+    ended = found.status == "revoked" or lost
     return {
         "license_id": found.public_id,
         "beat": found.work_title,
         "tier": found.terms["name"],
         "artist_name": found.artist_name,
         "issued_at": found.issued_at.isoformat(),
-        "status": found.status if live or found.status == "revoked" else "test",
-        "held": found.held_at is not None and found.status == "active",
+        "status": "revoked" if ended else "active" if live else "test",
+        "held": found.held_at is not None and not ended,
     }
 
 
@@ -798,8 +825,9 @@ async def mine(
     )
     page = rows[: service.PER_PAGE]
     more = len(rows) > service.PER_PAGE
+    lost = await _lost(db, page)
     return {
-        "items": [license_view(each) for each in page],
+        "items": [_view(each, lost=each.id in lost) for each in page],
         "next_cursor": service.cursor_of(page[-1].issued_at, page[-1].id) if more else None,
     }
 
@@ -807,7 +835,7 @@ async def mine(
 # --- licenses, the admin's -------------------------------------------------------------------------
 
 
-def _admin_view(found: License, sale: Sale) -> dict[str, Any]:
+def _admin_view(found: License, sale: Sale, *, lost: bool) -> dict[str, Any]:
     return {
         "id": str(found.id),
         "license_id": found.public_id,
@@ -822,6 +850,7 @@ def _admin_view(found: License, sale: Sale) -> dict[str, Any]:
         "email": found.email,
         "status": found.status,
         "held_at": service.when(found.held_at),
+        "lost": lost,
         "files": held_files(found) if found.status == "active" else [],
         "test": not sale.live,
         "hash": found.body_hash,
@@ -832,7 +861,7 @@ def _admin_view(found: License, sale: Sale) -> dict[str, Any]:
 
 async def admin_view(db: AsyncSession, found: License) -> dict[str, Any]:
     sale = await db.get_one(Sale, found.sale_id)
-    return _admin_view(found, sale)
+    return _admin_view(found, sale, lost=bool(await _lost(db, [found])))
 
 
 async def admin_list(db: AsyncSession, *, q: str | None, cursor: str | None) -> dict[str, Any]:
@@ -866,8 +895,9 @@ async def admin_list(db: AsyncSession, *, q: str | None, cursor: str | None) -> 
     ).all()
     page = rows[: service.ADMIN_PER_PAGE]
     more = len(rows) > service.ADMIN_PER_PAGE
+    lost = await _lost(db, [found for found, _ in page])
     return {
-        "items": [_admin_view(found, sale) for found, sale in page],
+        "items": [_admin_view(found, sale, lost=found.id in lost) for found, sale in page],
         "next_cursor": service.cursor_of(page[-1][0].issued_at, page[-1][0].id) if more else None,
     }
 
@@ -878,7 +908,9 @@ async def resend(db: AsyncSession, license_id: uuid.UUID, *, by: uuid.UUID) -> N
     if found.status != "active":
         raise Problem("licensing.revoked", 409, "This license was refunded or ended.")
     if found.held_at is not None:
-        raise Problem("licensing.held", 409, STAFF_ON_HOLD)
+        lost = bool(await _lost(db, [found]))
+        words = STAFF_LOST if lost else STAFF_ON_HOLD
+        raise Problem("licensing.held", 409, words, extra={"lost": lost})
     if not found.email:
         raise Problem("licensing.no_address", 409, "This license's buyer was erased.")
     key, found.key_hash = _new_key()

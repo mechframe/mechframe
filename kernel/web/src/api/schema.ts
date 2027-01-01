@@ -1297,7 +1297,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Who May Sign Up
+         * @description Who may make an account, for the sign-up page to read before it draws a form.
+         */
+        get: operations["who_may_sign_up_api_auth_sign_up_get"];
         put?: never;
         /** Sign Up */
         post: operations["sign_up_api_auth_sign_up_post"];
@@ -3881,6 +3885,17 @@ export interface components {
              * @default false
              */
             news: boolean;
+        };
+        /**
+         * SignUpMode
+         * @description Who may make an account here: anyone, people who were invited, or nobody.
+         */
+        SignUpMode: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "open" | "invite" | "closed";
         };
         /** SignedIn */
         SignedIn: {
@@ -7097,6 +7112,35 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    who_may_sign_up_api_auth_sign_up_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignUpMode"];
                 };
             };
             /** @description A problem (RFC 9457) */

@@ -215,7 +215,7 @@ export interface components {
             /** Serving */
             serving: string;
             /** Sources */
-            sources: components["schemas"]["PanelSource"][];
+            sources: components["schemas"]["PanelSourceDraft"][];
             /** Values */
             values: {
                 [key: string]: components["schemas"]["PanelValue"];
@@ -428,11 +428,8 @@ export interface components {
         };
         /** PanelSourceBody */
         PanelSourceBody: {
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "lab" | "label" | "database";
+            /** Kind */
+            kind?: ("lab" | "label" | "database") | null;
             /**
              * Name
              * @default
@@ -442,6 +439,22 @@ export interface components {
             url?: string | null;
             /** Date */
             date?: string | null;
+        };
+        /**
+         * PanelSourceDraft
+         * @description A source as the editor has it, which may not say its kind or its name yet.
+         */
+        PanelSourceDraft: {
+            /** Kind */
+            kind: ("lab" | "label" | "database") | null;
+            /** Words */
+            words: string | null;
+            /** Name */
+            name: string;
+            /** Url */
+            url: string | null;
+            /** Date */
+            date: string | null;
         };
         /**
          * PanelSummaries

@@ -386,6 +386,71 @@ async def test_a_license_the_bank_has_is_on_hold_until_its_won(browser: Browser)
     assert (await guest.http.get(f"{API}/licenses/{sold['license_id']}")).json()["held"] is False
 
 
+async def test_a_license_the_bank_gave_back_says_so_to_its_buyer_and_staff(
+    browser: Browser,
+) -> None:
+    """Decision 0164: closed as before. Whoever checks its number reads what they'd read
+    of one refunded: the rest is its buyer's business."""
+    await browser.ready()
+    beat = await browser.beat()
+    buyer, guest = browser.stranger(), browser.stranger()
+    person = await buyer.as_new()
+    begun = await buyer.start(beat["slug"], email=person.email)
+    await browser.pay(begun)
+    [sold] = await browser.licenses(beat["title"])
+    key = await browser.key(person.email)
+    dispute = await browser.dispute(begun)
+
+    async def read() -> list[Any]:
+        [mine] = (await buyer.http.get(f"{API}/mine")).json()["items"]
+        by_key = (await guest.http.get(f"{API}/keys/{key}")).json()
+        [listed] = await browser.licenses(beat["title"])
+        one = (await browser.http.get(f"{ADMIN}/licenses/{sold['id']}")).json()
+        checked = (await guest.http.get(f"{API}/licenses/{sold['license_id']}")).json()
+        assert "lost" not in checked
+        return [
+            {
+                (each["status"], each["held"], each["lost"], *each["files"])
+                for each in (mine, by_key)
+            },
+            {(each["status"], each["held_at"] is not None, each["lost"]) for each in (listed, one)},
+            (checked["status"], checked["held"]),
+        ]
+
+    async def refusals() -> list[tuple[int, str, bool, str]]:
+        found = [
+            await buyer.http.post(f"{API}/licenses/{sold['id']}/files/wav/link"),
+            await guest.http.post(f"{API}/keys/{key}/files/wav/link"),
+            await browser.http.post(f"{ADMIN}/licenses/{sold['id']}/resend"),
+        ]
+        said = [(each.status_code, each.json()) for each in found]
+        return [(status, body["code"], body["lost"], body["detail"][:28]) for status, body in said]
+
+    assert await read() == [
+        {("active", True, False)},
+        {("active", True, False)},
+        ("test", True),
+    ]
+    assert await refusals() == [
+        (409, "licensing.held", False, "Your bank is looking into th"),
+        (409, "licensing.held", False, "Your bank is looking into th"),
+        (409, "licensing.held", False, "The buyer's bank took this p"),
+    ]
+    await browser.bank_says(dispute, "lost")
+    assert await read() == [{("active", True, True)}, {("active", True, True)}, ("revoked", False)]
+    assert await refusals() == [
+        (409, "licensing.held", True, "Your bank gave you this paym"),
+        (409, "licensing.held", True, "Your bank gave you this paym"),
+        (409, "licensing.held", True, "The buyer's bank gave them t"),
+    ]
+    await browser.bank_says(dispute, "won")
+    assert await read() == [
+        {("active", False, False, "wav", "agreement")},
+        {("active", False, False)},
+        ("test", False),
+    ]
+
+
 async def test_a_dispute_heard_first_issues_the_license_on_hold(
     browser: Browser, database: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:

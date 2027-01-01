@@ -13,7 +13,7 @@ import { renderApp, testUser } from "@/kernel/testing";
 import { browser } from "../../web/api";
 import licensing from "../../web/module.web";
 import {
-  ON_HOLD,
+  LOST, ON_HOLD,
   blocksOf,
   dayOf,
   drawnLineOf,
@@ -669,6 +669,7 @@ describe("a buyer's licenses", () => {
     issued_at: "2026-12-28T12:00:00+00:00",
     status: "active",
     held: false,
+    lost: false,
     files: ["wav", "agreement"],
     ...overrides,
   });
@@ -702,6 +703,32 @@ describe("a buyer's licenses", () => {
     expect(within(list).getByText(ON_HOLD)).toBeInTheDocument();
     expect(within(list).queryByText("Refunded or ended")).not.toBeInTheDocument();
     expect(within(list).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  // Decision 0164: the bank has decided, so "is looking into" would be false.
+  it("say one is closed once the bank gave its buyer the money back", async () => {
+    open("/account", { "GET /api/licensing/mine": ok({ items: [mine({ held: true, lost: true, files: [] })], next_cursor: null }) }, testUser());
+    const list = await screen.findByRole("list", { name: "Your licenses" }, { timeout: 10_000 });
+    expect(within(list).getByText(LOST)).toBeInTheDocument();
+    expect(within(list).queryByText(ON_HOLD)).not.toBeInTheDocument();
+    expect(within(list).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("say so when the bank decided after the page was read", async () => {
+    const person = userEvent.setup();
+    const refused = problem(409, "licensing.held", "Closed.");
+    open(
+      "/account",
+      {
+        "GET /api/licensing/mine": ok({ items: [mine()], next_cursor: null }),
+        [`POST /api/licensing/licenses/${L}/files/wav/link`]: { ...refused, body: { ...(refused.body as object), lost: true } },
+      },
+      testUser(),
+    );
+    const list = await screen.findByRole("list", { name: "Your licenses" }, { timeout: 10_000 });
+    await person.click(within(list).getByRole("button", { name: /Download WAV/ }));
+    expect(await screen.findByText(LOST)).toBeInTheDocument();
+    expect(went).toEqual([]);
   });
 
   it("say so when the bank asked after the page was read", async () => {

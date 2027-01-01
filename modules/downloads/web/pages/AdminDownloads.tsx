@@ -135,8 +135,9 @@ function Actions({ grant, actions, onRevoke }: { grant: AdminGrant; actions: Gra
   return (
     <span className="mf-downloads-actions">
       {grant.held ? (
-        // Its buyer's bank has the payment (decision 0153): nothing is sent until that's settled.
-        <Pill tone="warning">On hold</Pill>
+        // Its buyer's bank has the payment (decision 0153): nothing is sent until that's settled,
+        // nor once the bank has given them the money, which shop's Orders says in the same words.
+        <Pill tone={grant.lost ? "neutral" : "warning"}>{grant.lost ? "Chargeback lost" : "On hold"}</Pill>
       ) : grant.uses_left <= 0 ? (
         <Button disabled={busy} onClick={() => void actions.allowMore(grant)}>
           Allow more

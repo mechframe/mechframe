@@ -4,11 +4,11 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 
-import { AdminPage, Button, Card, EmptyState, LoadError, Pill, SearchBox, Table, when, type Column } from "@/kernel";
+import { AdminPage, Button, Card, EmptyState, LoadError, SearchBox, Table, when, type Column } from "@/kernel";
 
 import { LICENSE, LICENSES, LICENSES_PAGE, money, type License } from "../admin";
 import { api, useApiQuery } from "../api";
-import { LicensePanel } from "../components/LicensePanel";
+import { LicensePanel, LicenseState } from "../components/LicensePanel";
 import "../licensing.css";
 
 export default function LicensesAdmin() {
@@ -76,11 +76,7 @@ export default function LicensesAdmin() {
       align: "end",
       cell: (row) => (
         <span className="mf-licensing-status">
-          {row.status === "active" && row.held_at !== null ? (
-            <Pill tone="warning">On hold</Pill>
-          ) : (
-            <Pill tone={row.status === "active" ? "success" : "neutral"}>{row.status === "active" ? "Active" : "Ended"}</Pill>
-          )}
+          <LicenseState license={row} />
         </span>
       ),
     },

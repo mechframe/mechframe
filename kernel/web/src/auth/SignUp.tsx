@@ -8,6 +8,11 @@
  * An outside provider's button is over the form (KS1, decision 0111): its sign-in
  * makes the account itself, with the provider's name for the person.
  *
+ * While the site takes no new accounts, or only invited people's, the page says
+ * so and draws no form and no provider's button, since each would be refused
+ * (decision 0164). When it can't read which, it draws the form: the server still
+ * decides.
+ *
  * Decision 0104: under the password, the news box of the module that keeps the
  * site's list (`auth.sign_up`), never ticked for them. "Send it again" posts the
  * same form again, which the server answers with a new link while the account
@@ -18,13 +23,13 @@ import { useState, type SubmitEvent } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 
 import { NAME_MAX, NAME_REFUSED } from "../account/name";
-import { ApiProblem, api } from "../api/client";
+import { ApiProblem, api, useApiQuery } from "../api/client";
 import { useKernelSetup } from "../app/context";
 import { useTitle } from "../app/pages/KernelPages";
 import { Seo } from "../seo/Seo";
 import { useSession } from "../session/session";
 import { SignUpParts } from "../slots/SignUpParts";
-import { Button } from "../ui/Button";
+import { Button, LinkButton } from "../ui/Button";
 import { Field, Input } from "../ui/Field";
 import { useToast } from "../ui/Toast";
 import { AuthPanel, FormError, Or } from "./AuthFrame";
@@ -35,6 +40,13 @@ import { said } from "./words";
 export const PASSWORD_HINT = "At least 12 characters. A few random words work well; no rules about symbols.";
 /** The form's heading and lead, unless the site gives its own (`defineSite`'s `signIn.signUp`, decision 0103). */
 const WORDS = { title: "Create an account", lead: "It's free, and one account works everywhere on this site." };
+const CLOSED = "This site isn't taking new accounts right now.";
+const INVITE = "This site is invite-only. If you were invited, open the link in that email.";
+/** What the page says in the form's place, by the site's sign-up mode. */
+const NO_FORM = {
+  closed: { title: "Sign-ups are closed", lead: `${CLOSED} If you have an account, you can still sign in.` },
+  invite: { title: "Sign-ups are by invitation", lead: INVITE },
+} as const;
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
 
 type Form = { email: string; password: string; news: boolean; name?: string };
@@ -45,6 +57,7 @@ export default function SignUp() {
   const [params] = useSearchParams();
   const toast = useToast();
   const { ready, providers } = useProviders();
+  const site = useApiQuery("get", "/api/auth/sign-up", undefined, { retry: false });
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -60,7 +73,20 @@ export default function SignUp() {
   const back = params.get("next") ? `/sign-in?next=${encodeURIComponent(params.get("next") ?? "")}` : "/sign-in";
 
   if (session.status === "signed-in" && !sent) return <Navigate to={next} replace />;
-  if (!ready) return <Seo title={title} noindex />;
+  if (!ready || site.isPending) return <Seo title={title} noindex />;
+  const mode = site.data?.mode ?? "open";
+  if (mode !== "open" && !sent) {
+    return (
+      <>
+        <Seo title={title} noindex />
+        <AuthPanel title={NO_FORM[mode].title} lead={NO_FORM[mode].lead}>
+          <LinkButton variant="primary" size="large" to={back}>
+            Sign in
+          </LinkButton>
+        </AuthPanel>
+      </>
+    );
+  }
 
   /** Posts the form; null once it's taken, else what was refused. */
   const post = async (form: Form): Promise<ApiProblem | null> => {
@@ -79,8 +105,8 @@ export default function SignUp() {
   const refused = (problem: ApiProblem) => {
     setError(
       said(problem, {
-        "auth.sign_up_closed": "This site isn't taking new accounts right now.",
-        "auth.invite_required": "This site is invite-only. If you were invited, open the link in that email.",
+        "auth.sign_up_closed": CLOSED,
+        "auth.invite_required": INVITE,
       }),
     );
   };

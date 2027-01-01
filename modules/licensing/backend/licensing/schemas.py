@@ -264,7 +264,8 @@ class LicenseCheck(Answer):
     tier: str
     artist_name: str | None
     issued_at: When
-    #: `test` for one paid with a test card.
+    #: `test` for one paid with a test card, `revoked` for one that gives no rights
+    #: any more: refunded, ended, or its payment given back by the buyer's bank.
     status: Literal["active", "revoked", "test"]
     #: The buyer's bank is looking into the payment: it gives no rights meanwhile.
     held: bool
@@ -278,8 +279,11 @@ class MyLicense(Answer):
     exclusive: bool
     issued_at: When
     status: Literal["active", "revoked"]
-    #: The buyer's bank is looking into the payment: it gives no files meanwhile.
+    #: The buyer's bank has the payment: it gives no files. While `lost` is false
+    #: it waits for the bank to decide.
     held: bool
+    #: It's held, and the bank gave the buyer the money back: nothing is waited for.
+    lost: bool
     #: What it opens: nothing once it's ended, or while it's held.
     files: list[Held]
 
@@ -445,6 +449,8 @@ class AdminLicense(Answer):
     status: Literal["active", "revoked"]
     #: Since when the buyer's bank has had the payment back; null when it hasn't.
     held_at: When | None
+    #: It's held, and the bank decided: the money is the buyer's.
+    lost: bool
     #: What it opens; nothing once it's ended. Staff open them while it's held.
     files: list[Held]
     test: bool

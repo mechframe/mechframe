@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.11
+
+- Fixed: on a phone, the dots a channel is dragged by, on Admin › Community, are 44px wide to a finger, as 0.4.9 said they were. They were 30px. Nothing looks different: the room is the gap beside them and the first 4px of the name.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: in a browser at 390px, in both themes, with Move up and Move down shown and not, seen failing first.
+
 ## 0.4.10
 
 - Fixed: on a phone, the dots a channel is dragged by, on Admin › Community, stand 14px in from the edge of the list, as they do on a computer. The kit draws a phone's dots 4px over the gap on each side, so they stood 10px in and the names 32px, where they're 40px on a computer.

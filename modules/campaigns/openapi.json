@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Newsletter",
-    "version": "0.1.11"
+    "version": "0.1.12"
   },
   "paths": {
     "/api/campaigns/signup": {

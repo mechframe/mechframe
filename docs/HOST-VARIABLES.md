@@ -255,7 +255,7 @@ No host variables of its own.
 
 **From the kernel:** Covers come from media, so storage too; Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.
 
-### `campaigns` 0.1.11 (experimental)
+### `campaigns` 0.1.12 (experimental)
 
 The site's newsletter: sign-ups confirmed by email, emails sent with one-click unsubscribe, bounces set aside.
 
@@ -300,7 +300,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `max_links` | int | `2` | Links one comment may hold; past it, it's held as spam |
 | `badges` | json | `["artist"]` | The roles, by key, whose name shows beside a commenter's as a badge |
 
-### `community` 0.4.10 (stable)
+### `community` 0.4.11 (stable)
 
 Live channels where members talk, reply in threads and mention each other, and direct messages between members
 
@@ -368,7 +368,7 @@ A code printed on a CD, a tag or a card: whoever has it gets the files, with no 
 
 No host variables of its own.
 
-### `downloads` 0.1.16 (experimental)
+### `downloads` 0.1.17 (experimental)
 
 Private files bought through shop or granted, downloaded by short signed links, a few times each.
 
@@ -442,7 +442,7 @@ Set in the site's admin on Hours, not on the host (Admin → Settings can't save
 | `place` | json | a list (see the module's MODULE.md) | What kind of place it is, its address and its phone number; changed on Hours alone |
 | `holidays` | bool | `true` | Whether US holidays are asked about; changed on Hours alone |
 
-### `licensing` 0.1.7 (experimental)
+### `licensing` 0.1.8 (experimental)
 
 Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.
 
@@ -480,7 +480,7 @@ No host variables of its own.
 
 **From the kernel:** Uploads need storage with its public pair, `STORAGE_PUBLIC_BUCKET` and `STORAGE_PUBLIC_URL`; until they're set, uploads answer 503 `media.storage_off`.
 
-### `nutrition-facts` 0.1.3 (experimental)
+### `nutrition-facts` 0.1.4 (experimental)
 
 What's in one serving, in the US label's format: typed in, rounded for visitors, each source and estimate marked.
 
@@ -602,7 +602,7 @@ Set in the site's admin on SEO, not on the host (Admin → Settings can't save t
 | `make_pictures` | bool | `false` | Make a share picture for every page that has none; changed on SEO alone |
 | `colours` | json | a list (see the module's MODULE.md) | The colours those pictures are drawn in, read from the site's theme when the switch is turned on |
 
-### `shop` 0.1.18 (experimental)
+### `shop` 0.1.19 (experimental)
 
 Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.
 

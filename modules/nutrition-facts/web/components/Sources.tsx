@@ -1,5 +1,6 @@
 // Where the numbers came from, one source or two: its kind, its name, and its
-// link and day if it has them.
+// link and day if it has them. A new one's kind is for the person to pick: one
+// picked for them could go on the site as "A lab's analysis" for numbers no lab saw.
 import { Button, DatePicker, Field, Input, Select } from "@/kernel";
 
 import type { SourceKind } from "../api";
@@ -13,7 +14,7 @@ export type SourcesProps = {
   onChange: (sources: SourceForm[]) => void;
 };
 
-const NEW: SourceForm = { kind: "lab", name: "", url: "", date: "" };
+const NEW: SourceForm = { kind: "", name: "", url: "", date: "" };
 
 export function Sources({ sources, error, edits, onChange }: SourcesProps) {
   function set(index: number, change: Partial<SourceForm>) {
@@ -31,9 +32,10 @@ export function Sources({ sources, error, edits, onChange }: SourcesProps) {
               <Select
                 value={source.kind}
                 onChange={(event) => {
-                  set(index, { kind: event.target.value as SourceKind });
+                  set(index, { kind: event.target.value as SourceKind | "" });
                 }}
               >
+                <option value="">Choose one</option>
                 {Object.entries(KINDS).map(([kind, words]) => (
                   <option key={kind} value={kind}>
                     {words}

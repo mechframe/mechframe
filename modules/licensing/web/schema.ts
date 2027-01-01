@@ -785,6 +785,8 @@ export interface components {
             status: "active" | "revoked";
             /** Held At */
             held_at: string | null;
+            /** Lost */
+            lost: boolean;
             /** Files */
             files: ("wav" | "stems" | "mp3" | "agreement")[];
             /** Test */
@@ -1205,6 +1207,8 @@ export interface components {
             status: "active" | "revoked";
             /** Held */
             held: boolean;
+            /** Lost */
+            lost: boolean;
             /** Files */
             files: ("wav" | "stems" | "mp3" | "agreement")[];
         };

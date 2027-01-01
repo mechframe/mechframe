@@ -3,5 +3,5 @@
 // the account's downloads, a file's link, and an emailed key's page, so a site draws
 // its own Account › Downloads and key page (`dev plans/contracts/marketplace.md` §2 C).
 export { useDownloadLink, useKey, useMyDownloads } from "./reads";
-export { ON_HOLD, described, follow, kindAndSize, size, usesLeft } from "./api";
+export { LOST, ON_HOLD, closedWords, described, follow, kindAndSize, size, usesLeft } from "./api";
 export type { DownloadLink, KeyView, MyDownload, MyDownloads } from "./api";

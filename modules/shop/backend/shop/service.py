@@ -1836,7 +1836,9 @@ async def refunded(db: AsyncSession, checkout_id: str, purpose: str, *, full: bo
 async def held(db: AsyncSession, checkout_id: str, purpose: str) -> None:
     """The buyer's bank took the payment back, or that's over: the order held or
     let go, as payments says it stands now, so notices heard late or out of order
-    end the same (decision 0153). Its stock stays taken: a lost one that never
+    end the same (decision 0153). One held still is said again, since the bank may
+    have decided: what it delivered is closed either way, and only `lost` tells
+    them apart (decision 0164). Its stock stays taken: a lost one that never
     shipped is put back by hand."""
     order_id = _order_id(purpose)
     if order_id is None:
@@ -1845,13 +1847,17 @@ async def held(db: AsyncSession, checkout_id: str, purpose: str) -> None:
     if order is None:
         return
     holding = await payments.held(db, checkout_id)
-    if holding is (order.held_at is not None):
+    was = order.held_at is not None
+    if not holding and not was:
         return
     if order.status in ("pending", "expired") and not await _settle(db, order):
         return
+    lost = holding and bool(await payments.lost(db, [checkout_id]))
+    await events.emit(db, "shop.order.held", OrderHeld(order_id=order.id, held=holding, lost=lost))
+    if holding is was:
+        return
     order.held_at = clock.now() if holding else None
     await db.flush()
-    await events.emit(db, "shop.order.held", OrderHeld(order_id=order.id, held=holding))
     audit.record(
         db,
         "shop.order.held" if holding else "shop.order.let_go",
@@ -1874,7 +1880,7 @@ def _line_shown(line: OrderLine) -> dict[str, Any]:
     }
 
 
-def order_shown(order: Order, lines: Sequence[OrderLine]) -> dict[str, Any]:
+def order_shown(order: Order, lines: Sequence[OrderLine], *, lost: bool) -> dict[str, Any]:
     return {
         "id": str(order.id),
         "number": order.number,
@@ -1888,6 +1894,7 @@ def order_shown(order: Order, lines: Sequence[OrderLine]) -> dict[str, Any]:
         "lines": [_line_shown(line) for line in lines],
         "tracking": order.tracking,
         "held": order.held_at is not None,
+        "lost": lost,
         "created_at": order.created_at.isoformat(),
         "paid_at": _when(order.paid_at),
         "shipped_at": _when(order.shipped_at),
@@ -1902,7 +1909,8 @@ async def by_key(db: AsyncSession, key: str) -> dict[str, Any]:
         order = await db.scalar(select(Order).join(OrderKey).where(OrderKey.key_hash == hashed))
     if order is None or order.status == "expired":
         raise Problem("shop.order_not_found", 404, "There's no such order.")
-    return order_shown(order, (await lines_of(db, [order.id]))[order.id])
+    lines = (await lines_of(db, [order.id]))[order.id]
+    return order_shown(order, lines, lost=order.id in await _lost(db, [order]))
 
 
 async def mine(db: AsyncSession, user_id: uuid.UUID, cursor: str | None) -> dict[str, Any]:
@@ -1922,8 +1930,9 @@ async def mine(db: AsyncSession, user_id: uuid.UUID, cursor: str | None) -> dict
     )
     page = rows[:ADMIN_PER_PAGE]
     lines = await lines_of(db, [row.id for row in page])
+    lost = await _lost(db, page)
     return {
-        "items": [order_shown(row, lines[row.id]) for row in page],
+        "items": [order_shown(row, lines[row.id], lost=row.id in lost) for row in page],
         "next_cursor": (
             _cursor_of(page[-1].created_at, page[-1].id) if len(rows) > len(page) else None
         ),
@@ -2013,7 +2022,8 @@ async def oldest_to_ship(db: AsyncSession) -> dict[str, Any] | None:
 
 async def _lost(db: AsyncSession, orders: Sequence[Order]) -> set[uuid.UUID]:
     """The held orders among these whose payment the bank gave to the buyer, by
-    id: Orders says that, where it would say the bank has it still."""
+    id: Orders and the buyer's own pages say that, where they would say the bank
+    has it still."""
     held = {str(order.checkout_id): order.id for order in orders if order.held_at is not None}
     return {held[each] for each in await payments.lost(db, list(held))}
 

@@ -20,6 +20,13 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
   );
 }
 
+/** How a license stands, the same in the list and here. Orders says a lost one in the same words. */
+export function LicenseState({ license }: { license: Pick<License, "status" | "held_at" | "lost"> }) {
+  if (license.status !== "active") return <Pill tone="neutral">Ended</Pill>;
+  if (license.held_at === null) return <Pill tone="success">Active</Pill>;
+  return license.lost ? <Pill tone="neutral">Chargeback lost</Pill> : <Pill tone="warning">On hold</Pill>;
+}
+
 export function LicensePanel({ license }: { license: License }) {
   const id = useId();
   const session = useSession();
@@ -65,7 +72,7 @@ export function LicensePanel({ license }: { license: License }) {
         <span className="mf-licensing-quiet mf-licensing-id">{license.license_id}</span>
       </div>
       <div className="mf-licensing-row">
-        <Pill tone={held ? "warning" : active ? "success" : "neutral"}>{held ? "On hold" : active ? "Active" : "Ended"}</Pill>
+        <LicenseState license={license} />
         {license.exclusive ? <Pill tone="info">Exclusive</Pill> : null}
         {license.test ? <Pill tone="warning">Test mode</Pill> : null}
       </div>
@@ -79,7 +86,14 @@ export function LicensePanel({ license }: { license: License }) {
       </dl>
       {held ? (
         <p className="mf-licensing-hint" role="status">
-          The buyer&rsquo;s bank took this payment back while it looks into it, so its files are closed to them. They open again by themselves if the bank decides for you.
+          {license.lost ? (
+            <>
+              The buyer&rsquo;s bank gave them this payment back, so its files stay closed to them.
+              {license.exclusive ? " End the license if you want to sell the beat again." : null}
+            </>
+          ) : (
+            <>The buyer&rsquo;s bank took this payment back while it looks into it, so its files are closed to them. They open again by themselves if the bank decides for you.</>
+          )}
         </p>
       ) : null}
       {license.files.length > 0 ? (

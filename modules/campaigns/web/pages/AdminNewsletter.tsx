@@ -4,7 +4,7 @@
 // Emails, Subscribers and Set aside with the board's columns and pills. The tabs of
 // people show to those who hold `campaigns.subscriber.manage`.
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
 import {
@@ -164,38 +164,68 @@ function Emails() {
 }
 
 type Asking = { kind: "remove" | "set-aside"; row: Subscriber } | null;
+type Why = "bounced" | "unsubscribed";
+
+type SetAsideDialogProps = { email: string; busy: boolean; onClose: () => void; onSetAside: (why: Why, detail: string) => void };
+
+/** Why an address is set aside, and a note. No reason is picked for them: it stays on the record, and there's no undoing it. */
+function SetAsideDialog({ email, busy, onClose, onSetAside }: SetAsideDialogProps) {
+  const [why, setWhy] = useState<Why | "">("");
+  const [detail, setDetail] = useState("");
+  const [asked, setAsked] = useState(false);
+  const choice = useRef<HTMLSelectElement>(null);
+  return (
+    <Dialog title={`Set ${email} aside?`} onClose={onClose}>
+      <p className="mf-dialog-lead">The address won&rsquo;t be emailed again. There&rsquo;s no undoing it.</p>
+      <Field label="Why" error={asked && !why ? "Choose why first." : undefined}>
+        <Select ref={choice} value={why} onChange={(event) => { setWhy(event.target.value as Why | ""); }}>
+          <option value="">Choose one</option>
+          <option value="bounced">It bounced</option>
+          <option value="unsubscribed">They asked to stop</option>
+        </Select>
+      </Field>
+      <Field label="Note" hint="Optional: what happened, for whoever reads the list later.">
+        <Input value={detail} maxLength={300} onChange={(event) => { setDetail(event.target.value); }} />
+      </Field>
+      <div className="mf-dialog-actions">
+        <Button onClick={onClose}>Cancel</Button>
+        <Button
+          variant="primary"
+          disabled={busy}
+          onClick={() => {
+            if (why) onSetAside(why, detail);
+            else {
+              setAsked(true);
+              choice.current?.focus();
+            }
+          }}
+        >
+          Set it aside
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
 
 function Subscribers() {
   const list = useList("subscribers", subscribersPage);
   const queryClient = useQueryClient();
   const toast = useToast();
   const [asking, setAsking] = useState<Asking>(null);
-  const [why, setWhy] = useState<"bounced" | "unsubscribed">("bounced");
-  const [detail, setDetail] = useState("");
   const [busy, setBusy] = useState(false);
 
   const done = async (said: string) => {
     setAsking(null);
-    setDetail("");
     await queryClient.invalidateQueries({ queryKey: LISTS });
     toast({ tone: "success", text: said });
   };
 
-  const act = async () => {
-    if (!asking) return;
+  /** Sends one of the two, and says it's done; what they typed stays when it didn't go through. */
+  const act = async (send: () => Promise<unknown>, said: string) => {
     setBusy(true);
     try {
-      const path = { params: { path: { subscriber_id: asking.row.id } } };
-      if (asking.kind === "remove") {
-        await api.DELETE("/api/campaigns/admin/subscribers/{subscriber_id}", path);
-        await done(`${asking.row.email} is removed and won't be emailed again.`);
-      } else {
-        await api.POST("/api/campaigns/admin/subscribers/{subscriber_id}/set-aside", {
-          ...path,
-          body: { why, detail: detail.trim() || null },
-        });
-        await done(`${asking.row.email} is set aside.`);
-      }
+      await send();
+      await done(said);
     } catch {
       toast({ tone: "danger", text: "That didn't go through. Try again." });
     } finally {
@@ -252,31 +282,37 @@ function Subscribers() {
           <p className="mf-dialog-lead">For a person who asks to be forgotten. Their details go, and their address stays set aside so it&rsquo;s never emailed again.</p>
           <div className="mf-dialog-actions">
             <Button onClick={() => { setAsking(null); }}>Keep them</Button>
-            <Button variant="primary" disabled={busy} onClick={() => void act()}>
+            <Button
+              variant="primary"
+              disabled={busy}
+              onClick={() =>
+                void act(
+                  () => api.DELETE("/api/campaigns/admin/subscribers/{subscriber_id}", { params: { path: { subscriber_id: asking.row.id } } }),
+                  `${asking.row.email} is removed and won't be emailed again.`,
+                )
+              }
+            >
               Remove them
             </Button>
           </div>
         </Dialog>
       ) : null}
       {asking?.kind === "set-aside" ? (
-        <Dialog title={`Set ${asking.row.email} aside?`} onClose={() => { setAsking(null); }}>
-          <p className="mf-dialog-lead">The address won&rsquo;t be emailed again. There&rsquo;s no undoing it.</p>
-          <Field label="Why">
-            <Select value={why} onChange={(event) => { setWhy(event.target.value === "unsubscribed" ? "unsubscribed" : "bounced"); }}>
-              <option value="bounced">It bounced</option>
-              <option value="unsubscribed">They asked to stop</option>
-            </Select>
-          </Field>
-          <Field label="Note" hint="Optional: what happened, for whoever reads the list later.">
-            <Input value={detail} maxLength={300} onChange={(event) => { setDetail(event.target.value); }} />
-          </Field>
-          <div className="mf-dialog-actions">
-            <Button onClick={() => { setAsking(null); }}>Cancel</Button>
-            <Button variant="primary" disabled={busy} onClick={() => void act()}>
-              Set it aside
-            </Button>
-          </div>
-        </Dialog>
+        <SetAsideDialog
+          email={asking.row.email}
+          busy={busy}
+          onClose={() => { setAsking(null); }}
+          onSetAside={(why, detail) =>
+            void act(
+              () =>
+                api.POST("/api/campaigns/admin/subscribers/{subscriber_id}/set-aside", {
+                  params: { path: { subscriber_id: asking.row.id } },
+                  body: { why, detail: detail.trim() || null },
+                }),
+              `${asking.row.email} is set aside.`,
+            )
+          }
+        />
       ) : null}
     </div>
   );

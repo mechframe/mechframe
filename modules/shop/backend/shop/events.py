@@ -8,9 +8,11 @@
   each line's `delivers` the things it was sold with;
 - `shop.order.refunded` v1 `{order_id, line_ids}`: the whole order was refunded,
   so what its lines delivered stops;
-- `shop.order.held` v1 `{order_id, held}`: the buyer's bank took the payment
-  back, so what its lines delivered waits, or that's over and it opens again
-  (decision 0153). The newest by its event's `emitted_at` stands.
+- `shop.order.held` v2 `{order_id, held, lost}`: the buyer's bank took the
+  payment back, so what its lines delivered waits, or that's over and it opens
+  again (decision 0153). `lost` is for a page's words: it's held still, and the
+  bank has given the buyer the money (decision 0164). It's said again when that
+  alone changes. The newest by its event's `emitted_at` stands.
 
 **Heard**, each a job of its own, at least once and in any order: payments emits
 completed before refunded, but each delivery retries alone. So each listener
@@ -46,10 +48,12 @@ class OrderRefunded(events.Payload):
     line_ids: list[uuid.UUID]
 
 
-@events.payload("shop.order.held", v=1)
+@events.payload("shop.order.held", v=2)
 class OrderHeld(events.Payload):
     order_id: uuid.UUID
     held: bool
+    #: Held, and nothing is left for a bank to decide: the money is the buyer's.
+    lost: bool
 
 
 class _Checkout(BaseModel):

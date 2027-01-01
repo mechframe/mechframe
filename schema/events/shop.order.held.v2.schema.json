@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://mechframe.local/schema/events/shop.order.held.v1.schema.json",
+  "$id": "https://mechframe.local/schema/events/shop.order.held.v2.schema.json",
   "additionalProperties": false,
   "properties": {
     "order_id": {
@@ -11,12 +11,17 @@
     "held": {
       "title": "Held",
       "type": "boolean"
+    },
+    "lost": {
+      "title": "Lost",
+      "type": "boolean"
     }
   },
   "required": [
     "order_id",
-    "held"
+    "held",
+    "lost"
   ],
-  "title": "shop.order.held (v1)",
+  "title": "shop.order.held (v2)",
   "type": "object"
 }

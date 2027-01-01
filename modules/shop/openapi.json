@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Shop",
-    "version": "0.1.18"
+    "version": "0.1.19"
   },
   "paths": {
     "/api/shop/status": {
@@ -3115,6 +3115,10 @@
             "type": "boolean",
             "title": "Held"
           },
+          "lost": {
+            "type": "boolean",
+            "title": "Lost"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -3160,6 +3164,7 @@
           "lines",
           "tracking",
           "held",
+          "lost",
           "created_at",
           "paid_at",
           "shipped_at"

@@ -3,14 +3,16 @@
 // link and spends one of its uses, as VM Website's Downloads board draws the list.
 import { ApiProblem, Button, EmptyState, LoadError } from "@/kernel";
 
-import { ON_HOLD, described, follow, usesLeft, type MyDownload } from "./api";
+import { closedWords, described, follow, usesLeft, type MyDownload } from "./api";
 import { useDownloadLink, useMyDownloads } from "./reads";
 import "./downloads.css";
 
 function Item({ item, readAt }: { item: MyDownload; readAt: number }) {
   const link = useDownloadLink();
   const refused = link.error instanceof ApiProblem && link.error.code === "downloads.used_up";
-  const held = item.held || (link.error instanceof ApiProblem && link.error.code === "downloads.held" && readAt <= link.submittedAt);
+  const refusal = link.error instanceof ApiProblem && link.error.code === "downloads.held" && readAt <= link.submittedAt ? link.error : null;
+  const held = item.held || refusal !== null;
+  const closed = closedWords({ lost: item.lost || refusal?.extra.lost === true });
   // A refusal stands until the list is read again; then the list's count says, so
   // Download is back once staff allow more (CodeRabbit on #221).
   const used = refused && readAt <= link.submittedAt;
@@ -19,10 +21,10 @@ function Item({ item, readAt }: { item: MyDownload; readAt: number }) {
       <div className="mf-downloads-words">
         <span className="mf-downloads-title">{item.title}</span>
         <span className="mf-downloads-line">{described(item)}</span>
-        <span className="mf-downloads-left">{held ? "On hold" : usesLeft(item)}</span>
+        <span className="mf-downloads-left">{held ? closed.word : usesLeft(item)}</span>
       </div>
       {held ? (
-        <span className="mf-downloads-done">{ON_HOLD}</span>
+        <span className="mf-downloads-done">{closed.why}</span>
       ) : item.uses_left <= 0 || used ? (
         <span className="mf-downloads-done">Download limit reached</span>
       ) : (

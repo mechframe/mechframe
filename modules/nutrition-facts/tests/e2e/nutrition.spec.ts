@@ -50,15 +50,19 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await page.getByRole("button", { name: "Add a panel" }).click();
     const picker = page.getByRole("dialog", { name: "What's the panel for?" });
     await picker.getByRole("searchbox").fill(tag);
+    // The one found, so axe doesn't read the list while the search is still changing it.
     await expect(picker.getByRole("button", { name: `Choose ${thing}` })).toBeVisible();
+    await expect(picker.getByRole("button", { name: /^Choose / })).toHaveCount(1);
     await cleanAtEachWidth(page);
     await picker.getByRole("button", { name: `Choose ${thing}` }).click();
 
     await expect(page.getByRole("heading", { level: 1, name: thing })).toBeVisible();
-    await expect(page.getByText("It still needs a serving size, a named source and its calories.")).toBeVisible();
+    await expect(page.getByText("It still needs a serving size, a complete source and its calories.")).toBeVisible();
     await page.getByRole("textbox", { name: "Serving size" }).fill("1 slice (55 g)");
     await page.getByRole("button", { name: "Add a source" }).click();
     const source = page.getByRole("group", { name: "Source" });
+    await expect(source.getByRole("combobox", { name: "Kind" })).toHaveValue("");
+    await source.getByRole("combobox", { name: "Kind" }).selectOption({ label: "A lab's analysis" });
     await source.getByRole("textbox", { name: "Name" }).fill("Acme Labs, report 12");
     await source.getByLabel("Date (optional)").fill("2026-11-30");
     const typed: Record<string, string> = {
@@ -146,7 +150,9 @@ for (const size of WIDTHS) {
     const editing = page.url();
     await page.getByRole("textbox", { name: "Serving size" }).fill("4 crackers (30 g)");
     await page.getByRole("button", { name: "Add a source" }).click();
-    await page.getByRole("group", { name: "Source" }).getByRole("textbox", { name: "Name" }).fill("Acme Labs, report 9");
+    const source = page.getByRole("group", { name: "Source" });
+    await source.getByRole("combobox", { name: "Kind" }).selectOption({ label: "A lab's analysis" });
+    await source.getByRole("textbox", { name: "Name" }).fill("Acme Labs, report 9");
     const calories = page.getByRole("textbox", { name: "Calories", exact: true });
     await calories.fill("121.5");
     await page.getByRole("button", { name: "Put it on the site" }).click();

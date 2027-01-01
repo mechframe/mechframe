@@ -641,9 +641,9 @@ async def _paid_order(browser: Browser, **body: Any) -> Any:
     return started
 
 
-async def _heard_of(browser: Browser, order_id: str) -> list[tuple[str, Any]]:
+async def _heard_of(browser: Browser, order_id: str) -> list[tuple[str, Any, Any]]:
     return [
-        (each["event"], each.get("held"))
+        (each["event"], each.get("held"), each.get("lost"))
         for each in await browser.delivered()
         if each["order_id"] == order_id
     ]
@@ -681,9 +681,9 @@ async def test_an_order_the_bank_has_doesn_t_ship_until_it_s_won(browser: Browse
     shipped = await browser.http.post(f"{ADMIN}/orders/{started.order_id}/ship", json={})
     assert shipped.status_code == 200, shipped.text
     assert await _heard_of(browser, started.order_id) == [
-        ("shop.order.paid", None),
-        ("shop.order.held", True),
-        ("shop.order.held", False),
+        ("shop.order.paid", None, None),
+        ("shop.order.held", True, False),
+        ("shop.order.held", False, False),
     ]
 
 
@@ -701,10 +701,37 @@ async def test_a_lost_order_stays_held_and_keeps_its_stock(browser: Browser) -> 
     refused = await browser.http.post(f"{ADMIN}/orders/{started.order_id}/ship", json={})
     assert (refused.status_code, refused.json()["code"]) == (409, "shop.held")
     assert await browser.held(order["lines"][0]["product_id"]) == [(3, 0)]
+    # Said again once it's lost, so what delivers it can tell its buyer (decision 0164).
     assert await _heard_of(browser, started.order_id) == [
-        ("shop.order.paid", None),
-        ("shop.order.held", True),
+        ("shop.order.paid", None, None),
+        ("shop.order.held", True, False),
+        ("shop.order.held", True, True),
     ]
+
+
+async def test_the_buyer_reads_that_the_bank_gave_the_money_back(browser: Browser) -> None:
+    """By the order's key and in their account (decision 0164). A bank that changes its
+    mind, Stripe's late win, opens it again."""
+    await browser.ready()
+    await browser.rates(US)
+    made = await browser.product()
+    member = browser.stranger()
+    await member.as_new("member")
+    started = await member.checkout((_variant(made), 1))
+    await browser.pay(started)
+    dispute = await browser.dispute(started)
+
+    async def read() -> set[tuple[bool, bool]]:
+        by_key = await browser.stranger().http.get(f"{API}/orders/view/{started.key}")
+        [mine] = (await member.http.get(f"{API}/orders/mine")).json()["items"]
+        return {(each["held"], each["lost"]) for each in (by_key.json(), mine)}
+
+    assert await read() == {(True, False)}
+    await browser.bank_says(dispute, "lost")
+    assert await read() == {(True, True)}
+    await browser.bank_says(dispute, "won")
+    assert await read() == {(False, False)}
+    assert (await _heard_of(browser, started.order_id))[-1] == ("shop.order.held", False, False)
 
 
 async def test_an_inquiry_holds_no_order(browser: Browser) -> None:
@@ -712,7 +739,7 @@ async def test_an_inquiry_holds_no_order(browser: Browser) -> None:
     dispute = await browser.dispute(started, status="warning_needs_response")
     assert (await browser.order(started.order_id))["held_at"] is None
     await browser.bank_says(dispute, "warning_closed")
-    assert await _heard_of(browser, started.order_id) == [("shop.order.paid", None)]
+    assert await _heard_of(browser, started.order_id) == [("shop.order.paid", None, None)]
 
 
 # --- the admin's orders ----------------------------------------------------------------------

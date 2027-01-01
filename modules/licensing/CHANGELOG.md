@@ -1,5 +1,13 @@
 # Changelog: licensing
 
+## 0.1.8
+
+- Fixed: a license whose chargeback was lost says so. It went on saying "On hold", and told its buyer that their bank was still looking into the payment. The buyer reads that their bank gave them the payment back, and staff **Chargeback lost**, with how to sell an exclusive's beat again (decision 0164). What was closed stays closed.
+- Changed: the public page at `/license/<number>` says **Not valid** for one, as for a license that was refunded or ended, where it said On hold. It doesn't say which: anyone may read that page.
+- Added: `lost` beside `held` on a buyer's license, beside `held_at` on staff's, and on the 409 `licensing.held`. `public.ts` gains `LOST`.
+- **To upgrade:** upgrade payments first (it requires `^0.1.13`), then copy the module's files again over the site's. No migration: licenses already lost say so at once. A site that draws its own license pages may show `lost`; one that draws them with `LicenseFiles` has it.
+- Tests: each seen failing first.
+
 ## 0.1.7
 
 - Added: **a license whose buyer's bank took the money back is on hold** (decision 0153). The buyer's files answer 409 `licensing.held`, its public page at `/license/<number>` says On hold, and Resend is refused. Staff can still open its files, to answer the bank. It opens again by itself if the bank decides for the owner. An exclusive's beat stays off the site meanwhile.

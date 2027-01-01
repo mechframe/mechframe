@@ -659,6 +659,25 @@ describe("Licenses sold", () => {
     expect(within(panel).getByRole("button", { name: "Download the WAV" })).toBeInTheDocument();
   });
 
+  it("says a chargeback was lost, and how to sell an exclusive's beat again", async () => {
+    const lost = { held_at: "2026-12-29T12:00:00+00:00", lost: true };
+    for (const exclusive of [false, true]) {
+      const shown = license({ ...lost, exclusive });
+      routed({ [`GET ${LICENSES}`]: { status: 200, body: { items: [shown], next_cursor: null } }, [`GET ${LICENSES}/${L}`]: { status: 200, body: shown } });
+      const { unmount } = open(`/admin/licensing/licenses/${L}`);
+      const panel = await screen.findByRole("region", { name: "Night Drive, Basic" });
+      // In the list and in the panel, as Orders says it.
+      expect(screen.getAllByText("Chargeback lost")).toHaveLength(2);
+      expect(screen.queryByText("On hold")).toBeNull();
+      expect(within(panel).getByText(/The buyer’s bank gave them this payment back/)).toBeInTheDocument();
+      expect(within(panel).queryByText(/looks into it/)).toBeNull();
+      expect(within(panel).queryAllByText(/End the license if you want to sell the beat again/)).toHaveLength(exclusive ? 1 : 0);
+      expect(within(panel).queryByRole("button", { name: /Refund|Resend/ })).not.toBeInTheDocument();
+      expect(within(panel).getByRole("button", { name: "End license" })).toBeInTheDocument();
+      unmount();
+    }
+  });
+
   it("offers no action to someone who may only read them", async () => {
     routed({ [`GET ${LICENSES}`]: list, [`GET ${LICENSES}/${L}`]: { status: 200, body: license({ exclusive: true, test: true, artist_name: null }) } });
     open(`/admin/licensing/licenses/${L}`, { ...owner, permissions: ["licensing.license.read"] });

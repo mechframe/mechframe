@@ -155,6 +155,21 @@ async def test_an_earlier_save_shows_what_changed_and_comes_back_whole(
     assert await _read(db, panel) == before
 
 
+async def test_a_source_nobody_has_said_the_kind_of_reads_as_that(
+    db: AsyncSession, pantry: Pantry, later: Any
+) -> None:
+    ana = await _editor(db)
+    panel = await _draft(db, pantry.dishes.add("Oat tart"), ana)
+    await _save(db, panel, ana, sources=[{**LABEL, "kind": None, "url": None}])
+    later(11)
+    await _save(db, panel, ana, sources=[DATABASE])
+    _, changes, _ = await revisions.shown(db, ana, await _version(db, panel.id, 1))
+    assert (changes[0].label, changes[0].then) == (
+        "Sources",
+        "No kind picked: Oat flour, 2 lb",
+    )
+
+
 async def test_on_the_site_only_a_publisher_brings_one_back_and_it_waits_for_a_look(
     db: AsyncSession, pantry: Pantry, later: Any
 ) -> None:

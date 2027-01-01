@@ -3,13 +3,14 @@
  * §4 item 6), the sidebar's pages in its order, found by their name or their
  * section's. A dialog with a combobox over the list (WAI-ARIA's combobox with
  * a listbox popup): typing narrows it, the arrows move through it, Enter
- * opens the page, Escape closes it. Content search waits for the search index
- * hook (contract §6).
+ * opens the page, Escape or Cancel closes it (a tablet has no Escape key).
+ * Content search waits for the search index hook (contract §6).
  */
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import type { SidebarGroup } from "../slots/sidebar";
+import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 
 type Page = { label: string; to: string; section?: string };
@@ -123,6 +124,9 @@ export function JumpTo({ groups, onClose }: { groups: readonly SidebarGroup[]; o
         <p className="mf-jump-none" role="status">
           {found.length === 0 ? "No page's name has those words." : ""}
         </p>
+      </div>
+      <div className="mf-dialog-actions">
+        <Button onClick={onClose}>Cancel</Button>
       </div>
     </Dialog>
   );

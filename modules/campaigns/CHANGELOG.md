@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.12
+
+- Fixed: **Set aside**, on the newsletter's Subscribers, asks why with nothing picked. It started as "It bounced", so an address could go on the record as one that bounced when its owner had asked to stop, and there's no undoing it.
+- Fixed: a reason or a note typed in that window and cancelled isn't there the next time it opens, for somebody else.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.1.11
 
 - Changed: when an email goes out is picked with the kit's `DatePicker` (decision 0158): Tomorrow at 9 AM, Friday, Monday, or a day and time of its own, then the whole of it in words, the weekday and the time zone with it. A time that's gone by, or one the clocks skip, is refused in the page.

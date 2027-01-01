@@ -67,7 +67,7 @@ Left out, staff choose among everything the modules on offer.
 
 ## Known limits
 
-- The module makes sure a panel names its source, not that its numbers are right.
+- The module makes sure a panel says each source's kind and name, not that its numbers are right. No kind is picked for anyone (0.1.4).
 - Even rounded, a panel with its serving's weight tells a careful reader something about a recipe, as any label does.
 - The rounding and the Daily Values are the FDA's as of December 2026, for adults and children from 4 years. A change to them is an update to the module.
 - US format only: no per 100 g, kilojoules, salt or children's Daily Values, and no column for a second serving size.

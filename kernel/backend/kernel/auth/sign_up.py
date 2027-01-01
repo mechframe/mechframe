@@ -7,7 +7,8 @@ until someone saves the setting; K4 contract change 19, decision 0020's
 plan). Closed answers 403 `auth.sign_up_closed`, invite-only 403
 `auth.invite_required`: an invite is accepted on its own page, in every mode
 (`kernel.auth.invites`, decision 0099), never here. Public sign-up makes only
-`member` accounts (14.1).
+`member` accounts (14.1). `GET /sign-up` says the mode to anyone, so the page
+draws no form the site would refuse (decision 0164).
 
 **Nothing says whether an account exists.** The password is judged before the
 address is looked at, and either way one Argon2 run is spent (a hash for a new
@@ -67,7 +68,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from kernel import clock, events
 from kernel.access import public
 from kernel.auth import accounts, audit, mails, tokens
-from kernel.auth.answers import CheckEmail, Verified
+from kernel.auth.answers import CheckEmail, SignUpMode, Verified
 from kernel.auth.dependencies import current_user
 from kernel.auth.models import Token, User, UserRole
 from kernel.auth.names import MAX_SENT, clean_name
@@ -151,6 +152,12 @@ async def sign_up_mode(db: AsyncSession) -> Mode:
     """The site's sign-up mode as saved, else SIGN_UP_MODE."""
     found: Mode = cast(Any, await settings.for_module(db, SECTION)).sign_up_mode
     return found
+
+
+@router.get("/sign-up", dependencies=[Depends(public)], response_model=SignUpMode)
+async def who_may_sign_up(db: AsyncSession = Depends(get_db)) -> dict[str, str]:
+    """Who may make an account, for the sign-up page to read before it draws a form."""
+    return {"mode": await sign_up_mode(db)}
 
 
 @router.post(

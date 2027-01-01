@@ -1,5 +1,12 @@
 # Changelog: shop
 
+## 0.1.19
+
+- Added: `lost` on an order as its buyer reads it (`GET /orders/mine` and the order opened by a mailed key), beside `held`. Once a chargeback is lost, the buyer has their money back, and a site's own order pages can say that in place of "Your bank is looking into this payment" (decision 0164).
+- Changed: `shop.order.held` is v2, `{order_id, held, lost}`, and it's said again when the bank decides for the buyer, so a module that delivers can say the same. What's closed stays closed.
+- **To upgrade:** copy the module's files again over the site's. No migration, and orders already lost say so at once. A site that draws its own order pages may show `lost`; one that doesn't is as it was. A module of the site's own that listens to `shop.order.held` may now hear `held` twice.
+- Tests: each seen failing first.
+
 ## 0.1.18
 
 - Fixed: an order whose chargeback was lost says so on Orders. It said "With their bank" and "On hold" for good, as if the bank were still deciding. Its payment reads **Chargeback lost** now, its delivery **Not shipped**, or **Withdrawn** where nothing ships, and the order says the bank gave the buyer the money back. The words alone change: it still doesn't ship, and what it delivered stays closed.
