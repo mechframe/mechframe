@@ -663,7 +663,8 @@ async def test_an_order_the_bank_has_doesn_t_ship_until_it_s_won(browser: Browse
         return [each for each in found["items"] if each["id"] == started.order_id]
 
     assert await listed(view="to_ship") == []
-    assert [each["held"] for each in await listed()] == [True]
+    [shown] = await listed()
+    assert (shown["held"], shown["lost"], order["lost"]) == (True, False, False)
     refused = await browser.http.post(f"{ADMIN}/orders/{started.order_id}/ship", json={})
     assert (refused.status_code, refused.json()["code"]) == (409, "shop.held")
     refused = await browser.http.post(f"{ADMIN}/orders/{started.order_id}/refund")
@@ -692,6 +693,13 @@ async def test_a_lost_order_stays_held_and_keeps_its_stock(browser: Browser) -> 
     await browser.bank_says(dispute, "lost")
     order = await browser.order(started.order_id)
     assert order["held_at"] is not None
+    # Told from one the bank is still deciding, in the panel and in the list.
+    # By its id: the search reads names and emails too, and another's may hold this number.
+    found = (await browser.orders(q=str(order["number"])))["items"]
+    [listed] = [each for each in found if each["id"] == started.order_id]
+    assert (listed["held"], listed["lost"], order["lost"]) == (True, True, True)
+    refused = await browser.http.post(f"{ADMIN}/orders/{started.order_id}/ship", json={})
+    assert (refused.status_code, refused.json()["code"]) == (409, "shop.held")
     assert await browser.held(order["lines"][0]["product_id"]) == [(3, 0)]
     assert await _heard_of(browser, started.order_id) == [
         ("shop.order.paid", None),

@@ -113,10 +113,62 @@ describe("ItemSearch", () => {
     await list("Songs");
     await userEvent.type(box(), "zzz{Enter}");
     expect(await screen.findByText("Nothing matches “zzz”.")).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "YouTube links" }));
-    expect(await screen.findByText("Nothing in YouTube links matches “zzz”.")).toBeVisible();
-    await userEvent.clear(box());
+    await userEvent.click(screen.getByRole("button", { name: "Posts" }));
+    expect(await screen.findByText("Nothing in posts matches “zzz”.")).toBeVisible();
+  });
+
+  it("says a kind of its own has none yet", async () => {
+    page(<ItemSearch kinds={KINDS.slice(2)} queryKey={["shelf"]} find={shelf} onPick={vi.fn()} />);
     expect(await screen.findByText("There are no YouTube links yet.")).toBeVisible();
+  });
+
+  const chips = () => within(screen.getByRole("group", { name: "Show" })).getAllByRole("button").map((each) => each.textContent);
+
+  it("has no chip for a kind with nothing in it to choose, whatever is typed", async () => {
+    page(<ItemSearch kinds={KINDS} queryKey={["shelf"]} find={shelf} onPick={vi.fn()} />);
+    await list("Songs");
+    expect(chips()).toEqual(["Everything", "Songs", "Posts"]);
+    // What's typed matches no post: there are still posts to look through.
+    await userEvent.type(box(), "song 3{Enter}");
+    await waitFor(() => {
+      expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    });
+    expect(chips()).toEqual(["Everything", "Songs", "Posts"]);
+    await userEvent.click(screen.getByRole("button", { name: "Posts" }));
+    expect(chips()).toEqual(["Everything", "Songs", "Posts"]);
+  });
+
+  it("draws the chips once it knows what there is, so none goes from under a finger", async () => {
+    let answer: (page: ItemPage<FoundItem>) => void = () => undefined;
+    shelf.mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          answer = done;
+        }),
+    );
+    page(<ItemSearch kinds={KINDS} queryKey={["shelf"]} find={shelf} onPick={vi.fn()} />);
+    expect(await screen.findByText("Looking…")).toBeVisible();
+    expect(screen.queryByRole("group", { name: "Show" })).toBeNull();
+    answer({ items: songs, next_cursor: null });
+    await list("Songs");
+    expect(chips()).toEqual(["Everything", "Songs", "Posts"]);
+  });
+
+  it("has no chips where no kind has anything", async () => {
+    page(<ItemSearch kinds={KINDS} queryKey={["shelf"]} find={() => Promise.resolve({ items: [], next_cursor: null })} onPick={vi.fn()} />);
+    expect(await screen.findByText("There's nothing to pick from yet.")).toBeVisible();
+    expect(screen.queryByRole("group", { name: "Show" })).toBeNull();
+  });
+
+  it("keeps the chip of a kind that couldn't be read, and every chip when none could", async () => {
+    shelf.mockImplementationOnce(() => Promise.reject(new Error("Nobody answered.")));
+    const { unmount } = page(<ItemSearch kinds={KINDS} queryKey={["shelf"]} find={shelf} onPick={vi.fn()} />);
+    await screen.findByText("Songs couldn't be loaded.");
+    expect(chips()).toEqual(["Everything", "Songs", "Posts"]);
+    unmount();
+    page(<ItemSearch kinds={KINDS} queryKey={["shelf"]} find={() => Promise.reject(new Error("Nobody answered."))} onPick={vi.fn()} />);
+    await screen.findByRole("alert");
+    expect(chips()).toEqual(["Everything", "Songs", "Posts", "YouTube links"]);
   });
 
   it("says a draft isn't on the site, and draws a picture's room only where one of them has a picture", async () => {

@@ -202,6 +202,38 @@ async def test_one_let_go_opens_what_was_bought_and_stays_so(
     assert row.let_go_at is not None
 
 
+async def test_lost_is_told_from_one_still_being_decided(
+    session: AsyncSession, fake: FakeStripe
+) -> None:
+    async def says(dispute: str, status: str) -> None:
+        row = await session.get(Row, uuid.UUID(dispute))
+        assert row is not None
+        await _hear(session, fake, fake.move_dispute(row.provider_id, status))
+
+    lost, one = await _disputed(session, fake)
+    await says(one, "lost")
+    deciding, _ = await _disputed(session, fake)
+    won, two = await _disputed(session, fake)
+    await says(two, "won")
+    # Settled between people: it's open again, so nothing is lost to say.
+    settled, three = await _disputed(session, fake)
+    await says(three, "lost")
+    from kernel.auth.models import User
+
+    by = uuid.uuid4()
+    session.add(User(id=by, email=f"{by.hex}@site.test", email_normal=f"{by.hex}@site.test"))
+    await session.flush()
+    await public.let_go(session, three, by=by)
+    # One lost and another still with the bank: that isn't decided.
+    both, four = await _disputed(session, fake)
+    await says(four, "lost")
+    await _hear(session, fake, fake.dispute(list(fake.sessions)[-1]))
+
+    asked = [lost, deciding, won, settled, both, str(uuid.uuid4())]
+    assert await public.lost(session, asked) == {lost}
+    assert await public.lost(session, []) == set()
+
+
 async def test_nothing_held_is_nothing_to_let_go(session: AsyncSession, fake: FakeStripe) -> None:
     _, dispute = await _disputed(session, fake, status="warning_needs_response")
     with pytest.raises(Problem) as refused:

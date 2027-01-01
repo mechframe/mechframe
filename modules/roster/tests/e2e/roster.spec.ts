@@ -78,10 +78,10 @@ for (const [name, canvas] of Object.entries(THEMES)) {
   });
 }
 
-// On a phone narrower than the board's 390, a member's name has a line of its own: whole words,
-// clear of the buttons.
+// On a phone, 600px and under, a member's name has a line of its own (the owner's pick, 2026-12-31):
+// whole words, clear of the buttons. One pixel wider it stands beside them again.
 for (const [name, canvas] of Object.entries(THEMES)) {
-  test(`a member's name keeps its words whole on a small phone (${name})`, async ({ page }) => {
+  test(`a member's name keeps its words whole on a phone (${name})`, async ({ page }) => {
     const editor = await makeUser(page.request, "roster-small", { totp: true, roles: ["member", "editor"] });
     const member = `Anneliese Hollingsworth ${randomBytes(3).toString("hex")}`;
     await signInTo(page, editor, "/admin/roster");
@@ -92,7 +92,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await expect(page.getByRole("heading", { level: 1, name: member })).toBeVisible();
     await page.goto("/admin/roster");
     const row = page.getByRole("list", { name: "Members, in order" }).getByRole("listitem").filter({ hasText: member });
-    for (const width of [320, 360, 383]) {
+    for (const width of [320, 360, 390, 430, 600]) {
       await page.setViewportSize({ width, height: 720 });
       await theme(page, name, canvas);
       const at = `${String(width)}px`;
@@ -119,6 +119,20 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), at).toBeLessThanOrEqual(width);
     }
     expect(await axe(page)).toEqual([]);
+    await page.setViewportSize({ width: 601, height: 720 });
+    const beside = await boxOf(row.getByRole("button", { name: `Move ${member} up` }), "Move up");
+    expect((await boxOf(row.locator(".mf-roster-row-member"), "the name")).y).toBeLessThan(beside.y + beside.height);
+
+    // Small letters picked in the browser: 48rem is 576px then, and the columns a computer has are still
+    // away wherever the name has its own line (CodeRabbit on #381).
+    const browser = await page.context().newCDPSession(page);
+    await browser.send("Page.setFontSizes", { fontSizes: { standard: 12 } });
+    await page.setViewportSize({ width: 590, height: 720 });
+    await page.reload();
+    await expect(row.locator(".mf-roster-row-member")).toBeVisible();
+    expect(await page.evaluate(() => matchMedia("(max-width: 48rem)").matches)).toBe(false);
+    await expect(row.locator(".mf-roster-row-number")).toBeHidden();
+    await expect(page.locator(".mf-roster-head").first()).toBeHidden();
   });
 }
 

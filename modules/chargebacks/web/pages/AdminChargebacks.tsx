@@ -75,7 +75,9 @@ export default function AdminChargebacks() {
             Loading the chargebacks…
           </p>
         ) : rows.length === 0 ? (
-          <EmptyState title="No chargebacks">If a buyer&rsquo;s bank ever takes a payment back, it&rsquo;s here with what to do, and you&rsquo;re told.</EmptyState>
+          <Card>
+            <EmptyState title="No chargebacks">If a buyer&rsquo;s bank ever takes a payment back, it&rsquo;s here with what to do, and you&rsquo;re told.</EmptyState>
+          </Card>
         ) : (
           <Card flush>
             <Table caption="The chargebacks, the ones waiting for your answer first" captionHidden columns={COLUMNS} rows={rows} rowKey={(row) => row.id} rowHeader="payment" stacks />

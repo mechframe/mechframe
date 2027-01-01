@@ -2,8 +2,9 @@
  * Finding one of the site's things and putting it in (decision 0155;
  * `dev plans/contracts/item-picker.md`): one search box over every kind of
  * thing the place takes, songs, products and posts together, with a chip for
- * each kind to look through one alone. Nine places had each built their own,
- * and each made a person say what kind of thing it was before they could look.
+ * each kind there's something in, to look through one alone. Nine places had
+ * each built their own, and each made a person say what kind of thing it was
+ * before they could look.
  *
  *     <ItemPicker title="What's it about?" kinds={types} queryKey={["get", ABOUT]}
  *                 find={find} onPick={choose} onClose={close} />
@@ -198,22 +199,28 @@ function OneKind<T extends FoundItem>({ kind, words, find, queryKey, none, leave
 
 type Group<T> = { kind: ItemKind; page: ItemPage<T> | null; error: unknown };
 
-function EveryKind<T extends FoundItem>({ kinds, words, find, queryKey, none, leaveOut, onKind, ...rows }: Shared<T> & { kinds: readonly ItemKind[]; onKind: (type: string) => void }) {
-  const id = useId();
-  const all = useQuery({
-    queryKey: [...queryKey, "find", "every", kinds.map((each) => each.type), words],
-    // One kind that can't be read leaves the others: it says so in its own place.
-    queryFn: async (): Promise<Group<T>[]> => {
-      const pages = await Promise.allSettled(kinds.map((each) => find({ type: each.type, q: words || null, cursor: null })));
-      const failed = pages.find((each) => each.status === "rejected");
-      if (failed && pages.every((each) => each.status === "rejected")) throw failed.reason;
-      return pages.map((page, at) => ({ kind: kinds[at] as ItemKind, page: page.status === "fulfilled" ? page.value : null, error: page.status === "rejected" ? (page.reason as unknown) : null }));
-    },
-    placeholderData: (before) => before,
-  });
-  const groups = (all.data ?? [])
+/** The first page of every kind at once. The chips read the one with no words, which the list under them asks for as it opens. */
+const everyKind = <T extends FoundItem>(queryKey: readonly unknown[], kinds: readonly ItemKind[], words: string, find: ItemSearchProps<T>["find"]) => ({
+  queryKey: [...queryKey, "find", "every", kinds.map((each) => each.type), words],
+  // One kind that can't be read leaves the others: it says so in its own place.
+  queryFn: async (): Promise<Group<T>[]> => {
+    const pages = await Promise.allSettled(kinds.map((each) => find({ type: each.type, q: words || null, cursor: null })));
+    const failed = pages.find((each) => each.status === "rejected");
+    if (failed && pages.every((each) => each.status === "rejected")) throw failed.reason;
+    return pages.map((page, at) => ({ kind: kinds[at] as ItemKind, page: page.status === "fulfilled" ? page.value : null, error: page.status === "rejected" ? (page.reason as unknown) : null }));
+  },
+});
+
+/** The kinds there's something in, or that couldn't be read. A page with none may still have one after it. */
+const something = <T extends FoundItem>(groups: readonly Group<T>[], leaveOut: ItemSearchProps<T>["leaveOut"]) =>
+  groups
     .map(({ kind, page, error }) => ({ kind, error, items: page ? offered(page, kind.type, leaveOut) : null, more: Boolean(page?.next_cursor) }))
     .filter((each) => each.items === null || each.items.length > 0 || each.more);
+
+function EveryKind<T extends FoundItem>({ kinds, words, find, queryKey, none, leaveOut, onKind, ...rows }: Shared<T> & { kinds: readonly ItemKind[]; onKind: (type: string) => void }) {
+  const id = useId();
+  const all = useQuery({ ...everyKind(queryKey, kinds, words, find), placeholderData: (before) => before });
+  const groups = something(all.data ?? [], leaveOut);
   const count = groups.reduce((sum, each) => sum + (each.items?.length ?? 0), 0);
   const more = groups.some((each) => each.more);
   return (
@@ -269,11 +276,18 @@ export function ItemSearch<T extends FoundItem>({ kinds, first, verb = "Choose",
     chips.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
   }, [type]);
 
+  // What there is to look through, whatever is typed. A place that opens on one kind named its kinds itself, and keeps them all.
+  const asks = first === undefined && kinds.length > 1;
+  const all = useQuery({ ...everyKind(rest.queryKey, kinds, "", rest.find), enabled: asks });
+
   if (kinds.length === 0) {
     return <p className="mf-items-said">There&rsquo;s nothing to pick from: no module that gives things is on.</p>;
   }
   // A kind that has gone, its module switched off meanwhile, leaves every kind that's left.
   const kind = kinds.find((each) => each.type === type) ?? (kinds.length === 1 ? kinds[0] : undefined);
+  // Drawn once that's known, so no chip goes from under a finger: a kind with nothing in it to choose has none.
+  const filled = something(all.data ?? [], rest.leaveOut).map((each) => each.kind.type);
+  const shown = !asks || (all.isError && !all.data) ? kinds : kinds.filter((each) => filled.includes(each.type) || each === kind);
   const shared = { ...rest, verb, notLive, full: Boolean(full), words, none: rest.none, leaveOut: rest.leaveOut };
   return (
     <div className="mf-items">
@@ -292,9 +306,9 @@ export function ItemSearch<T extends FoundItem>({ kinds, first, verb = "Choose",
           setWords(typed.trim());
         }}
       />
-      {kinds.length > 1 ? (
+      {kinds.length > 1 && shown.length > 0 ? (
         <div ref={chips} className="mf-items-kinds" role="group" aria-label="Show">
-          {[{ type: EVERYTHING, label: "Everything" }, ...kinds].map((each) => (
+          {[{ type: EVERYTHING, label: "Everything" }, ...shown].map((each) => (
             <Chip
               key={each.type}
               pressed={(kind?.type ?? EVERYTHING) === each.type}

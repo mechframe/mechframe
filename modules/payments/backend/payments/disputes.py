@@ -14,7 +14,8 @@ revoked, since a bank can change its mind long after ("late win").
 
 Each change is told once with `payments.dispute.changed`. A seller that hears
 it asks `held` for how the payment stands now, so the order it hears two in
-doesn't matter.
+doesn't matter. `lost` tells the ones the bank gave to the buyer from the ones
+it's still deciding, for the words a seller's page uses.
 
 **Answering.** `answer` puts evidence on the dispute in Stripe as a draft,
 `submit` false, always: a response goes to the bank once and can't be taken
@@ -30,7 +31,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal, cast
 
-from sqlalchemy import exists, or_, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import Problem, audit, clock, events
@@ -148,6 +149,22 @@ async def held(db: AsyncSession, checkout_id: str) -> bool:
     """Whether the buyer's bank has this payment, so what it bought stays closed."""
     row = await service._checkout(db, checkout_id)
     return row.id in await held_checkouts(db, [row.id])
+
+
+async def lost(db: AsyncSession, checkout_ids: Sequence[str]) -> set[str]:
+    """The payments among these the bank gave to the buyer: held still, with
+    nothing left for a bank to decide. For a seller's words alone: what's held
+    is `held`'s to say, and a bank may yet change its mind."""
+    ids = [uuid.UUID(each) for each in checkout_ids]
+    if not ids:
+        return set()
+    found = await db.scalars(
+        select(Row.checkout_id)
+        .where(Row.checkout_id.in_(ids), Row.state.in_(HOLDING), Row.let_go_at.is_(None))
+        .group_by(Row.checkout_id)
+        .having(func.bool_and(Row.state == "lost"))
+    )
+    return {str(each) for each in found}
 
 
 async def _tell(db: AsyncSession, row: Row, checkout: Checkout) -> None:

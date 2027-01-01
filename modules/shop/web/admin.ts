@@ -84,14 +84,14 @@ export function stockOf(row: Pick<AdminProductRow, "preorder" | "stock" | "avail
   return String(row.available);
 }
 
-type OrderState = Pick<AdminOrderRow, "status" | "fulfilment" | "ships"> & { refund_asked: boolean; held: boolean };
+type OrderState = Pick<AdminOrderRow, "status" | "fulfilment" | "ships"> & { refund_asked: boolean; held: boolean; lost: boolean };
 
-/** How an order's money stands: Paid, Refunding, Refunded, with the buyer's bank, or not paid yet. */
+/** How an order's money stands: Paid, Refunding, Refunded, with the buyer's bank, lost to it, or not paid yet. */
 export function paymentOf(order: OrderState): Said {
   if (order.status === "pending") return { tone: "info", words: "Awaiting payment" };
   if (order.status === "expired") return { tone: "neutral", words: "Lapsed" };
   if (order.status === "refunded") return { tone: "neutral", words: "Refunded" };
-  if (order.held) return { tone: "danger", words: "With their bank" };
+  if (order.held) return order.lost ? { tone: "neutral", words: "Chargeback lost" } : { tone: "danger", words: "With their bank" };
   if (order.refund_asked) return { tone: "info", words: "Refunding" };
   return { tone: "success", words: "Paid" };
 }
@@ -100,6 +100,8 @@ export function paymentOf(order: OrderState): Said {
 export function deliveryOf(order: OrderState): Said | null {
   if (order.status === "pending" || order.status === "expired") return null;
   if (order.fulfilment === "shipped") return { tone: "success", words: "Shipped" };
+  // Lost: nothing is waited for. It won't ship, or what it delivered stays closed, as after a refund.
+  if (order.held && order.lost && order.status === "paid") return { tone: "neutral", words: order.fulfilment === "to_ship" ? "Not shipped" : "Withdrawn" };
   if (order.held && order.status === "paid") return { tone: "warning", words: "On hold" };
   if (order.fulfilment === "to_ship") {
     return order.status === "refunded" || order.refund_asked ? { tone: "neutral", words: "Not shipped" } : { tone: "warning", words: "To ship" };

@@ -143,6 +143,7 @@ function orderRow(overrides: Partial<AdminOrderRow> = {}): AdminOrderRow {
     member: false,
     refund_asked: false,
     held: false,
+    lost: false,
     total: 2000,
     currency: "usd",
     live: false,
@@ -181,6 +182,7 @@ function order(overrides: Partial<AdminOrder> = {}): AdminOrder {
     refunded_at: null,
     refund_asked_at: null,
     held_at: null,
+    lost: false,
     refundable: true,
     ...overrides,
   };
@@ -218,6 +220,11 @@ describe("how the boards say things", () => {
     expect(paymentOf(orderRow({ held: true }))).toEqual({ tone: "danger", words: "With their bank" });
     expect(deliveryOf(orderRow({ held: true }))).toEqual({ tone: "warning", words: "On hold" });
     expect(deliveryOf(orderRow({ status: "refunded", held: true }))?.words).toBe("Not shipped");
+    // The bank decided for the buyer: it isn't with their bank any more, nor waiting.
+    expect(paymentOf(orderRow({ held: true, lost: true }))).toEqual({ tone: "neutral", words: "Chargeback lost" });
+    expect(deliveryOf(orderRow({ held: true, lost: true }))).toEqual({ tone: "neutral", words: "Not shipped" });
+    expect(deliveryOf(orderRow({ fulfilment: "none", held: true, lost: true }))).toEqual({ tone: "neutral", words: "Withdrawn" });
+    expect(deliveryOf(orderRow({ fulfilment: "shipped", held: true, lost: true }))?.words).toBe("Shipped");
     expect(deliveryOf(orderRow({ status: "pending", fulfilment: "none" }))).toBeNull();
     expect(itemsOf([{ title: "Badge tee", variant_label: "M", quantity: 2 }, { title: "Catalyst", variant_label: "CD", quantity: 1 }])).toBe("2 × Badge tee, M; Catalyst, CD");
   });
@@ -923,6 +930,30 @@ describe("Marketplace › Orders", () => {
     expect(within(panel).queryByRole("button", { name: "Mark as shipped" })).not.toBeInTheDocument();
     expect(within(panel).queryByRole("button", { name: "Refund" })).not.toBeInTheDocument();
     expect(within(await screen.findByRole("table", { name: /orders/i })).getByText("With their bank")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["to_ship", true, "so it doesn’t ship."],
+    ["shipped", true, "It had shipped already."],
+    ["none", false, "so what it delivered stays closed."],
+  ] as const)("says a payment lost to the buyer's bank is lost, not on hold (%s)", async (fulfilment, ships, ending) => {
+    const lines = order().lines.map((each) => ({ ...each, ships }));
+    routed({
+      "GET /api/shop/admin/orders": { status: 200, body: orders([orderRow({ fulfilment, ships, held: true, lost: true })]) },
+      [`GET /api/shop/admin/orders/${O}`]: { status: 200, body: order({ fulfilment, lines, held_at: "2026-12-05T12:00:00+00:00", lost: true, refundable: false }) },
+    });
+    renderApp({ path: `/admin/shop/orders/${O}`, modules: [shop], session: owner });
+    const panel = await screen.findByRole("region", { name: "#1001" });
+    expect(panel).toHaveTextContent("The buyer’s bank decided for the buyer and gave them the money back");
+    expect(panel).toHaveTextContent(ending);
+    expect(panel).toHaveTextContent("Their bank took the payment back,");
+    expect(panel).not.toHaveTextContent(/on hold/i);
+    expect(within(panel).queryByRole("button", { name: "Mark as shipped" })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: "Refund" })).not.toBeInTheDocument();
+    const table = within(await screen.findByRole("table", { name: /orders/i }));
+    expect(table.getByText("Chargeback lost")).toBeInTheDocument();
+    expect(table.queryByText("With their bank")).not.toBeInTheDocument();
+    expect(table.queryByText("On hold")).not.toBeInTheDocument();
   });
 
   it("saves the shipping rates whole, refusing a country it can't read", async () => {
