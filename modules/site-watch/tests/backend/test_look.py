@@ -293,6 +293,114 @@ async def test_the_same_files_are_looked_at_each_hour(watch: Watch) -> None:
     assert (await watch.stands())["files /"][0] == "broken"
 
 
+@pytest.mark.parametrize(
+    ("moved", "fine"),
+    [
+        ({"/app-1.js": Says(to="/app-9.js")}, True),
+        ({"/app-1.js": Says(to="https://cdn.example/app-9.js")}, True),
+        ({"/app-1.js": Says(to="/")}, False),
+        ({"/app-1.js": Says(to="/gone.js"), "/gone.js": Says(status=404)}, False),
+        ({"/app-1.js": Says(to="/app-1.js")}, False),
+        ({"/app-1.js": Says(to="/slow.js"), "/slow.js": Says(error="slow")}, False),
+    ],
+)
+async def test_a_script_that_moves_is_judged_where_it_ends_up(
+    watch: Watch, moved: dict[str, Says], fine: bool
+) -> None:
+    """A site that sends what's gone to its home page sends its old scripts there too."""
+    watch.says("/", WITH_FILES)
+    for path, says in moved.items():
+        watch.says(path, says)
+    await watch.add()
+    await watch.twice()
+    assert (await watch.stands())["files /"][0] == ("good" if fine else "broken")
+    # Where another site keeps it isn't this one's to answer for.
+    assert not any("cdn.example" in each for each in watch.web.asked)
+
+
+async def test_a_file_on_every_page_is_asked_for_once(watch: Watch) -> None:
+    for path in ("/", "/a", "/b"):
+        watch.says(path, WITH_FILES)
+    watch.says("/look.css", 404)
+    await watch.add()
+    await watch.change(paths=["/a", "/b"])
+    await watch.look()
+    assert watch.web.asked.count(f"GET {SHOP}/look.css") == 1
+    await watch.look("again", after=61)
+    found = await watch.stands()
+    assert [found[f"files {path}"][0] for path in ("/", "/a", "/b")] == ["broken"] * 3
+
+
+# --- a look that takes too long ---------------------------------------------------------------------
+
+
+async def test_a_look_that_takes_too_long_keeps_what_it_found(
+    watch: Watch, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A site whose files hang would have every look at it given up on, and nobody told."""
+    _forms(watch, CONTACT)
+    _tried(watch, "contact.message", True)
+    await watch.add()
+    await watch.change(paths=["/a", "/b"])
+    await watch.look()
+    watch.says("/a", 404)
+    watch.says("/b", WITH_FILES)
+
+    async def hangs(*_: Any) -> None:
+        await asyncio.sleep(60)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(service, "LONGEST", 0.5)
+        patched.setattr(asking, "loads", hangs)
+        await watch.twice(after=3600)
+        assert watch.heard() == ["shop.example: The page /a isn't there any more (error 404)"]
+        # The forms' turn never came: they stand as they did, and are due at the next look.
+        assert (await watch.stands())["form contact.message"] == ("good", None)
+    watch.web.asked.clear()
+    await watch.look(after=300)
+    assert f"POST {SHOP}{REHEARSALS}/contact.message" in watch.web.asked
+
+
+async def test_a_look_that_ends_among_the_forms_forgets_none(
+    watch: Watch, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _forms(watch, CONTACT, CHECKOUT)
+    _tried(watch, "contact.message", True)
+    _tried(watch, "shop.checkout", True)
+    await watch.add()
+    await watch.look()
+
+    async def hangs(*_: Any) -> None:
+        await asyncio.sleep(60)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(service, "LONGEST", 0.5)
+        patched.setattr(asking, "rehearse", hangs)
+        await watch.look(after=3600)
+    found = await watch.stands()
+    assert found["form contact.message"] == found["form shop.checkout"] == ("good", None)
+
+
+async def test_a_look_that_never_got_to_the_home_page_says_nothing(
+    watch: Watch, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await watch.add()
+    await watch.look()
+    before = (await watch.opened())["looked_at"]
+
+    async def hangs(*_: Any) -> None:
+        await asyncio.sleep(60)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(service, "LONGEST", 0.1)
+        patched.setattr(asking, "page", hangs)
+        await watch.look(after=300)
+    assert (await watch.opened())["looked_at"] == before
+    # And it's let go of, for the next one.
+    await watch.look(after=300)
+    assert (await watch.opened())["looked_at"] > before
+
+
 # --- forms and the checkout ------------------------------------------------------------------------
 
 
@@ -465,6 +573,78 @@ async def test_six_emails_a_day_and_what_s_left_is_said_tomorrow(watch: Watch) -
     assert not watch.told
     await watch.look(after=24 * 3600)
     assert len(watch.heard()) == 1
+
+
+async def _six(watch: Watch) -> None:
+    """Six emails sent today, the last of them that the home page is broken."""
+    watch.says("/a", 404)
+    await watch.twice(after=300)
+    for _ in range(2):
+        watch.says("/", 500)
+        await watch.twice(after=300)
+        watch.fine("/")
+        await watch.twice(after=300)
+    watch.says("/", 500)
+    await watch.twice(after=300)
+    assert len(watch.told) == 6
+    assert "until tomorrow" in str(watch.told[-1][1]["last"])
+    watch.told.clear()
+
+
+async def test_what_works_again_past_the_sixth_is_said_tomorrow(watch: Watch) -> None:
+    """Else the last anyone heard of it is that it's broken."""
+    await watch.add()
+    await watch.change(paths=["/a"])
+    await watch.look()
+    await _six(watch)
+    watch.fine("/")
+    await watch.twice(after=300)
+    assert not watch.told
+    await watch.look(after=24 * 3600)
+    [(key, said)] = watch.told
+    assert key == "site-watch.mended"
+    assert said["headline"] == "shop.example: it works again"
+    assert "The home page" in str(said["what"])
+    assert said["rest"] == "Something else on it is still wrong."
+    watch.told.clear()
+    await watch.look(after=300)
+    assert not watch.told
+
+
+@pytest.mark.parametrize("gone", ["broke again", "switched off"])
+async def test_one_that_s_not_so_any_more_isn_t_said_tomorrow(watch: Watch, gone: str) -> None:
+    await watch.add()
+    await watch.change(paths=["/a"])
+    await watch.look()
+    await _six(watch)
+    watch.fine("/")
+    await watch.twice(after=300)
+    if gone == "broke again":
+        watch.says("/", 500)
+        await watch.twice(after=300)
+    else:
+        await watch.change(on=False)
+        watch.fine("/a")
+        await watch.change(on=True)
+    await watch.look(after=24 * 3600)
+    assert [key for key, _ in watch.told if key == "site-watch.mended"] == []
+
+
+async def test_one_that_broke_and_was_mended_again_is_still_said_tomorrow(watch: Watch) -> None:
+    await watch.add()
+    await watch.change(paths=["/a"])
+    await watch.look()
+    await _six(watch)
+    for _ in range(2):
+        watch.fine("/")
+        await watch.twice(after=300)
+        watch.says("/", 500)
+        await watch.twice(after=300)
+    watch.fine("/")
+    await watch.twice(after=300)
+    assert not watch.told
+    await watch.look(after=24 * 3600)
+    assert watch.heard() == ["shop.example: it works again"]
 
 
 # --- changing what's watched ------------------------------------------------------------------------------

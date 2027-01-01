@@ -12,7 +12,7 @@ open. Then its other pages. Their scripts and styles when those changed, each ho
 while in trouble. Its forms, each hour and while in trouble. Its domain, each day.
 
 **Telling** (`_tell`) goes by what hasn't been told yet, not by what just changed, so a
-break past the day's `EMAILS` is told once there's room again.
+break past the day's `EMAILS` is told once there's room again, and so is its mending.
 """
 
 from __future__ import annotations
@@ -281,11 +281,12 @@ async def _drop_pages(db: AsyncSession, site: Site) -> None:
 
 
 async def _end(db: AsyncSession, *which: Any) -> None:
-    """Troubles over with nobody told: what they were about isn't looked at any more."""
+    """Troubles over with nobody told: what they were about isn't looked at any more.
+    One that's over already, and waits for room to be told, isn't told either."""
     await db.execute(
         update(Trouble)
-        .where(*which, Trouble.ended_at.is_(None))
-        .values(ended_at=clock.now(), told_over=True)
+        .where(*which, Trouble.told_over.is_(False))
+        .values(ended_at=func.coalesce(Trouble.ended_at, clock.now()), told_over=True)
     )
 
 
@@ -342,22 +343,27 @@ class _Found:
 
 
 async def look(sessions: Sessions, site_id: uuid.UUID, how: How = "round") -> None:
-    """One look at a site. Does nothing for one that's gone, off or being looked at."""
+    """One look at a site. Does nothing for one that's gone, off or being looked at.
+
+    One that takes too long ends there and keeps what it had found: a site whose files
+    hang would else have each look at it given up on, and nobody told."""
     plan = await _claim(sessions, site_id, how)
     if plan is None:
         return
-    found: _Found | None = None
+    found, done = _Found(), False
     try:
         async with asyncio.timeout(LONGEST), asking.visit() as visit:
-            found = await _ask(visit, plan)
+            await _ask(visit, plan, found)
+        done = True
     except TimeoutError:
-        log.warning("A look at a site took too long and was given up on.")
+        log.warning("A look at a site took too long, and was ended where it was.")
+        done = bool(found.things)
     finally:
-        if found is None:
+        if not done:
             async with sessions() as db:
                 await db.execute(update(Site).where(Site.id == site_id).values(busy_at=None))
                 await db.commit()
-    if found is not None:
+    if done:
         await _keep(sessions, site_id, plan, found)
 
 
@@ -407,15 +413,15 @@ async def _claim(sessions: Sessions, site_id: uuid.UUID, how: How) -> _Plan | No
     return plan
 
 
-async def _ask(visit: Visit, plan: _Plan) -> _Found:
-    """Everything that's due, asked. No transaction is open."""
-    found = _Found()
+async def _ask(visit: Visit, plan: _Plan, found: _Found) -> None:
+    """Everything that's due, asked, each answer put in `found` as it comes: it may be
+    ended at any moment. No transaction is open."""
     home = await asking.page(visit, f"{plan.address}/")
     why = home.finding.why
     # Already believed to be broken, it needs nobody's word for it.
     if why in asking.NOBODY and not plan.home_broken and not await asking.anyone(visit):
         found.unreached = True
-        return found
+        return
     found.add("page", "/", home.title or None, home.finding)
     if home.certificate is not None:
         since, until = home.certificate.since, home.certificate.until
@@ -423,11 +429,11 @@ async def _ask(visit: Visit, plan: _Plan) -> _Found:
     if plan.domain:
         await _ask_domain(visit, plan, found)
     if why is not None or home.url is None:
-        return found
+        return
     if plan.pick:
-        found.picked = [*plan.paths]
-        if not found.picked:
-            found.picked = _pick(await asking.listed(visit, home.url) or asking.links(home))
+        found.picked = [*plan.paths] or _pick(
+            await asking.listed(visit, home.url) or asking.links(home)
+        )
     await _ask_files(visit, plan, found, "/", home)
 
     async def one(path: str) -> None:
@@ -444,7 +450,6 @@ async def _ask(visit: Visit, plan: _Plan) -> _Found:
     await asyncio.gather(*(one(each) for each in paths))
     if plan.forms:
         await _ask_forms(visit, plan, found, home.url)
-    return found
 
 
 async def _ask_files(visit: Visit, plan: _Plan, found: _Found, path: str, opened: Opened) -> None:
@@ -467,16 +472,16 @@ async def _ask_forms(visit: Visit, plan: _Plan, found: _Found, base: httpx.URL) 
     and doesn't list now is asked about too, since a list can fail as well."""
     listed = await asking.forms(visit, base)
     had = [key for kind, key in plan.known if kind == "form"]
-    found.has_forms = bool(listed) or (listed is None and bool(had))
     wanted = listed if listed is not None else [Form(key, "") for key in had]
     if plan.how == "again":
         wanted = [each for each in wanted if plan.troubled("form", each.key)]
-        found.has_forms = None
     for each in wanted:
         went = await asking.rehearse(visit, base, each.key)
         found.forms.add(each.key)
         if went is not None:
             found.add("form", each.key, each.label or None, went)
+    if plan.how != "again":  # said last: every one of them has been tried
+        found.has_forms = bool(listed) or (listed is None and bool(had))
 
 
 async def _ask_domain(visit: Visit, plan: _Plan, found: _Found) -> None:
@@ -657,14 +662,19 @@ async def _tell(db: AsyncSession, site: Site, now: datetime) -> None:
             or (each.why == "runs_out_soon" and each.told_why != "runs_out_soon")
         )
     ]
-    over = [each for each in troubles if each.ended_at is not None]
-    for each in over:
-        each.told_over = True
-    over = [each for each in over if each.told_why is not None]
+    wrong = {(each.kind, each.key) for each in troubles if each.ended_at is None}
+    ended = [each for each in troubles if each.ended_at is not None]
+    for each in ended:
+        each.told_over = each.told_why is None  # nobody heard that it broke
+    # One that broke again while this waited for room works again once that's over too.
+    over = [each for each in ended if not each.told_over and (each.kind, each.key) not in wrong]
     link = f"{PAGE}/{site.id}"
     if new and _room(site, now):
         for each in new:
             each.told_why = each.why
+        heard = {(each.kind, each.key) for each in new}
+        for each in ended:
+            each.told_over = each.told_over or (each.kind, each.key) in heard
         said = new[0].says.rstrip(".") if len(new) == 1 else f"{len(new)} things are wrong"
         first = new[0]
         await notifications.notify_holders(
@@ -681,7 +691,9 @@ async def _tell(db: AsyncSession, site: Site, now: datetime) -> None:
             link=link,
         )
     if over and _room(site, now):
-        still = any(each.ended_at is None for each in troubles)
+        for each in over:
+            each.told_over = True
+        still = bool(wrong)
         one = len(over) == 1
         what = (
             f"It said: {over[0].says} It lasted "

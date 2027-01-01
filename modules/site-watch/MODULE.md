@@ -23,7 +23,7 @@ Uses a site as a visitor would, and tells its owner when something on it breaks:
 - While a home page doesn't open, nothing else of that site is looked at, so one fault is one email.
 - What can't be told from outside (a page that asks for a sign-in, a firewall, an address that goes to another site) is "Couldn't tell" until it has worked once. From then on it's a break.
 
-**It emails at once,** what broke and what puts it right, and again when it works. What breaks in one look is one email. One site sends six a day at most, and the sixth says it's the last until tomorrow.
+**It emails at once,** what broke and what puts it right, and again when it works. What breaks in one look is one email. One site sends six a day at most, and the sixth says it's the last until tomorrow. What breaks or works again after that is said then, if it's still so.
 
 **The pages:** `/admin/watch`, every site, the ones in trouble first; and one opened: what's wrong with what to do about it, each thing that's looked at, how much of the last 30 days its home page was up, and what broke in the last 90. **Look now** looks at everything at once. **Change** has its name, its pages, and a switch for while it's being worked on.
 
@@ -74,6 +74,7 @@ None of its own.
 - On a site that isn't MechFrame's: pages, the certificate and the domain.
 - Not every registry says when a domain runs out. The page says so, and nothing is called wrong.
 - 50 sites at most. It reads the first 2 MB of a page, and 20 of its own scripts and styles.
+- A look at a site takes four minutes at most. One that takes longer ends there and keeps what it had found.
 
 ## Source and license
 

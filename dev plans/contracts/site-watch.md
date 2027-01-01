@@ -65,7 +65,7 @@ Also in the kernel: **`outside.certificate(answer)`**, how long the certificate 
 
 One permission, `site-watch.site.manage`, admin's to start with. Refusals: 404 `site-watch.site_not_found`, 422 `site-watch.invalid`, and 409 `site-watch.already_watched`, `site-watch.full`, `site-watch.changed` and, for a look at one that's switched off, `site-watch.off`.
 
-**Notices** to those who hold it, in the site and by email, each to be turned off by whoever gets it: `site-watch.broke` and `site-watch.mended`. What breaks in one look is one email. One site sends six emails a day at most; the sixth says it's the last until tomorrow.
+**Notices** to those who hold it, in the site and by email, each to be turned off by whoever gets it: `site-watch.broke` and `site-watch.mended`. What breaks in one look is one email. One site sends six emails a day at most; the sixth says it's the last until tomorrow, and what breaks or works again after it is said then, if it's still so.
 
 **Dashboard:** a danger while something's broken, and a setup step, Watch a site.
 

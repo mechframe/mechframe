@@ -19,7 +19,7 @@ import re
 import time
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from html import unescape
 from html.parser import HTMLParser
@@ -108,6 +108,8 @@ class Visit:
 
     http: httpx.AsyncClient
     slots: asyncio.Semaphore
+    #: The scripts and styles asked for so far: one that's on every page is asked for once.
+    files: dict[str, asyncio.Task[bool | None]] = field(default_factory=dict)
 
     @asynccontextmanager
     async def turn(self, longest: float = LONGEST) -> AsyncIterator[None]:
@@ -351,23 +353,34 @@ def mark(addresses: Sequence[str]) -> str:
     return hashlib.sha256("\n".join(sorted(addresses)).encode()).hexdigest()[:32]
 
 
+async def _there(visit: Visit, url: httpx.URL) -> bool | None:
+    """Whether a file is there, its moves followed. None for what can't be told from
+    here: the site turns checkers away, or another site keeps it."""
+    first = url
+    try:
+        async with visit.turn():
+            for _ in range(MAX_MOVES + 1):
+                async with asked(visit.http, "GET", url) as answer:
+                    status, where = answer.status_code, answer.headers.get("location")
+                    if status in (401, 403, 429):
+                        return None
+                    if status not in _MOVES or not where:
+                        return status < 400 and not _html(answer)
+                url = url.join(where).copy_with(fragment=None)
+                if not same_site(first, url):
+                    return None
+    except (TimeoutError, httpx.HTTPError, httpx.InvalidURL):
+        pass
+    return False
+
+
 async def loads(visit: Visit, addresses: Sequence[str]) -> Finding:
     """Whether a page's files are there. One answered with a page of words instead is
     how a site says a file is gone when it answers everything."""
-
-    async def one(address: str) -> bool | None:
-        try:
-            async with visit.turn(), asked(visit.http, "GET", httpx.URL(address)) as answer:
-                status = answer.status_code
-                if status in _MOVES:
-                    return True
-                if status in (401, 403, 429):
-                    return None
-                return status < 400 and not _html(answer)
-        except (TimeoutError, httpx.HTTPError, httpx.InvalidURL):
-            return False
-
-    went = await asyncio.gather(*(one(each) for each in addresses))
+    for each in addresses:
+        if each not in visit.files:
+            visit.files[each] = asyncio.create_task(_there(visit, httpx.URL(each)))
+    went = await asyncio.gather(*(visit.files[each] for each in addresses))
     missing = [address for address, fine in zip(addresses, went, strict=True) if fine is False]
     if not missing:
         return Finding()
