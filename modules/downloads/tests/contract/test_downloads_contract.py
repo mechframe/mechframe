@@ -421,6 +421,61 @@ async def test_a_purchase_the_bank_has_waits_and_opens_again_when_it_s_won(
     assert (opened.status_code, opened.json()["uses_left"]) == (200, 4)
 
 
+async def test_a_purchase_the_bank_gave_back_says_so_to_its_buyer_and_staff(
+    browser: Browser,
+) -> None:
+    """Decision 0164: closed as before, and nobody is told the bank is still looking."""
+    await browser.ready()
+    file = await browser.upload("Lost video")
+    product = await browser.product(file["id"])
+    member_browser = browser.stranger()
+    member = await member_browser.as_new("member")
+    bought = await member_browser.buy(product)
+    (key,) = await browser.keys(member.email)
+    guest = browser.stranger()
+    dispute = await browser.dispute(bought)
+
+    async def read() -> set[tuple[bool, bool]]:
+        [mine] = (await member_browser.http.get(f"{API}/mine")).json()["items"]
+        by_key = (await guest.http.get(f"{API}/keys/{key}")).json()
+        listed = (await browser.http.get(f"{ADMIN}/grants", params={"file": file["id"]})).json()
+        [grant] = [each for each in listed["items"] if each["file"]["id"] == file["id"]]
+        return {(each["held"], each["lost"]) for each in (mine, by_key, grant)}
+
+    async def refusals() -> list[tuple[int, str, bool, str]]:
+        [grant] = (await browser.http.get(f"{ADMIN}/grants", params={"file": file["id"]})).json()[
+            "items"
+        ]
+        found = [
+            await member_browser.http.post(f"{API}/files/{file['id']}/link"),
+            await guest.http.post(f"{API}/keys/{key}/link"),
+            await browser.http.post(f"{ADMIN}/grants/{grant['id']}/resend"),
+            await browser.http.post(f"{ADMIN}/orders/{bought.order_id}/resend"),
+        ]
+        said = [(each.status_code, each.json()) for each in found]
+        return [(status, body["code"], body["lost"], body["detail"][:28]) for status, body in said]
+
+    assert await read() == {(True, False)}
+    assert await refusals() == [
+        (409, "downloads.held", False, "Your bank is looking into th"),
+        (409, "downloads.held", False, "Your bank is looking into th"),
+        (409, "downloads.held", False, "The buyer's bank took this p"),
+        (409, "downloads.held", False, "The buyer's bank took this p"),
+    ]
+    await browser.bank_says(dispute, "lost")
+    assert await read() == {(True, True)}
+    assert await refusals() == [
+        (409, "downloads.held", True, "Your bank gave you this paym"),
+        (409, "downloads.held", True, "Your bank gave you this paym"),
+        (409, "downloads.held", True, "The buyer's bank gave them t"),
+        (409, "downloads.held", True, "The buyer's bank gave them t"),
+    ]
+    await browser.bank_says(dispute, "won")
+    assert await read() == {(False, False)}
+    opened = await guest.http.post(f"{API}/keys/{key}/link")
+    assert (opened.status_code, opened.json()["uses_left"]) == (200, 4)
+
+
 async def test_a_file_bought_again_downloads_while_the_first_purchase_waits(
     browser: Browser,
 ) -> None:

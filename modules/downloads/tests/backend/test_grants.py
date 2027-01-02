@@ -18,6 +18,7 @@ import asyncio
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from downloads import service
@@ -202,10 +203,12 @@ async def test_a_key_spends_nothing_while_storage_is_off(
 # --- the buyer's bank (`dev plans/contracts/chargebacks.md` §2, decision 0153) -----------------
 
 
-async def _hold(database: Database, source: str, on: bool, minutes: int) -> bool:
+async def _hold(
+    database: Database, source: str, on: bool, minutes: int, *, lost: bool = False
+) -> bool:
     at = datetime(2026, 12, 30, 12, tzinfo=UTC) + timedelta(minutes=minutes)
     async with database.sessions() as db:
-        changed = await service.held(db, source, on, as_of=at)
+        changed = await service.held(db, source, on, lost=lost, as_of=at)
         await db.commit()
         return changed
 
@@ -238,6 +241,52 @@ async def test_the_newest_word_from_the_bank_stands_in_any_order(
         assert await db.scalar(select(Hold.held).where(Hold.source == source)) is False
     never = f"shop.order:{uuid.uuid4()}"
     assert await _hold(database, never, False, 0) is False
+
+
+async def test_a_lost_purchase_is_told_from_one_the_bank_still_has(
+    database: Database, installed: None
+) -> None:
+    """Decision 0164. Two purchases of one file: it's lost once both are, and one bought
+    besides that's used up asks for more, since nothing waits for a lost one."""
+    file_id = await a_file(database)
+    buyer = f"lost-{uuid.uuid4().hex[:8]}@example.test"
+    sales = [paid(file_id, email=buyer) for _ in range(3)]
+    first, second, third = (service.order_source(each.order_id) for each in sales)
+    for each in sales[:2]:
+        await _deliver(database, each)
+
+    async def read() -> tuple[bool, bool, str, Any]:
+        async with database.sessions() as db:
+            [mine] = (await service.mine(db, entitlements.Subject(None, buyer)))["items"]
+            with pytest.raises(Problem) as refused:
+                await service.spend(db, file_id, entitlements.Subject(None, buyer))
+            problem = refused.value
+            return mine["held"], mine["lost"], problem.code, problem.extra.get("lost")
+
+    assert await _hold(database, first, True, 0) is True
+    assert await _hold(database, first, True, 1, lost=True) is False  # closed already: new words
+    assert await _hold(database, first, True, 0) is False  # the older word, heard late
+    assert await _hold(database, second, True, 1) is True
+    assert await read() == (True, False, "downloads.held", False)
+    assert await _hold(database, second, True, 2, lost=True) is False
+    assert await read() == (True, True, "downloads.held", True)
+
+    await _deliver(database, sales[2])
+    async with database.sessions() as db:
+        await db.execute(update(Grant).where(Grant.source == third).values(uses_left=0))
+        await db.commit()
+    assert await read() == (False, False, "downloads.used_up", None)
+    # Opened again, it isn't lost any more.
+    assert await _hold(database, first, False, 3, lost=True) is True
+    async with database.sessions() as db:
+        kept = select(Hold.held, Hold.lost).where(Hold.source == first)
+        assert (await db.execute(kept)).one() == (False, False)
+
+
+async def test_a_hold_queued_before_the_update_reads_as_on_hold() -> None:
+    from downloads.events import OrderHeld
+
+    assert OrderHeld.model_validate({"order_id": str(uuid.uuid4()), "held": True}).lost is False
 
 
 async def test_the_proof_of_a_sale_is_what_was_fetched_and_when(

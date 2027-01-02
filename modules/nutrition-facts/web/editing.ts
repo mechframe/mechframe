@@ -5,9 +5,10 @@
 // row; a save sends the whole map, as the server takes it.
 import type { FieldConflict, SettingsConflict } from "@/kernel";
 
-import type { AdminPanel, Change, Nutrient, SourceKind } from "./api";
+import type { AdminPanel, Change, DraftSource, Nutrient, PanelSource, SourceKind } from "./api";
 
-export type SourceForm = { kind: SourceKind; name: string; url: string; date: string };
+/** A source as its fields hold it: a kind of "" is one nobody has picked yet. */
+export type SourceForm = { kind: SourceKind | ""; name: string; url: string; date: string };
 /** An amount as typed: blank for one that isn't on the panel. */
 export type ValueForm = { text: string; estimated: boolean };
 export type Form = { serving: string; sources: SourceForm[]; values: Record<string, ValueForm> };
@@ -22,10 +23,15 @@ export const BLANK: ValueForm = { text: "", estimated: true };
 
 export const KINDS: Record<SourceKind, string> = { lab: "A lab's analysis", label: "The product's label", database: "A food database" };
 
+/** Whether a source says what it is and its name, as one on the site does. */
+export function complete(source: DraftSource): source is PanelSource {
+  return source.kind !== null && source.words !== null && source.name !== "";
+}
+
 export function formOf(panel: AdminPanel): Form {
   return {
     serving: panel.serving,
-    sources: panel.sources.map((each) => ({ kind: each.kind, name: each.name, url: each.url ?? "", date: each.date ?? "" })),
+    sources: panel.sources.map((each) => ({ kind: each.kind ?? "", name: each.name, url: each.url ?? "", date: each.date ?? "" })),
     values: Object.fromEntries(Object.entries(panel.values).map(([key, held]) => [key, { text: String(held.amount), estimated: held.estimated }])),
   };
 }
@@ -65,7 +71,7 @@ export function changed(form: Form, base: Form): FormField[] {
 export function body(form: Form, fields: readonly FormField[]): Omit<Change, "version"> {
   const sent: Omit<Change, "version"> = {};
   if (fields.includes("serving")) sent.serving = form.serving.trim();
-  if (fields.includes("sources")) sent.sources = form.sources.map((each) => ({ kind: each.kind, name: each.name.trim(), url: each.url.trim() || null, date: each.date || null }));
+  if (fields.includes("sources")) sent.sources = form.sources.map((each) => ({ kind: each.kind || null, name: each.name.trim(), url: each.url.trim() || null, date: each.date || null }));
   if (fields.some((field) => field.startsWith("value."))) {
     sent.values = Object.fromEntries(Object.entries(form.values).flatMap(([key, held]) => {
       const amount = amountOf(held.text);
@@ -98,7 +104,7 @@ export function labelsOf(nutrients: readonly Nutrient[]): Record<string, string>
 /** A field of a form as the conflict panel says it. */
 export function said(field: FormField, form: Form, nutrients: readonly Nutrient[]): string {
   if (field === "serving") return form.serving.trim() || "Nothing";
-  if (field === "sources") return form.sources.map((each) => `${KINDS[each.kind]}: ${each.name.trim() || "not named"}`).join("; ") || "None";
+  if (field === "sources") return form.sources.map((each) => `${each.kind ? KINDS[each.kind] : "No kind picked"}: ${each.name.trim() || "not named"}`).join("; ") || "None";
   const held = valueOf(form, nutrientOf(field));
   if (!held.text.trim()) return "Not on the panel";
   const unit = nutrients.find((each) => each.key === nutrientOf(field))?.unit ?? "";

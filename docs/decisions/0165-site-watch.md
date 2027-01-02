@@ -27,5 +27,5 @@
   - A rehearsal costs the site what the real thing does, once an hour for each watcher at most, and two calls to Stripe for a checkout. Stripe keeps each as an expired session with no payment.
   - A rehearsal proves that an email is queued, not that it arrives. `mail-log` has that.
   - If the watcher is down, nobody watches. Two sites can watch each other.
-  - The spec is 1.32, a minor. The kernel is `0.1.0-dev.37`. 1.31 and `dev.36` are another change's.
+  - The spec is 1.32, a minor. The kernel is `0.1.0-dev.37`.
 - **See:** SPEC 4, 6 and 7; `kernel/backend/kernel/rehearsal.py`; `kernel/backend/kernel/outside.py`; `modules/site-watch/MODULE.md`.

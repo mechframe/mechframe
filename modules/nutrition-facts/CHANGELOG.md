@@ -1,5 +1,13 @@
 # Changelog: nutrition-facts
 
+## 0.1.4
+
+- Fixed: a new source has no kind picked. It started as **A lab's analysis**, so a panel whose numbers came off a product's label could say a lab had measured them, unless somebody noticed.
+- Changed: a panel can't go on the site, or be saved there, until each source says its kind as well as its name: 422 `nutrition-facts.not_ready`. A draft may be saved without.
+- Changed: in a save, a source's `kind` may be null or left out, and staff's answers may say null. The public's never do.
+- **To upgrade:** copy the module's files again over the site's. No migration. **Then look at each panel on the site that says "A lab's analysis"**, and pick the right kind where no lab was asked: nothing can tell those from the true ones.
+- Tests: each seen failing first.
+
 ## 0.1.3
 
 - Changed: "What's the panel for?" is the kit's window (`ItemPicker`, decision 0155): every kind of thing is searched at once as it's typed. One that has a panel already still links to it.

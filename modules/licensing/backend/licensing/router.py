@@ -300,7 +300,7 @@ async def file_link(
 )
 async def read_key(key: Key, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """The license a mailed key opens."""
-    return sales.license_view(await sales.by_key(db, key))
+    return await sales.license_view(db, await sales.by_key(db, key))
 
 
 @router.post(

@@ -1861,8 +1861,7 @@
   background: color-mix(in srgb, var(--mf-color-accent) 8%, transparent);
 }
 
-/* The kit's grip (decision 0156), the board's dots 14px in from the edge, as tall as its row.
-   On a phone the kit draws a grip 4px over the gap on each side, which this one has no need of. */
+/* The kit's grip (decision 0156), the board's dots 14px in from the edge, as tall as its row. */
 .mf-channels-row .mf-sort-handle {
   align-self: stretch;
 }
@@ -1874,6 +1873,20 @@
   margin-inline: 0;
   padding: 0 0 0 14px;
   border-radius: 0;
+}
+
+/* On a phone it's a thumb's 44px, the dots in its middle. It lies over the 10px gap and the first
+   4px of the name's button, so nothing moves; beside Move up and Move down it takes its own room. */
+@media (max-width: 48rem) {
+  .mf-channels-row .mf-sort-grip {
+    padding-inline: 14px;
+  }
+
+  .mf-channels-row .mf-sort-grip:last-child {
+    position: relative;
+    z-index: 1;
+    margin-inline-end: -14px;
+  }
 }
 
 /* The outline is transparent, not none: forced colours draw it when they drop the shadow

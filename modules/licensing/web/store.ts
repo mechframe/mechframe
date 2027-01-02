@@ -50,6 +50,8 @@ export type Finding = { genre: string; mood: string; key: string; tempo: string 
 
 /** What a license says to its buyer while their bank looks into the payment (decision 0153). */
 export const ON_HOLD = "Your bank is looking into this payment, so this is on hold. If that's a mistake, tell your bank or write to us.";
+/** The same once the bank has decided, and the money is theirs again (`lost`, decision 0164). */
+export const LOST = "Your bank gave you this payment back, so this is closed. If that's a mistake, write to us.";
 
 export const NOTHING: Finding = { genre: "", mood: "", key: "", tempo: "" };
 

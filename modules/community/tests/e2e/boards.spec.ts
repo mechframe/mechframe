@@ -1997,6 +1997,23 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       // The dots are 14px in from the edge at every width: the kit draws a phone's grip over the gaps beside it.
       const { row: rowBox, dots } = await boxesOf(page, { row: first, dots: first.locator(".mf-sort-grip svg") });
       expect.soft(dots.x - rowBox.x, at).toBeCloseTo(14, 0);
+      // The names stand where a computer's do. On a phone the grip is a thumb wide over the gap
+      // beside it, and takes the press there, with Move up and Move down shown or not.
+      const grip = first.locator(".mf-sort-grip");
+      const { grip: gripBox, name: nameBox } = await boxesOf(page, { grip, name: first.getByText("#announcements") });
+      expect.soft(nameBox.x - rowBox.x, at).toBeCloseTo(40, 0);
+      expect.soft(gripBox.width, at).toBeCloseTo(size.width === 1440 ? 30 : 44, 0);
+      if (size.width !== 1440) {
+        await page.mouse.click(gripBox.x + 42, gripBox.y + gripBox.height / 2);
+        await expect.soft(grip, at).toHaveAttribute("aria-expanded", "true");
+        const open = await boxesOf(page, { grip, up: first.locator(".mf-sort-step--up"), down: first.locator(".mf-sort-step--down"), name: first.getByText("#announcements") });
+        expect.soft(open.grip.width, at).toBeCloseTo(44, 0);
+        expect.soft(open.up.x, at).toBeGreaterThanOrEqual(open.grip.x + open.grip.width);
+        expect.soft(open.name.x, at).toBeGreaterThanOrEqual(open.down.x + open.down.width);
+        expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), at).toBeLessThanOrEqual(0);
+        await grip.click();
+        await expect.soft(grip, at).toHaveAttribute("aria-expanded", "false");
+      }
 
       // CA1: the list and the settings at left, "Edit channel" a card at right, always shown,
       // editing the chosen row; one column on a phone.

@@ -44,7 +44,9 @@ This half is a hole in what's built, so every site that sells gets it with an up
 
 **Once it's lost,** Orders says that and not "On hold" (shop 0.1.18): "Chargeback lost", and "Not shipped" or "Withdrawn". `payments.public`'s `lost(db, checkout_ids)` (0.1.13) tells it from one the bank is still deciding. What's closed stays closed: only the words differ.
 
-**What the buyer reads** is the same three times: "Your bank is looking into this payment, so this is on hold. If that's a mistake, tell your bank or write to us."
+Since decision 0164 the other two say it as well, to staff and to the buyer. shop (0.1.19) gives `lost` beside `held` on a buyer's order, and `shop.order.held` is v2 `{order_id, held, lost}`, said again when the bank decides for the buyer. downloads (0.1.17) keeps it beside the hold. licensing (0.1.8) asks `payments.public`. Staff read "Chargeback lost" in all three. A refusal is the same 409, with `lost` in it. A license's public page says what it says of a refunded one, "Not valid": anyone may read it, and which of the two it was is the buyer's business.
+
+**What the buyer reads** is the same three times: "Your bank is looking into this payment, so this is on hold. If that's a mistake, tell your bank or write to us." Once it's lost: "Your bank gave you this payment back, so this is closed. If that's a mistake, write to us."
 
 ## 3. The proof: a hook in the kernel
 
@@ -77,7 +79,7 @@ Requires `payments`. **Marketplace › Chargebacks**, `/admin/chargebacks`, for 
 ## 5. Data
 
 - `payments_dispute` (payments): Stripe's id, the checkout, amount, currency, reason, status, state, when to answer by, the time of the newest notice, when it was let go and by whom. No name, no address.
-- `shop_order.held_at`, `downloads_hold` (source, held, as of when), `licensing_license.held_at`.
+- `shop_order.held_at`, `downloads_hold` (source, held, as of when, and lost since downloads 0.1.17), `licensing_license.held_at`.
 - `chargebacks_case`: the owner's words and their version, what was bought in a line, whose sale it was, when it was put in Stripe and with which words, what the owner was last told and when they were reminded. `chargebacks_state`: when Stripe was last seen to send the three.
 - **Export and erase:** a dispute has no person on it but through its checkout, which payments already forgets, and payments knows a buyer by their account alone. So the case keeps whose sale it was, as its seller had it, and a guest's is found by the address they bought with. The owner's words may name them: both go when that person is erased.
 
@@ -86,6 +88,7 @@ Requires `payments`. **Marketplace › Chargebacks**, `/admin/chargebacks`, for 
 - Files (a picture of a signature, a PDF) aren't put in Stripe from here: they're added there.
 - Nothing decides whether to fight: small ones may cost more than they're worth, since Stripe charges a fee to answer by hand, returned on a win. The page says so.
 - A sale made before this update has its proof too. A dispute opened before it isn't here until Stripe's next notice about it.
+- A chargeback lost before downloads 0.1.17 goes on saying On hold on Downloads, unless the bank changes its mind: payments tells of a change only, so another notice that says "lost" changes nothing. Orders and Licenses sold say it was lost at once.
 - Card payments alone, as payments takes.
 - An order lost before it shipped keeps its stock taken: put it back by hand.
 - downloads keeps how many times a file's link was given and when last, not each time and address, nor whether the file then came down. shop knows its receipt was queued, not that it arrived.

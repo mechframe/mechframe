@@ -207,8 +207,9 @@ describe("the form", () => {
     expect(said("value.zinc", form, NUTRIENTS)).toBe("Not on the panel");
     expect(said("sources", form, NUTRIENTS)).toBe("A lab's analysis: Acme Labs");
     expect(said("sources", { ...form, sources: [] }, NUTRIENTS)).toBe("None");
+    expect(said("sources", { ...form, sources: [{ kind: "", name: "Acme Labs", url: "", date: "" }] }, NUTRIENTS)).toBe("No kind picked: Acme Labs");
     expect(missingWords([])).toBe("");
-    expect(missingWords(["serving", "source", "calories"])).toBe("a serving size, a named source and its calories");
+    expect(missingWords(["serving", "source", "calories"])).toBe("a serving size, a complete source and its calories");
   });
 });
 
@@ -229,7 +230,7 @@ describe("Content › Nutrition facts", () => {
     });
     renderApp({ path: "/admin/nutrition-facts", modules: [nutrition], session: both });
 
-    expect(await screen.findByRole("row", { name: /Chocolate tart/ })).toHaveTextContent("DraftNeeds a named source and its calories.");
+    expect(await screen.findByRole("row", { name: /Chocolate tart/ })).toHaveTextContent("DraftNeeds a complete source and its calories.");
     expect(screen.getByRole("row", { name: /Loaf/ })).toHaveTextContent("Check the numbers");
     expect(screen.getByRole("row", { name: /Pie/ })).toHaveTextContent("LiveShows once what it's for is on the site.");
     expect(screen.getByRole("row", { name: /Something that's been deleted/ })).toHaveTextContent("What it's for was deleted.");
@@ -348,6 +349,35 @@ describe("the editor", () => {
       expect(part).toHaveAccessibleDescription("More than Total Fat, which it's a part of.");
     });
     expect(screen.getByRole("textbox", { name: "Total Fat (g)" })).toBeInvalid();
+  });
+
+  it("starts a new source with no kind picked, and saves it as one nobody has said", async () => {
+    const draft = panel({ sources: [], missing: ["source"] });
+    const unsaid = { kind: null, words: null, name: "Acme Labs", url: null, date: null };
+    const sent = routed({ [`GET ${ONE}`]: { status: 200, body: draft }, [`PATCH ${ONE}`]: { status: 200, body: panel({ version: 4, missing: ["source"], sources: [unsaid] }) } });
+    renderApp({ path: `/admin/nutrition-facts/${ID}`, modules: [nutrition], session: both });
+    await userEvent.click(await screen.findByRole("button", { name: "Add a source" }));
+    const source = within(screen.getByRole("group", { name: "Source" }));
+    expect(source.getByLabelText("Kind")).toHaveDisplayValue("Choose one");
+    await userEvent.type(source.getByLabelText("Name"), "Acme Labs");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(called(sent, "PATCH", ONE)).toHaveLength(1);
+    });
+    expect(await json(called(sent, "PATCH", ONE)[0])).toEqual({ version: 3, sources: [{ kind: null, name: "Acme Labs", url: null, date: null }] });
+    expect(await screen.findByText("Nobody sees it yet. It still needs a complete source.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Kind")).toHaveDisplayValue("Choose one");
+    // What visitors would see names no source that says nothing of its kind.
+    expect(within(screen.getByRole("region", { name: "Nutrition Facts" })).queryByText(/Acme Labs/)).toBeNull();
+  });
+
+  it("says what a source lacks beside it when the panel can't go on the site", async () => {
+    const draft = panel({ sources: [{ kind: null, words: null, name: "Acme Labs", url: null, date: null }], missing: ["source"] });
+    const words = "Say where the numbers came from: each source's kind and its name.";
+    routed({ [`GET ${ONE}`]: { status: 200, body: draft }, [`POST ${ONE}/publish`]: problem(422, "nutrition-facts.not_ready", { errors: { source: [words] } }) });
+    renderApp({ path: `/admin/nutrition-facts/${ID}`, modules: [nutrition], session: both });
+    await userEvent.click(await screen.findByRole("button", { name: "Put it on the site" }));
+    expect(await screen.findByText(words)).toBeInTheDocument();
   });
 
   it("makes every number an estimate while a food database is a source", async () => {

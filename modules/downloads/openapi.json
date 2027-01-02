@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Downloads",
-    "version": "0.1.16"
+    "version": "0.1.17"
   },
   "paths": {
     "/api/downloads/mine": {
@@ -1078,6 +1078,10 @@
             "type": "boolean",
             "title": "Held"
           },
+          "lost": {
+            "type": "boolean",
+            "title": "Lost"
+          },
           "bought_at": {
             "type": "string",
             "format": "date-time",
@@ -1109,6 +1113,7 @@
           "uses_left",
           "revoked",
           "held",
+          "lost",
           "bought_at",
           "used_at"
         ],
@@ -1291,6 +1296,10 @@
           "held": {
             "type": "boolean",
             "title": "Held"
+          },
+          "lost": {
+            "type": "boolean",
+            "title": "Lost"
           }
         },
         "additionalProperties": false,
@@ -1304,7 +1313,8 @@
           "uses",
           "uses_left",
           "revoked",
-          "held"
+          "held",
+          "lost"
         ],
         "title": "KeyView",
         "description": "The file an emailed key opens, as its page draws it."
@@ -1379,6 +1389,10 @@
           "held": {
             "type": "boolean",
             "title": "Held"
+          },
+          "lost": {
+            "type": "boolean",
+            "title": "Lost"
           }
         },
         "additionalProperties": false,
@@ -1392,7 +1406,8 @@
           "order_number",
           "uses",
           "uses_left",
-          "held"
+          "held",
+          "lost"
         ],
         "title": "MyDownload",
         "description": "One file someone bought, as their account's Downloads draws it."

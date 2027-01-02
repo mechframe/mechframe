@@ -7,6 +7,8 @@
   delivery heard after it makes none (`service.refunded`).
 - `shop.order.held`: the order's grants wait while the buyer's bank has the
   payment, and open again after (`service.held`); the newest event stands.
+  Version 2 says whether the bank gave the buyer the money (decision 0164); a
+  version 1 delivery still queued doesn't, so it reads as on hold.
 - `auth.user.verified`: the guest purchases at the address an account just
   confirmed become the account's (`service.joined`). Version 2 names that
   address (decision 0079), so a move before the join runs loses none; a
@@ -60,12 +62,14 @@ class OrderRefunded(BaseModel):
 
 
 class OrderHeld(BaseModel):
-    """downloads' view of shop's `shop.order.held` v1."""
+    """downloads' view of shop's `shop.order.held`, v1 and v2."""
 
     model_config = ConfigDict(extra="ignore")
 
     order_id: uuid.UUID
     held: bool
+    #: The bank gave the buyer the money (v2).
+    lost: bool = False
 
 
 async def _paid(ctx: jobs.Context, event: events.Event) -> None:
@@ -92,7 +96,11 @@ async def _held(ctx: jobs.Context, event: events.Event) -> None:
     heard = event.parse(OrderHeld)
     async with ctx.sessions() as db:
         await service.held(
-            db, service.order_source(heard.order_id), heard.held, as_of=event.emitted_at
+            db,
+            service.order_source(heard.order_id),
+            heard.held,
+            lost=heard.lost,
+            as_of=event.emitted_at,
         )
         await db.commit()
 

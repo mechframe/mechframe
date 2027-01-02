@@ -293,6 +293,13 @@ async def _sign_up(api: Api) -> httpx.Response:
     )
 
 
+async def _said(api: Api) -> Any:
+    """What the site tells a stranger about signing up."""
+    answer = await api.another_browser().http.get("/api/auth/sign-up")
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
 async def test_the_sign_up_mode_is_a_setting_sign_up_follows(api: Api) -> None:
     await _as_owner(api)
     form = await _form(api, AUTH)
@@ -301,10 +308,14 @@ async def test_the_sign_up_mode_is_a_setting_sign_up_follows(api: Api) -> None:
     assert form["values"]["sign_up_mode"] in ("open", "invite", "closed")
     async with _sign_up_mode(api, "closed"):
         assert _code(await _sign_up(api)) == (403, "auth.sign_up_closed")
+        # Said before the form is filled in, to anyone (decision 0164).
+        assert await _said(api) == {"mode": "closed"}
     async with _sign_up_mode(api, "invite"):
         assert _code(await _sign_up(api)) == (403, "auth.invite_required")
+        assert await _said(api) == {"mode": "invite"}
     async with _sign_up_mode(api, "open"):
         assert (await _sign_up(api)).status_code == 202
+        assert await _said(api) == {"mode": "open"}
     refused = await _save(api, {"sign_up_mode": "everyone"}, version=form["version"], path=AUTH)
     assert _code(refused) == (422, "kernel.invalid_request"), refused.text
 

@@ -270,6 +270,8 @@ def test_a_source_may_leave_its_link_and_day_out() -> None:
     body = PanelSourceBody.model_validate({"kind": "label", "name": " Oat flour ", "url": " "})
     assert (body.name, body.url, body.date) == ("Oat flour", None, None)
     assert PanelSourceBody.model_validate({"kind": "label", "date": ""}).date is None
+    # A draft's may say nothing of its kind yet, which no default fills in.
+    assert PanelSourceBody.model_validate({"name": "Acme Labs"}).kind is None
     linked = PanelSourceBody.model_validate({"kind": "database", "url": "https://fdc.test/x?y=1"})
     assert linked.url == "https://fdc.test/x?y=1"
 
@@ -307,6 +309,15 @@ async def test_a_food_database_makes_every_value_an_estimate(
     assert (await service.one(db, panel))["all_estimated"] is False
 
 
+async def test_a_draft_keeps_a_source_nobody_has_said_the_kind_of(
+    db: AsyncSession, pantry: Pantry
+) -> None:
+    panel, _by = await draft(db, pantry, sources=[{**LAB, "kind": None}])
+    shown = await service.one(db, panel)
+    assert [(each["kind"], each["words"]) for each in shown["sources"]] == [(None, None)]
+    assert (shown["missing"], shown["all_estimated"]) == (["source"], False)
+
+
 # --- going live --------------------------------------------------------------------------------
 
 
@@ -316,6 +327,9 @@ async def test_a_food_database_makes_every_value_an_estimate(
         ({"serving": ""}, "serving"),
         ({"sources": []}, "source"),
         ({"sources": [{**LAB, "name": ""}]}, "source"),
+        # Named, with nobody having said what it is (decision 0164's fault 4).
+        ({"sources": [{**LAB, "kind": None}]}, "source"),
+        ({"sources": [LAB, {**DATABASE, "kind": None}]}, "source"),
         ({"values": {"sodium": {"amount": 1.0, "estimated": True}}}, "calories"),
     ],
 )

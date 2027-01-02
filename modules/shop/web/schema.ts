@@ -968,6 +968,8 @@ export interface components {
             tracking: string | null;
             /** Held */
             held: boolean;
+            /** Lost */
+            lost: boolean;
             /**
              * Created At
              * Format: date-time

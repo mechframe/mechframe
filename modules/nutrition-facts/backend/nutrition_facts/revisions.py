@@ -51,7 +51,8 @@ async def _name(db: AsyncSession, thing: service.Thing) -> str:
 
 
 def _source_words(source: Mapping[str, Any]) -> str:
-    said = [f"{service.SOURCE_WORDS[source['kind']]}: {source['name'] or 'not named'}"]
+    kind = service.SOURCE_WORDS.get(source["kind"], "No kind picked")
+    said = [f"{kind}: {source['name'] or 'not named'}"]
     if source.get("date"):
         day = date.fromisoformat(source["date"])
         said.append(f"{day:%B} {day.day}, {day.year}")

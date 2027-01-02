@@ -698,6 +698,54 @@
       "says": "On a site with the new Feeds module, people who follow it in a reader get each post's whole text. The blog itself is the same."
     },
     {
+      "id": "2027-01-01-kernel-closed-sign-up",
+      "module": "kernel",
+      "touches": ["design"],
+      "says": "While sign-ups are closed, the sign-up page says so at once and offers Sign in, where it let someone fill in the whole form first. On an invite-only site it says that. In the admin, the Search or jump to window has a Cancel button, for a tablet with no Escape key."
+    },
+    {
+      "id": "2027-01-01-shop-lost-to-the-buyer",
+      "module": "shop",
+      "version": "0.1.19",
+      "touches": [],
+      "says": "A buyer's own order can say that their bank gave them the money back, where it could only say the bank was looking into it. Downloads uses it. Nothing about taking money changes."
+    },
+    {
+      "id": "2027-01-01-downloads-lost",
+      "module": "downloads",
+      "version": "0.1.17",
+      "touches": ["design"],
+      "says": "A download whose chargeback was lost says so, to you and to its buyer, where it went on saying On hold. Only the words change: it was closed already and stays closed."
+    },
+    {
+      "id": "2027-01-01-licensing-lost",
+      "module": "licensing",
+      "version": "0.1.8",
+      "touches": ["design"],
+      "says": "A beat license whose chargeback was lost says so, to you and to its buyer, where it went on saying On hold. Its public page says Not valid, as for a refunded one. Only the words change: its files were closed already and stay closed."
+    },
+    {
+      "id": "2027-01-01-community-channel-dots-size",
+      "module": "community",
+      "version": "0.4.11",
+      "touches": [],
+      "says": "On a phone, the dots each channel is dragged by, on the admin's Channels page, are easier to press. Nothing looks different."
+    },
+    {
+      "id": "2027-01-01-nutrition-source-kind",
+      "module": "nutrition-facts",
+      "version": "0.1.4",
+      "touches": ["design"],
+      "says": "A new source on a nutrition panel has no kind picked, where it started as A lab's analysis, and a panel needs one before it goes on the site. Look at any panel on your site that says A lab's analysis, and change it if no lab measured those numbers."
+    },
+    {
+      "id": "2027-01-01-newsletter-why-set-aside",
+      "module": "campaigns",
+      "version": "0.1.12",
+      "touches": ["design"],
+      "says": "Setting a subscriber aside asks why with nothing picked, where it started as It bounced."
+    },
+    {
       "id": "2027-01-01-kernel-rehearsals",
       "module": "kernel",
       "touches": [],
@@ -706,7 +754,7 @@
     {
       "id": "2027-01-01-shop-checkout-tried",
       "module": "shop",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "touches": ["money"],
       "says": "Another site that runs Site watch can try your checkout, once an hour. It starts one at Stripe for one of your products and ends it there at once: nobody is charged, no order is made and no stock is held. Stripe's list of checkout sessions shows each as expired."
     }

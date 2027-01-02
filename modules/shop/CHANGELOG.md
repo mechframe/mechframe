@@ -1,9 +1,16 @@
 # Changelog: shop
 
-## 0.1.19
+## 0.1.20
 
 - Added: the checkout can be tried with nothing kept (`rehearsals.py`, hook 18, decision 0165), so `site-watch` on another site can say when it stops working. One thing that's for sale is taken through it: the checkout is started at Stripe and ended there at once, so nobody can pay it, and no stock is held, no order kept and no order number used up. A shop that isn't open, or has nothing in stock, says there's nothing to try.
 - **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.37` or later, so upgrade the kernel first.
+
+## 0.1.19
+
+- Added: `lost` on an order as its buyer reads it (`GET /orders/mine` and the order opened by a mailed key), beside `held`. Once a chargeback is lost, the buyer has their money back, and a site's own order pages can say that in place of "Your bank is looking into this payment" (decision 0164).
+- Changed: `shop.order.held` is v2, `{order_id, held, lost}`, and it's said again when the bank decides for the buyer, so a module that delivers can say the same. What's closed stays closed.
+- **To upgrade:** copy the module's files again over the site's. No migration, and orders already lost say so at once. A site that draws its own order pages may show `lost`; one that doesn't is as it was. A module of the site's own that listens to `shop.order.held` may now hear `held` twice.
+- Tests: each seen failing first.
 
 ## 0.1.18
 

@@ -169,11 +169,22 @@ class PanelSummaries(Answer):
     items: list[PanelSummary]
 
 
+class PanelSourceDraft(Answer):
+    """A source as the editor has it, which may not say its kind or its name yet."""
+
+    kind: SourceKind | None
+    #: The kind in words; null while there's none.
+    words: str | None
+    name: str
+    url: str | None
+    date: Day | None
+
+
 class AdminPanel(PanelSummary):
     """A panel as its editor shows it."""
 
     serving: str
-    sources: list[PanelSource]
+    sources: list[PanelSourceDraft]
     #: By nutrient; one that isn't here was never entered.
     values: dict[str, PanelValue]
     #: A source is a food database, so every value is an estimate.
@@ -229,7 +240,8 @@ class NewPanel(_Body):
 
 
 class PanelSourceBody(_Body):
-    kind: SourceKind
+    #: A draft may still lack it: it's never guessed, since visitors read it as a fact.
+    kind: SourceKind | None = None
     #: "USDA FoodData Central". A draft may still lack it.
     name: str = Field(default="", max_length=MAX_SOURCE_NAME)
     #: An https address.

@@ -56,6 +56,7 @@ function sold(beat: string, fields: Partial<License>): License {
     issued_at: "2026-12-20T15:00:00Z",
     revoked_at: null,
     held_at: null,
+    lost: false,
     ...fields,
   };
 }

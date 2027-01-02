@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Nutrition facts",
-    "version": "0.1.3"
+    "version": "0.1.4"
   },
   "paths": {
     "/api/nutrition-facts/panels": {
@@ -695,7 +695,7 @@
           },
           "sources": {
             "items": {
-              "$ref": "#/components/schemas/PanelSource"
+              "$ref": "#/components/schemas/PanelSourceDraft"
             },
             "type": "array",
             "title": "Sources"
@@ -1280,11 +1280,18 @@
       "PanelSourceBody": {
         "properties": {
           "kind": {
-            "type": "string",
-            "enum": [
-              "lab",
-              "label",
-              "database"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "lab",
+                  "label",
+                  "database"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ],
             "title": "Kind"
           },
@@ -1321,10 +1328,76 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "kind"
-        ],
         "title": "PanelSourceBody"
+      },
+      "PanelSourceDraft": {
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "lab",
+                  "label",
+                  "database"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "words",
+          "name",
+          "url",
+          "date"
+        ],
+        "title": "PanelSourceDraft",
+        "description": "A source as the editor has it, which may not say its kind or its name yet."
       },
       "PanelSummaries": {
         "properties": {

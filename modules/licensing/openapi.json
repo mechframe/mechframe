@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Licensing",
-    "version": "0.1.7"
+    "version": "0.1.8"
   },
   "paths": {
     "/api/licensing/works": {
@@ -2449,6 +2449,10 @@
             ],
             "title": "Held At"
           },
+          "lost": {
+            "type": "boolean",
+            "title": "Lost"
+          },
           "files": {
             "items": {
               "type": "string",
@@ -2504,6 +2508,7 @@
           "email",
           "status",
           "held_at",
+          "lost",
           "files",
           "test",
           "hash",
@@ -3645,6 +3650,10 @@
             "type": "boolean",
             "title": "Held"
           },
+          "lost": {
+            "type": "boolean",
+            "title": "Lost"
+          },
           "files": {
             "items": {
               "type": "string",
@@ -3670,6 +3679,7 @@
           "issued_at",
           "status",
           "held",
+          "lost",
           "files"
         ],
         "title": "MyLicense"

@@ -160,6 +160,8 @@ class AdminGrant(Answer):
     revoked: bool
     #: The buyer's bank has the payment back: it doesn't download meanwhile.
     held: bool
+    #: It's held, and the bank decided: the money is the buyer's.
+    lost: bool
     bought_at: When
     used_at: When | None
 
@@ -205,8 +207,11 @@ class MyDownload(Answer):
     order_number: int | None
     uses: int
     uses_left: int
-    #: The buyer's bank is looking into the payment: it waits until that's over.
+    #: The buyer's bank has the payment: it doesn't download. While `lost` is false
+    #: it waits for the bank to decide.
     held: bool
+    #: It's held, and the bank gave the buyer the money back: nothing is waited for.
+    lost: bool
 
 
 class MyDownloads(Answer):
@@ -227,5 +232,8 @@ class KeyView(Answer):
     uses_left: int
     #: The purchase was refunded or revoked: the key no longer downloads.
     revoked: bool
-    #: The buyer's bank is looking into the payment: it waits until that's over.
+    #: The buyer's bank has the payment: it doesn't download. While `lost` is false
+    #: it waits for the bank to decide.
     held: bool
+    #: It's held, and the bank gave the buyer the money back: nothing is waited for.
+    lost: bool

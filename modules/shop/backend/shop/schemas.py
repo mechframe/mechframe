@@ -339,8 +339,11 @@ class OrderShown(Answer):
     total: int | None
     lines: list[OrderLineShown]
     tracking: str | None
-    #: The buyer's bank is looking into the payment, so what's bought waits.
+    #: The buyer's bank has the payment, so what's bought waits. While `lost` is
+    #: false it's still deciding.
     held: bool
+    #: It's held, and the bank gave the buyer the money back: nothing is waited for.
+    lost: bool
     created_at: When
     paid_at: When | None
     shipped_at: When | None

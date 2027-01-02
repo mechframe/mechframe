@@ -19,7 +19,8 @@ account that bought it, and for an account whose confirmed address bought it.
 **On hold.** While the buyer's bank has an order's payment (`shop.order.held`,
 decision 0153) its grants stand and download nothing: 409 `downloads.held`, by
 the account and by the key, with no use spent. They open again by themselves
-when that's over; a bank can change its mind, so nothing is revoked.
+when that's over; a bank can change its mind, so nothing is revoked. Once the
+bank has given the buyer the money, the same refusal says so (decision 0164).
 
 **Given by another module** (`public.py`, decision 0163). A module that hands
 out files without selling them, as `download-codes` does for a printed code,
@@ -47,7 +48,7 @@ import re
 import secrets
 import unicodedata
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime, timedelta
 from typing import Any, cast
 
@@ -107,6 +108,9 @@ ON_HOLD = (
 STAFF_ON_HOLD = (
     "The buyer's bank took this payment back, so its links aren't sent until that's settled."
 )
+#: The same once the bank has decided, and the money is the buyer's.
+LOST = "Your bank gave you this payment back, so this is closed. If that's a mistake, write to us."
+STAFF_LOST = "The buyer's bank gave them this payment back, so its links aren't sent."
 #: A page of the admin's grants.
 PAGE_SIZE = 50
 #: How long a used-up grant stays on the Dashboard after its last download.
@@ -563,17 +567,24 @@ async def refunded(db: AsyncSession, source: str) -> int:
     return count
 
 
-async def held(db: AsyncSession, source: str, on: bool, *, as_of: datetime) -> bool:
+async def held(
+    db: AsyncSession, source: str, on: bool, *, as_of: datetime, lost: bool = False
+) -> bool:
     """The buyer's bank has this source's payment, or that's over: its grants
-    wait or open again. An event emitted before the last one heard changes
-    nothing. Answers whether it changed."""
+    wait or open again. `lost` once the bank has given the buyer the money: they
+    stay as closed, in other words. An event emitted before the last one heard
+    changes nothing. Answers whether they closed or opened."""
     await _lock_source(db, source)
     before = await db.scalar(select(Hold.held).where(Hold.source == source))
-    kept = insert(Hold).values(source=source, held=on, as_of=as_of)
+    kept = insert(Hold).values(source=source, held=on, lost=on and lost, as_of=as_of)
     newest = await db.scalar(
         kept.on_conflict_do_update(
             index_elements=["source"],
-            set_={"held": kept.excluded.held, "as_of": kept.excluded.as_of},
+            set_={
+                "held": kept.excluded.held,
+                "lost": kept.excluded.lost,
+                "as_of": kept.excluded.as_of,
+            },
             where=Hold.as_of < kept.excluded.as_of,
         ).returning(Hold.held)
     )
@@ -587,14 +598,28 @@ async def held(db: AsyncSession, source: str, on: bool, *, as_of: datetime) -> b
 
 #: Whether a grant waits for the buyer's bank, as a column beside it.
 _on_hold = exists().where(Hold.source == Grant.source, Hold.held).label("on_hold")
+#: Whether that bank has given the buyer the money.
+_lost = exists().where(Hold.source == Grant.source, Hold.held, Hold.lost).label("lost")
 
 
-async def _is_held(db: AsyncSession, grant: Grant) -> bool:
-    return bool(await db.scalar(select(exists().where(Hold.source == grant.source, Hold.held))))
+async def _holding(db: AsyncSession, sources: Collection[str]) -> dict[str, bool]:
+    """The sources among these the buyer's bank has, each with whether it's lost."""
+    rows = await db.execute(
+        select(Hold.source, Hold.lost).where(Hold.source.in_(sources), Hold.held)
+    )
+    return {row.source: row.lost for row in rows}
 
 
-def _held_back() -> Problem:
-    return Problem("downloads.held", 409, ON_HOLD)
+def _held_back(lost: bool) -> Problem:
+    return Problem("downloads.held", 409, LOST if lost else ON_HOLD, extra={"lost": lost})
+
+
+async def _sendable(db: AsyncSession, grant: Grant) -> None:
+    """409 `downloads.held`, in staff's words, while the buyer's bank has its payment."""
+    lost = (await _holding(db, [grant.source])).get(grant.source)
+    if lost is not None:
+        words = STAFF_LOST if lost else STAFF_ON_HOLD
+        raise Problem("downloads.held", 409, words, extra={"lost": lost})
 
 
 # --- given by another module (`public.py`, decision 0163) ---------------------------------------
@@ -728,8 +753,9 @@ def _used_up() -> Problem:
 async def spend(db: AsyncSession, file_id: uuid.UUID, subject: entitlements.Subject) -> Grant:
     """One use of `subject`'s oldest grant of the file with any left, under the
     grants' row locks, in id order: 409 `downloads.used_up` when none has any,
-    409 `downloads.held` when the ones left wait for the buyer's bank, and 403
-    `kernel.no_access` when none stands any more."""
+    409 `downloads.held` when the ones left wait for the buyer's bank, or it has
+    given the buyer the money for every one, and 403 `kernel.no_access` when none
+    stands any more."""
     theirs = _theirs(subject)
     rows = (
         list(
@@ -747,19 +773,19 @@ async def spend(db: AsyncSession, file_id: uuid.UUID, subject: entitlements.Subj
     )
     if not rows:
         raise Problem("kernel.no_access", 403, "You don't have access to this.")
-    waiting = set(
-        await db.scalars(
-            select(Hold.source).where(Hold.source.in_({row.source for row in rows}), Hold.held)
-        )
-    )
+    closed = await _holding(db, {row.source for row in rows})
     for row in sorted(rows, key=lambda each: (each.created_at, each.id)):
-        if row.uses_left > 0 and row.source not in waiting:
+        if row.uses_left > 0 and row.source not in closed:
             row.uses_left -= 1
             row.uses += 1
             row.used_at = clock.now()
             await db.flush()
             return row
-    raise _held_back() if waiting else _used_up()
+    lost = all(closed.values())
+    # One bought besides, and used up: that's what to ask for more of. Nothing waits for a lost one.
+    if lost and any(row.source not in closed for row in rows):
+        raise _used_up()
+    raise _held_back(lost)
 
 
 async def signed_link(db: AsyncSession, file: File) -> dict[str, Any]:
@@ -780,22 +806,22 @@ async def signed_link(db: AsyncSession, file: File) -> dict[str, Any]:
 async def mine(db: AsyncSession, subject: entitlements.Subject) -> dict[str, Any]:
     """The account's downloads, a file once with its grants' uses added up,
     newest purchase first; none while the site keeps them out of accounts. A
-    file is `held` when every purchase of it is; one bought again since counts
-    alone."""
+    file is `held` when every purchase of it is, and `lost` when every one is;
+    one bought again since counts alone."""
     cfg = await settings(db)
     theirs = _theirs(subject)
     if not cfg.in_account or not theirs:
         return {"in_account": cfg.in_account, "items": []}
     rows = (
         await db.execute(
-            select(Grant, File, _on_hold)
+            select(Grant, File, _on_hold, _lost)
             .join(File, File.id == Grant.file_id)
             .where(Grant.revoked_at.is_(None), or_(*theirs))
             .order_by(Grant.created_at.desc(), Grant.id)
         )
     ).all()
     by_file: dict[uuid.UUID, dict[str, Any]] = {}
-    for grant, file, on_hold in rows:
+    for grant, file, on_hold, lost in rows:
         found = by_file.get(file.id)
         if found is not None and on_hold and not found["held"]:
             continue
@@ -810,10 +836,12 @@ async def mine(db: AsyncSession, subject: entitlements.Subject) -> dict[str, Any
                 "uses": grant.uses,
                 "uses_left": grant.uses_left,
                 "held": on_hold,
+                "lost": lost,
             }
         else:
             found["uses"] += grant.uses
             found["uses_left"] += grant.uses_left
+            found["lost"] = found["lost"] and lost
     return {"in_account": True, "items": list(by_file.values())}
 
 
@@ -833,6 +861,7 @@ async def by_key(db: AsyncSession, key: str, *, lock: bool = False) -> tuple[Gra
 
 async def key_view(db: AsyncSession, key: str) -> dict[str, Any]:
     grant, file = await by_key(db, key)
+    lost = (await _holding(db, [grant.source])).get(grant.source)
     return {
         "title": file.title,
         "kind": kind_of(file.content_type),
@@ -842,7 +871,8 @@ async def key_view(db: AsyncSession, key: str) -> dict[str, Any]:
         "uses": grant.uses,
         "uses_left": grant.uses_left,
         "revoked": grant.revoked_at is not None,
-        "held": await _is_held(db, grant),
+        "held": lost is not None,
+        "lost": bool(lost),
     }
 
 
@@ -859,8 +889,9 @@ async def _spend_one(db: AsyncSession, grant: Grant, file: File) -> dict[str, An
     """One use of `grant`, whose row the caller has locked, and its link."""
     if grant.revoked_at is not None:
         raise Problem("downloads.revoked", 410, REVOKED)
-    if await _is_held(db, grant):
-        raise _held_back()
+    lost = (await _holding(db, [grant.source])).get(grant.source)
+    if lost is not None:
+        raise _held_back(lost)
     if grant.uses_left <= 0:
         raise _used_up()
     made = await signed_link(db, file)
@@ -904,7 +935,7 @@ async def grants_page(
     """Every grant, newest first, 50 a page: of a file, or matching a name,
     address or title."""
     query = (
-        select(Grant, File.title, _people.c.display_name, _people.c.email, _on_hold)
+        select(Grant, File.title, _people.c.display_name, _people.c.email, _on_hold, _lost)
         .join(File, File.id == Grant.file_id)
         .outerjoin(_people, _people.c.id == Grant.user_id)
     )
@@ -943,10 +974,11 @@ async def grants_page(
                 "uses_left": grant.uses_left,
                 "revoked": grant.revoked_at is not None,
                 "held": on_hold,
+                "lost": lost,
                 "bought_at": grant.created_at.isoformat(),
                 "used_at": _when(grant.used_at),
             }
-            for grant, title, display_name, account_email, on_hold in page
+            for grant, title, display_name, account_email, on_hold, lost in page
         ],
         "next_cursor": (
             _cursor_of(page[-1][0].created_at, page[-1][0].id) if len(rows) > PAGE_SIZE else None
@@ -972,7 +1004,7 @@ async def _grant(db: AsyncSession, grant_id: uuid.UUID) -> Grant:
 async def grant_answer(db: AsyncSession, grant_id: uuid.UUID) -> dict[str, Any]:
     row = (
         await db.execute(
-            select(Grant, File.title, _people.c.display_name, _people.c.email, _on_hold)
+            select(Grant, File.title, _people.c.display_name, _people.c.email, _on_hold, _lost)
             .join(File, File.id == Grant.file_id)
             .outerjoin(_people, _people.c.id == Grant.user_id)
             .where(Grant.id == grant_id)
@@ -980,7 +1012,7 @@ async def grant_answer(db: AsyncSession, grant_id: uuid.UUID) -> dict[str, Any]:
     ).first()
     if row is None:
         raise _grant_not_found()
-    grant, title, display_name, account_email, on_hold = row
+    grant, title, display_name, account_email, on_hold, lost = row
     return {
         "id": str(grant.id),
         "file": {"id": str(grant.file_id), "title": title},
@@ -992,6 +1024,7 @@ async def grant_answer(db: AsyncSession, grant_id: uuid.UUID) -> dict[str, Any]:
         "uses_left": grant.uses_left,
         "revoked": grant.revoked_at is not None,
         "held": on_hold,
+        "lost": lost,
         "bought_at": grant.created_at.isoformat(),
         "used_at": _when(grant.used_at),
     }
@@ -1061,8 +1094,7 @@ async def resend(db: AsyncSession, grant_id: uuid.UUID, *, by: uuid.UUID) -> int
     grant = await _grant(db, grant_id)
     if grant.revoked_at is not None:
         raise _revoked()
-    if await _is_held(db, grant):
-        raise Problem("downloads.held", 409, STAFF_ON_HOLD)
+    await _sendable(db, grant)
     sent = await _resend(db, [grant])
     if not sent:
         raise Problem(
@@ -1088,8 +1120,7 @@ async def resend_order(db: AsyncSession, order_id: uuid.UUID, *, by: uuid.UUID) 
     )
     if not grants:
         raise Problem("downloads.nothing_to_send", 404, "This order has no downloads to send.")
-    if await _is_held(db, grants[0]):
-        raise Problem("downloads.held", 409, STAFF_ON_HOLD)
+    await _sendable(db, grants[0])
     sent = await _resend(db, grants)
     audit.record(
         db, "downloads.order.resent", actor=by, details={"order_id": str(order_id), "sent": sent}

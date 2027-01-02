@@ -13,7 +13,7 @@ import { OrderActionParts, SESSION_KEY, useSlot } from "@/kernel";
 import { renderApp, renderWithKernel, testUser } from "@/kernel/testing";
 
 import AccountDownloads from "../../web/AccountDownloads";
-import { MANAGE_ACCESS, MANAGE_FILES, ON_HOLD, browser, described, size, usesLeft } from "../../web/api";
+import { LOST, MANAGE_ACCESS, MANAGE_FILES, ON_HOLD, browser, described, size, usesLeft } from "../../web/api";
 import downloads from "../../web/module.web";
 import KeyPage from "../../web/pages/KeyPage";
 import AdminDownloads from "../../web/pages/AdminDownloads";
@@ -92,8 +92,8 @@ function serve(routes: Record<string, Answer | Answer[]>, held: Record<string, P
   return asked;
 }
 
-function problem(status: number, code: string, detail = "") {
-  return { status, body: { type: "about:blank", title: "Refused", status, detail, code } };
+function problem(status: number, code: string, detail = "", extra: Record<string, unknown> = {}) {
+  return { status, body: { type: "about:blank", title: "Refused", status, detail, code, ...extra } };
 }
 
 const went: string[] = [];
@@ -129,7 +129,7 @@ describe("the words", () => {
 });
 
 describe("the account's Downloads", () => {
-  const item = { file_id: FILE, title: "Night Drive (video)", kind: "video", bytes: 2048, bought_at: BOUGHT, order_number: 1001, uses: 1, uses_left: 4, held: false };
+  const item = { file_id: FILE, title: "Night Drive (video)", kind: "video", bytes: 2048, bought_at: BOUGHT, order_number: 1001, uses: 1, uses_left: 4, held: false, lost: false };
 
   it("lists what was bought, and Download spends a use and goes to the link", async () => {
     const asked = serve({
@@ -211,6 +211,32 @@ describe("the account's Downloads", () => {
     expect(went).toEqual([]);
   });
 
+  // Decision 0164: the bank has decided, so "is looking into" would be false.
+  it("says a purchase the bank gave back to them is closed, not on hold", async () => {
+    serve({ "GET /api/downloads/mine": { status: 200, body: { in_account: true, items: [{ ...item, held: true, lost: true }] } } });
+    renderWithKernel(<AccountDownloads />, { session: testUser() });
+    expect(await screen.findByText(LOST)).toBeInTheDocument();
+    expect(screen.getByText("Closed")).toBeInTheDocument();
+    expect(screen.queryByText("On hold")).toBeNull();
+    expect(screen.queryByText(/is looking into/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Download" })).not.toBeInTheDocument();
+  });
+
+  it("says so when the bank decided after the page was read", async () => {
+    serve({
+      "GET /api/downloads/mine": [
+        { status: 200, body: { in_account: true, items: [item] } },
+        { status: 200, body: { in_account: true, items: [{ ...item, held: true, lost: true }] } },
+      ],
+      [`POST /api/downloads/files/${FILE}/link`]: problem(409, "downloads.held", "", { lost: true }),
+    });
+    renderWithKernel(<AccountDownloads />, { session: testUser() });
+    await userEvent.click(await screen.findByRole("button", { name: "Download" }));
+    expect(await screen.findByText(LOST)).toBeInTheDocument();
+    expect(screen.queryByText(ON_HOLD)).toBeNull();
+    expect(went).toEqual([]);
+  });
+
   it("says the downloads are loading, where it drew nothing under its heading", async () => {
     serve({ "GET /api/downloads/mine": { status: 200, body: { in_account: true, items: [] } } });
     renderWithKernel(<AccountDownloads />, { session: testUser() });
@@ -227,7 +253,7 @@ describe("the account's Downloads", () => {
 });
 
 describe("an emailed key's page", () => {
-  const view = { title: "Night Drive (video)", kind: "video", bytes: 2048, bought_at: BOUGHT, order_number: 1001, uses: 0, uses_left: 5, revoked: false, held: false };
+  const view = { title: "Night Drive (video)", kind: "video", bytes: 2048, bought_at: BOUGHT, order_number: 1001, uses: 0, uses_left: 5, revoked: false, held: false, lost: false };
 
   function page() {
     return renderWithKernel(
@@ -267,6 +293,15 @@ describe("an emailed key's page", () => {
     page();
     expect(await screen.findByText(ON_HOLD)).toBeInTheDocument();
     expect(screen.getByText("On hold")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+  });
+
+  it("says a purchase the bank gave back to them is closed", async () => {
+    serve({ [`GET /api/downloads/keys/${KEY}`]: { status: 200, body: { ...view, held: true, lost: true } } });
+    page();
+    expect(await screen.findByText(LOST)).toBeInTheDocument();
+    expect(screen.getByText("Closed")).toBeInTheDocument();
+    expect(screen.queryByText("On hold")).toBeNull();
     expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
   });
 
@@ -310,6 +345,13 @@ describe("Resend download links", () => {
     renderWithKernel(<ResendLinks orderId={ORDER} number={1001} status="paid" delivers={[{ type: "downloads.file", id: FILE }]} />);
     await userEvent.click(screen.getByRole("button", { name: "Resend download links" }));
     expect(await screen.findByText("The buyer's bank took this payment back, so its links aren't sent until that's settled.")).toBeInTheDocument();
+  });
+
+  it("says why nothing was sent once the bank gave the buyer their money", async () => {
+    serve({ [`POST /api/downloads/admin/orders/${ORDER}/resend`]: problem(409, "downloads.held", "", { lost: true }) });
+    renderWithKernel(<ResendLinks orderId={ORDER} number={1001} status="paid" delivers={[{ type: "downloads.file", id: FILE }]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Resend download links" }));
+    expect(await screen.findByText("The buyer's bank gave them this payment back, so its links aren't sent.")).toBeInTheDocument();
   });
 
   // shop's order panel draws the slot `shop.order.actions` through the kernel's
@@ -377,6 +419,7 @@ describe("Marketplace › Downloads", () => {
       uses_left: 4,
       revoked: false,
       held: false,
+      lost: false,
       bought_at: BOUGHT,
       used_at: null,
     };
@@ -624,6 +667,19 @@ describe("Marketplace › Downloads", () => {
     expect(within(table).getAllByRole("button").map((each) => each.textContent)).toEqual(["Revoke", "Resend links", "Revoke"]);
     // Nobody is waiting for more of what's on hold.
     expect(screen.queryByText(/used all/)).not.toBeInTheDocument();
+  });
+
+  it("says a chargeback was lost in place of On hold, in Orders' words", async () => {
+    serve({
+      "GET /api/downloads/admin/rules": { status: 200, body: rules },
+      "GET /api/downloads/admin/grants": { status: 200, body: { items: [{ ...grant(1), held: true, lost: true }], next_cursor: null } },
+      "GET /api/downloads/admin/files": { status: 200, body: { items: [], next_cursor: null } },
+    });
+    renderWithKernel(<AdminDownloads />, { session: staff, path: "/admin/downloads" });
+    const table = await screen.findByRole("table", { name: "Who can download what" });
+    expect(within(table).getByText("Chargeback lost")).toHaveClass("mf-pill--neutral");
+    expect(within(table).queryByText("On hold")).toBeNull();
+    expect(within(table).getAllByRole("button").map((each) => each.textContent)).toEqual(["Revoke"]);
   });
 
   // CodeRabbit on #221: a save's new version reconciles the Rules into the card as it

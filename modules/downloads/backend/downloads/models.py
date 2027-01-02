@@ -131,6 +131,8 @@ class Hold(Base):
 
     source: Mapped[str] = mapped_column(String(MAX_SOURCE), primary_key=True)
     held: Mapped[bool] = mapped_column(Boolean)
+    #: Held, and the bank gave the buyer the money: for the words alone.
+    lost: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     #: When the event that said so was emitted: an older one changes nothing.
     as_of: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 

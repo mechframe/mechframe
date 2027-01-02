@@ -26,6 +26,7 @@ from shop.models import Order, OrderKey, Variant
 from sqlalchemy import func, select, update
 
 from kernel import Database, Problem, clock, privacy, proof
+from kernel.models import AuditEvent
 from kernel.models import Job as JobRow
 
 from .conftest import painting, pending_order
@@ -56,6 +57,16 @@ async def _jobs(database: Database, name: str, order_id: uuid.UUID) -> int:
     async with database.sessions() as db:
         found = await db.scalar(
             select(func.count()).where(JobRow.name == name, JobRow.payload.contains(str(order_id)))
+        )
+        return int(found or 0)
+
+
+async def _audited(database: Database, event: str, order_id: uuid.UUID) -> int:
+    async with database.sessions() as db:
+        found = await db.scalar(
+            select(func.count()).where(
+                AuditEvent.action == event, AuditEvent.target_id == str(order_id)
+            )
         )
         return int(found or 0)
 
@@ -287,14 +298,16 @@ async def test_a_dispute_heard_before_its_payment_settles_it_then_holds_it(
     found = await _order(database, order.id)
     assert found.status == "paid"
     assert found.held_at is not None
-    assert await _jobs(database, "probe-delivery.held", order.id) == 1
+    # Held still is said again: the bank may have decided since (decision 0164).
+    assert await _jobs(database, "probe-delivery.held", order.id) == 2
+    assert await _audited(database, "shop.order.held", order.id) == 1
     # What payments says now stands, whichever notice's job runs last.
     says["held"] = False
     async with database.sessions() as db:
         await service.held(db, str(order.checkout_id), purpose)
         await db.commit()
     assert (await _order(database, order.id)).held_at is None
-    assert await _jobs(database, "probe-delivery.held", order.id) == 2
+    assert await _jobs(database, "probe-delivery.held", order.id) == 3
 
 
 async def test_another_module_s_dispute_is_none_of_shop_s(

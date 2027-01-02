@@ -194,6 +194,21 @@ describe("the top bar", () => {
     expect(jump).toHaveFocus();
   });
 
+  it("has a Cancel to press, for a tablet with no Escape key", async () => {
+    routedFetch(NOTHING);
+    const { router } = renderApp({ path: "/admin", session: admin });
+    const jump = await screen.findByRole("button", { name: /Search or jump to/ });
+    await userEvent.click(jump);
+    const dialog = await screen.findByRole("dialog", { name: "Jump to a page" });
+    await userEvent.type(within(dialog).getByRole("combobox"), "set");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(at(router)).toBe("/admin");
+    expect(jump).toHaveFocus();
+  });
+
   it("matches every word typed against a page's name and its section", () => {
     const pages = pagesOf(adminSidebar([], [], () => true));
     expect(matching(pages, "  ").length).toBe(pages.length);

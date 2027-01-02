@@ -81,6 +81,13 @@ export function described(item: Pick<MyDownload, "kind" | "bytes" | "bought_at" 
 
 /** What a purchase says to its buyer while their bank looks into the payment (decision 0153). */
 export const ON_HOLD = "Your bank is looking into this payment, so this is on hold. If that's a mistake, tell your bank or write to us.";
+/** The same once the bank has decided, and the money is theirs again (`lost`, decision 0164). */
+export const LOST = "Your bank gave you this payment back, so this is closed. If that's a mistake, write to us.";
+
+/** What a closed purchase (`held`) says to its buyer: a word for it, and the whole of it. */
+export function closedWords(item: Pick<MyDownload, "lost">): { word: string; why: string } {
+  return item.lost ? { word: "Closed", why: LOST } : { word: "On hold", why: ON_HOLD };
+}
 
 /** "3 of 5 downloads left", or "No downloads left". */
 export function usesLeft(item: Pick<MyDownload, "uses" | "uses_left">): string {

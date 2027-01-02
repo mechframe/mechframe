@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -144,6 +144,70 @@ describe("signing up", () => {
     await waitFor(() => {
       expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(expect.stringContaining("breached") as string);
     });
+  });
+
+  it("draws no form while the site isn't taking accounts, or takes them by invite (decision 0164)", async () => {
+    for (const [mode, title, words] of [
+      ["closed", "Sign-ups are closed", "This site isn't taking new accounts right now. If you have an account, you can still sign in."],
+      ["invite", "Sign-ups are by invitation", "This site is invite-only. If you were invited, open the link in that email."],
+    ] as const) {
+      const { sent: all } = routedFetch({
+        "GET /api/auth/sign-up": { status: 200, body: { mode } },
+        "GET /api/auth/oauth/providers": { status: 200, body: { providers: [{ id: "google", name: "Google" }] } },
+      });
+      const { unmount } = renderApp({ path: "/sign-up?next=%2Fblog", modules: [listKeeper] });
+      expect(await screen.findByRole("heading", { level: 1, name: title })).toBeInTheDocument();
+      expect(screen.getByText(words)).toBeInTheDocument();
+      // Nothing to fill in and lose, and no provider's button: it makes an account too.
+      expect(screen.queryByRole("textbox")).toBeNull();
+      expect(screen.queryByLabelText("Password")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Create account" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Continue with Google" })).toBeNull();
+      expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in?next=%2Fblog");
+      expect(writes(all)).toHaveLength(0);
+      unmount();
+    }
+  });
+
+  it("says so over the site's own words for the form, which are about making one", async () => {
+    routedFetch({ "GET /api/auth/sign-up": { status: 200, body: { mode: "closed" } } });
+    const sitePages = { routes: { public: [], member: [] }, signIn: { signUp: { title: "Join in", lead: "Free, and quick." } } };
+    renderApp({ path: "/sign-up", sitePages });
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign-ups are closed" })).toBeInTheDocument();
+    expect(screen.queryByText("Free, and quick.")).toBeNull();
+  });
+
+  it("draws the form when the site is open, and when it can't say", async () => {
+    for (const answer of [{ status: 200, body: { mode: "open" } }, problem(503, "kernel.unavailable")]) {
+      routedFetch({ "GET /api/auth/sign-up": answer });
+      const { unmount } = renderApp({ path: "/sign-up" });
+      expect(await screen.findByLabelText("Email")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
+      unmount();
+    }
+  });
+
+  it("keeps the next step for someone who just signed up, whatever the site says since", async () => {
+    let reads = 0;
+    routedFetch({
+      "GET /api/auth/sign-up": () => {
+        reads += 1;
+        return { status: 200, body: { mode: reads === 1 ? "open" : "closed" } };
+      },
+      "POST /api/auth/sign-up": sentEmail,
+    });
+    const { queryClient } = renderApp({ path: "/sign-up" });
+    await fill("new@mechframe.test", "copper heron valley");
+    const next = { level: 1, name: "Check your email" };
+    expect(await screen.findByRole("heading", next)).toBeInTheDocument();
+    // Read again, as on coming back to the tab, and closed by now.
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ["get", "/api/auth/sign-up"] });
+      await new Promise((told) => setTimeout(told, 0)); // the page is told a tick later
+    });
+    expect(queryClient.getQueriesData({ queryKey: ["get", "/api/auth/sign-up"] }).map(([, data]) => data)).toEqual([{ mode: "closed" }]);
+    expect(screen.getByRole("heading", next)).toBeInTheDocument();
+    expect(screen.queryByText("Sign-ups are closed")).toBeNull();
   });
 
   it("says when the site isn't taking accounts, or wants an invite, or the email is no address", async () => {

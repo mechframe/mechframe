@@ -12,7 +12,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Accordion, ApiProblem, Attention, Button, Card, Dialog, Field, History, Input, Pill, SaveConflict, UnsavedDialog, buttonClass, failureWords, useToast, useTrashNote, useUnsavedGuard, type SettingsConflict } from "@/kernel";
 
 import { GO_LIVE, LIST, ONE, PUBLIC_LIST, STILL_RIGHT, TAKE_DOWN, aboutWords, api, missingWords, type AdminPanel, type Nutrient } from "../api";
-import { MAX_SERVING, allEstimated, body, changed, conflictOf, fieldOf, formOf, labelsOf, merged, problems, type Form, type FormField } from "../editing";
+import { MAX_SERVING, allEstimated, body, changed, complete, conflictOf, fieldOf, formOf, labelsOf, merged, problems, type Form, type FormField } from "../editing";
 import { AmountRows } from "./AmountRows";
 import { NutritionPanel } from "./NutritionPanel";
 import { Sources } from "./Sources";
@@ -359,7 +359,7 @@ export function PanelEditor({ panel, nutrients, manages, publishes, onDeleted }:
       <Card title="What visitors see" className="mf-nutrition-preview">
         <p className="mf-nutrition-hint">{dirty ? "As it was last saved. Save to see your changes here." : "The numbers as saved, rounded."}</p>
         {saved.rows.length > 0 ? (
-          <NutritionPanel panel={{ serving: saved.serving || "not said yet", sources: saved.sources.filter((each) => each.name), rows: saved.rows, any_estimated: saved.rows.some((row) => row.estimated) }} level={3} />
+          <NutritionPanel panel={{ serving: saved.serving || "not said yet", sources: saved.sources.filter(complete), rows: saved.rows, any_estimated: saved.rows.some((row) => row.estimated) }} level={3} />
         ) : (
           <p className="mf-nutrition-hint">Nothing yet: save an amount and the panel shows here.</p>
         )}

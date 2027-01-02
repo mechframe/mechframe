@@ -1,7 +1,7 @@
 {
   "id": "licensing",
   "name": "Licensing",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "status": "experimental",
   "category": "commerce",
   "summary": "Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.",
@@ -18,7 +18,7 @@
   "requires": {
     "kernel": "^0.1.0-dev.32",
     "modules": {
-      "payments": "^0.1.12",
+      "payments": "^0.1.13",
       "media": "^0.2",
       "audio-player": "^0.1.2"
     }

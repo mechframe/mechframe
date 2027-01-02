@@ -374,6 +374,42 @@ describe("the Newsletter page", () => {
     expect(screen.getByText(/Bounces aren’t being read/)).toBeInTheDocument();
   });
 
+  it("sets nobody aside until someone says why, and forgets what a cancelled window said", async () => {
+    const row = { id: SUB, email: "rae@example.com", name: null, source: "contact", status: "subscribed", since: "2026-11-01T10:00:00+00:00" };
+    const sent = routed({
+      "GET /api/campaigns/admin/emails": emails(),
+      "GET /api/campaigns/admin/subscribers": { status: 200, body: { items: [row], next_cursor: null, counts: COUNTS } },
+      [`POST /api/campaigns/admin/subscribers/${SUB}/set-aside`]: { status: 204 },
+    });
+    const posts = () => sentTo(sent, "POST", `/api/campaigns/admin/subscribers/${SUB}/set-aside`);
+    const user = userEvent.setup();
+    renderApp({ path: "/admin/campaigns?tab=subscribers", modules: [campaigns], session: sender });
+    const open = async () => {
+      await user.click(await screen.findByRole("button", { name: "Set aside rae@example.com" }));
+      return within(await screen.findByRole("dialog", { name: "Set rae@example.com aside?" }));
+    };
+    let dialog = await open();
+    expect(dialog.getByLabelText("Why")).toHaveDisplayValue("Choose one");
+    await user.click(dialog.getByRole("button", { name: "Set it aside" }));
+    expect(dialog.getByLabelText("Why")).toHaveAccessibleDescription("Choose why first.");
+    expect(dialog.getByLabelText("Why")).toHaveFocus();
+    expect(posts()).toHaveLength(0);
+    // A choice someone backed out of isn't the next one's start.
+    await user.selectOptions(dialog.getByLabelText("Why"), "It bounced");
+    expect(dialog.getByLabelText("Why")).toHaveAccessibleDescription("");
+    await user.type(dialog.getByLabelText("Note"), "Called in");
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+    dialog = await open();
+    expect(dialog.getByLabelText("Why")).toHaveDisplayValue("Choose one");
+    expect(dialog.getByLabelText("Note")).toHaveValue("");
+    await user.selectOptions(dialog.getByLabelText("Why"), "They asked to stop");
+    await user.click(dialog.getByRole("button", { name: "Set it aside" }));
+    await waitFor(() => {
+      expect(posts()).toHaveLength(1);
+    });
+    expect(await posts()[0]?.clone().json()).toEqual({ why: "unsubscribed", detail: null });
+  });
+
   it("shows each tab empty, and hides the people's tabs from someone who only sends", async () => {
     routed({
       "GET /api/campaigns/admin/emails": emails({ items: [], scheduled: null, waiting: null }),

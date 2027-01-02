@@ -235,7 +235,7 @@ def _sources(panel: Panel) -> list[dict[str, Any]]:
     return [
         {
             "kind": each["kind"],
-            "words": SOURCE_WORDS[each["kind"]],
+            "words": SOURCE_WORDS.get(each["kind"]),
             "name": each["name"],
             "url": each.get("url"),
             "date": each.get("date"),
@@ -301,8 +301,9 @@ def missing(panel: Panel, found: Found) -> list[str]:
     needs = {
         "about": found is not None,
         "serving": bool(panel.serving),
-        # Every source named, so none is left half written on the site.
-        "source": bool(panel.sources) and all(each["name"] for each in panel.sources),
+        # Every source with its kind and its name, so none is left half written on the site.
+        "source": bool(panel.sources)
+        and all(each["kind"] and each["name"] for each in panel.sources),
         "calories": "calories" in panel.amounts,
     }
     return [name for name, there in needs.items() if not there]
@@ -476,13 +477,13 @@ def _not_ready(lacks: Sequence[str]) -> Problem:
     said = {
         "about": "What this panel is for was deleted.",
         "serving": "Say what one serving is.",
-        "source": "Say where the numbers came from, by name.",
+        "source": "Say where the numbers came from: each source's kind and its name.",
         "calories": "Enter the calories.",
     }
     return Problem(
         "nutrition-facts.not_ready",
         422,
-        "A panel on the site needs its serving, a named source and its calories.",
+        "A panel on the site needs its serving, a source with its kind and name, and its calories.",
         errors={each: [said[each]] for each in lacks},
     )
 

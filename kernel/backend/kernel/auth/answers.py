@@ -66,6 +66,12 @@ class OwnActivity(Answer):
     next_cursor: str | None
 
 
+class SignUpMode(Answer):
+    """Who may make an account here: anyone, people who were invited, or nobody."""
+
+    mode: Literal["open", "invite", "closed"]
+
+
 class CheckEmail(Answer):
     """A mail is on its way, or would be: the same answer either way."""
 

@@ -56,7 +56,7 @@ None of its own.
 `mechframe add site-watch`, migrate, deploy, then **Watch a site**. It needs the kernel at `0.1.0-dev.37`.
 
 - **On the site that watches,** the process that runs the jobs has to run all the time and reach the internet on ports 80 and 443.
-- **On a site that's watched,** nothing. Its forms and checkout are tried once it has the kernel at `0.1.0-dev.37` and contact 0.1.7, campaigns 0.1.12 and shop 0.1.19.
+- **On a site that's watched,** nothing. Its forms and checkout are tried once it has the kernel at `0.1.0-dev.37` and contact 0.1.7, campaigns 0.1.13 and shop 0.1.20.
 - **A firewall in front of a watched site** may take the check for a robot. Let the user agent `MechFrame site watch` in.
 
 ## Extension points

@@ -1,9 +1,16 @@
 # Changelog
 
-## 0.1.12
+## 0.1.13
 
 - Added: the newsletter's sign-up can be tried with nothing kept (`rehearsals.py`, hook 18, decision 0165), so `site-watch` on another site can say when it stops working. No subscriber is kept and no email goes.
 - **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.37` or later, so upgrade the kernel first.
+
+## 0.1.12
+
+- Fixed: **Set aside**, on the newsletter's Subscribers, asks why with nothing picked. It started as "It bounced", so an address could go on the record as one that bounced when its owner had asked to stop, and there's no undoing it.
+- Fixed: a reason or a note typed in that window and cancelled isn't there the next time it opens, for somebody else.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
 
 ## 0.1.11
 

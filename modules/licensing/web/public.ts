@@ -27,5 +27,5 @@ export type { LicenseChoiceProps } from "./components/LicenseChoice";
 export { LicenseFiles } from "./components/LicenseFiles";
 export type { LicenseFilesProps } from "./components/LicenseFiles";
 export { money } from "./admin";
-export { NOTHING, ON_HOLD, TEMPOS, beatPath, blocksOf, checkPath, drawnLineOf, findingFrom, lineOf, makersOf, queueOf, searchOf, sells, tempoOf, temposOf } from "./store";
+export { LOST, NOTHING, ON_HOLD, TEMPOS, beatPath, blocksOf, checkPath, drawnLineOf, findingFrom, lineOf, makersOf, queueOf, searchOf, sells, tempoOf, temposOf } from "./store";
 export type { BeatFilters, BeatOffer, Finding, LicenseCheck, LicenseFile, LiveBeat, MyLicense } from "./store";

@@ -84,7 +84,7 @@ Branch `nutrition-facts`, migration `nutrition_facts_0001`: one table, `nutritio
 
 ## 6. Limits to know
 
-- The module makes sure a panel names its source, not that the numbers are right.
+- The module makes sure a panel names its source, not that the numbers are right. Since 0.1.4 a new source has no kind picked for it: a draft's may say none yet.
 - Even rounded, a panel with its serving's weight tells a careful reader something about a recipe, as any label does.
 - The Daily Values and the rounding are the FDA's as of 2026-12; a change to them is an update to the module.
 

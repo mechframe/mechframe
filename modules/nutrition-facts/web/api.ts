@@ -11,6 +11,8 @@ export type LivePanel = components["schemas"]["LivePanel"];
 export type PanelRow = components["schemas"]["PanelRow"];
 export type PanelSource = components["schemas"]["PanelSource"];
 export type SourceKind = PanelSource["kind"];
+/** A source as the editor has it: its kind may not be picked yet. */
+export type DraftSource = components["schemas"]["PanelSourceDraft"];
 export type AdminPanel = components["schemas"]["AdminPanel"];
 export type PanelSummary = components["schemas"]["PanelSummary"];
 export type PanelAbout = components["schemas"]["PanelAbout"];
@@ -51,7 +53,7 @@ export function aboutWords(about: Pick<PanelAbout, "title" | "state">): string {
 const LACKS: Record<Missing, string> = {
   about: "something to be for",
   serving: "a serving size",
-  source: "a named source",
+  source: "a complete source",
   calories: "its calories",
 };
 

@@ -391,6 +391,8 @@ export interface components {
             revoked: boolean;
             /** Held */
             held: boolean;
+            /** Lost */
+            lost: boolean;
             /**
              * Bought At
              * Format: date-time
@@ -477,6 +479,8 @@ export interface components {
             revoked: boolean;
             /** Held */
             held: boolean;
+            /** Lost */
+            lost: boolean;
         };
         /** MoreIn */
         MoreIn: {
@@ -515,6 +519,8 @@ export interface components {
             uses_left: number;
             /** Held */
             held: boolean;
+            /** Lost */
+            lost: boolean;
         };
         /** MyDownloads */
         MyDownloads: {
