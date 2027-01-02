@@ -25,7 +25,6 @@ from datetime import datetime
 from html import unescape
 from html.parser import HTMLParser
 from typing import Any, Final, Literal
-from urllib.parse import unquote
 
 import httpx
 
@@ -81,14 +80,14 @@ class Finding:
     #: False when a visitor's browser might well open it.
     sure: bool = True
     status: int | None = None
-    #: The file, or the other site.
+    #: The file's address, or the other site.
     detail: str | None = None
     took_ms: int | None = None
     #: There's nothing to look at: the shop is closed, the registry doesn't say.
     nothing: bool = False
     #: When a certificate or a domain runs out.
     until: datetime | None = None
-    #: The files nothing could be told of, as `detail` names one: whether they load isn't known.
+    #: The files nothing could be told of, as `detail` keeps one: whether they load isn't known.
     untold: frozenset[str] = frozenset()
 
 
@@ -380,6 +379,12 @@ def mark(addresses: Sequence[str]) -> str:
     return hashlib.sha256("\n".join(sorted(addresses)).encode()).hexdigest()[:32]
 
 
+def _file(address: str) -> str:
+    """What's kept of a file that doesn't load: its whole address, as two of a page's can
+    differ only after the `?`. One too long to keep ends in a mark of its own."""
+    return address if len(address) <= 200 else f"{address[:160]}…{mark([address])}"
+
+
 async def _there(visit: Visit, url: httpx.URL) -> bool | None:
     """Whether a file is there, its moves followed. None for what can't be told from
     here: the site turns checkers away, another site keeps it, or it's at an address the
@@ -411,13 +416,11 @@ async def loads(visit: Visit, addresses: Sequence[str]) -> Finding:
         if each not in visit.files:
             visit.files[each] = asyncio.create_task(_there(visit, httpx.URL(each)))
     went = await asyncio.gather(*(visit.files[each] for each in addresses))
-    names = [plain(unquote(httpx.URL(each).path), 200) for each in addresses]
-    missing = [name for name, fine in zip(names, went, strict=True) if fine is False]
+    answered = [(_file(each), fine) for each, fine in zip(addresses, went, strict=True)]
+    missing = [each for each, fine in answered if fine is False]
     if missing:
         return Finding("files", detail=missing[0])
-    # Two files can have one name, told apart by what's after the `?`: one that loads is enough.
-    loaded = {name for name, fine in zip(names, went, strict=True) if fine}
-    return Finding(untold=frozenset(names) - loaded)
+    return Finding(untold=frozenset(each for each, fine in answered if fine is None))
 
 
 @dataclass(frozen=True)

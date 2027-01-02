@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Final, Protocol
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
 #: What a person does about each.
 _FIX: Final = {
@@ -43,6 +43,11 @@ class Thing(Protocol):
 def _short(words: str, most: int = 90) -> str:
     line = "".join(each if each.isprintable() else " " for each in words)
     return line if len(line) <= most else line[: most - 1] + "…"
+
+
+def _file(address: str | None) -> str:
+    """A file as a person reads it: its path, without what's after the `?`."""
+    return _short(unquote(urlsplit(address or "").path)) or "a script or a style"
 
 
 def date(when: datetime) -> str:
@@ -92,7 +97,7 @@ def says(thing: Thing, now: datetime | None) -> str | None:
         "elsewhere": f"{who} goes to another site, {thing.detail or 'somewhere else'}.",
         "unclear": f"{who} couldn't be opened from here. A browser might.",
         "private": f"{who} isn't on the public internet.",
-        "files": f"{who} opens, but a part of it doesn't load: {_short(thing.detail or 'a script or a style')}.",
+        "files": f"{who} opens, but a part of it doesn't load: {_file(thing.detail)}.",
         "failed": f"{who} doesn't work.",
     }.get(thing.why, f"{who} doesn't work.")
 

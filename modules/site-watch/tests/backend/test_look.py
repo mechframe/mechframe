@@ -373,15 +373,44 @@ async def test_a_script_that_loads_once_and_then_turns_the_look_away_isn_t_mende
 
 
 async def test_two_scripts_of_one_name_don_t_stand_in_for_each_other(watch: Watch) -> None:
-    """The one that broke loads again. The other, which never could be told of, isn't it."""
+    """The one that broke the page mends it, whatever the other does."""
     scripts = '<script src="/app.js?v=1"></script><script src="/app.js?v=2"></script>'
+    loads = Says(kind="text/javascript")
     watch.says("/", html(head=scripts, body="<p>Hi</p>"))
     watch.says("/app.js?v=1", 404)
-    watch.says("/app.js?v=2", 403)
+    watch.says("/app.js?v=2", loads)
     await watch.add()
     await watch.twice()
-    assert (await watch.stands())["files /"][0] == "broken"
-    watch.says("/app.js?v=1", Says(kind="text/javascript"))
+    broken = (await watch.stands())["files /"]
+    assert broken == (
+        "broken",
+        "The home page opens, but a part of it doesn't load: /app.js.",
+    )
+    watch.says("/app.js?v=1", 403)
+    await watch.twice(after=3600)
+    assert (await watch.stands())["files /"] == broken  # the other one loads, this can't be told
+    watch.says("/app.js?v=1", loads)
+    watch.says("/app.js?v=2", 403)
+    await watch.twice(after=3600)
+    assert (await watch.stands())["files /"] == ("good", None)
+
+
+async def test_a_file_with_a_long_address_is_told_from_one_that_begins_the_same(
+    watch: Watch,
+) -> None:
+    long = f"/{'a' * 220}"
+    watch.says(
+        "/", html(head=f'<script src="{long}1.js"></script><script src="{long}2.js"></script>')
+    )
+    watch.says(f"{long}1.js", 404)
+    watch.says(f"{long}2.js", 403)
+    await watch.add()
+    await watch.twice()
+    state, said = (await watch.stands())["files /"]
+    assert state == "broken"
+    assert said is not None
+    assert said.endswith("aaa….")
+    watch.says(f"{long}1.js", Says(kind="text/javascript"))
     await watch.twice(after=3600)
     assert (await watch.stands())["files /"] == ("good", None)
 
