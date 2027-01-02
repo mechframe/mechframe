@@ -620,7 +620,7 @@ Uses a site like a visitor, its forms and checkout too, and tells its owner when
 
 No host variables of its own.
 
-### `snag-list` 0.1.1 (experimental)
+### `snag-list` 0.1.2 (experimental)
 
 Staff press what's wrong on the live page and say why; the spot and the screen are kept as a list to work through.
 
@@ -649,7 +649,7 @@ No host variables of its own.
 
 ### `test-copy` 0.1.0 (experimental)
 
-Makes a private copy of the live site to try an update on: its content is real, its people are made up, and its mail and payments are off.
+A private copy of the live site to try an update on: real content, made-up people, mail and payments off.
 
 No host variables of its own.
 
