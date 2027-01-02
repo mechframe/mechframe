@@ -415,8 +415,9 @@ async def loads(visit: Visit, addresses: Sequence[str]) -> Finding:
     missing = [name for name, fine in zip(names, went, strict=True) if fine is False]
     if missing:
         return Finding("files", detail=missing[0])
-    untold = [name for name, fine in zip(names, went, strict=True) if fine is None]
-    return Finding(untold=frozenset(untold))
+    # Two files can have one name, told apart by what's after the `?`: one that loads is enough.
+    loaded = {name for name, fine in zip(names, went, strict=True) if fine}
+    return Finding(untold=frozenset(names) - loaded)
 
 
 @dataclass(frozen=True)

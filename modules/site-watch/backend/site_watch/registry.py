@@ -104,7 +104,8 @@ def _runs_out(body: Any) -> datetime | None:
                 when = datetime.fromisoformat(str(each.get("eventDate")))
             except ValueError:
                 return None
-            return when if when.tzinfo is not None else when.replace(tzinfo=UTC)
+            # UTC's day is the one that's said, here and in the browser.
+            return when.replace(tzinfo=UTC) if when.tzinfo is None else when.astimezone(UTC)
     return None
 
 

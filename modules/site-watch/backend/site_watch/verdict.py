@@ -58,6 +58,7 @@ def settle(check: Check, found: Finding, began: datetime, now: datetime) -> Chan
     if check.state == "broken" and found.why is None and check.detail in found.untold:
         check.doubts, check.doubt_from = 0, None
         return None
+    broke = check.status, check.detail
     check.status, check.detail = found.status, found.detail
     if found.took_ms is not None:
         check.took_ms = found.took_ms
@@ -71,11 +72,11 @@ def settle(check: Check, found: Finding, began: datetime, now: datetime) -> Chan
     if found.why is None:
         check.worked = True
         if check.state == "broken":
-            return (
-                "mended"
-                if _sure(check, began, now) and _becomes(check, "good", None, now)
-                else None
-            )
+            if _sure(check, began, now):
+                _becomes(check, "good", None, now)
+                return "mended"
+            check.status, check.detail = broke  # still what's wrong, until that's sure
+            return None
         _becomes(check, "good", None, now)
         return None
     if check.state == "broken":
@@ -109,11 +110,10 @@ def _sure(check: Check, began: datetime, now: datetime) -> bool:
     return check.doubts >= TIMES
 
 
-def _becomes(check: Check, state: str, why: Why | None, since: datetime) -> bool:
+def _becomes(check: Check, state: str, why: Why | None, since: datetime) -> None:
     if check.state != state:
         check.state, check.since = state, since
     check.why, check.doubts, check.doubt_from = why, 0, None
-    return True
 
 
 def in_doubt(check: Check) -> bool:

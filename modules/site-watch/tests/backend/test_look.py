@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import math
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 import pytest
@@ -24,8 +25,6 @@ CHECKOUT = {"key": "shop.checkout", "label": "The checkout"}
 
 
 def _forms(watch: Watch, *forms: dict[str, str]) -> None:
-    import json
-
     watch.says(REHEARSALS, Says(kind="application/json", body=json.dumps({"items": forms})))
 
 
@@ -355,6 +354,38 @@ async def test_a_script_that_turns_the_look_away_isn_t_one_that_loads_again(watc
     assert watch.heard() == ["shop.example: it works again"]
 
 
+async def test_a_script_that_loads_once_and_then_turns_the_look_away_isn_t_mended(
+    watch: Watch,
+) -> None:
+    watch.says("/", WITH_FILES)
+    watch.says("/app-1.js", 404)
+    await watch.add()
+    await watch.twice()
+    broken = (await watch.stands())["files /"]
+    watch.told.clear()
+    watch.says("/app-1.js", Says(kind="text/javascript"))
+    await watch.look(after=3600)
+    assert (await watch.stands())["files /"] == broken  # its words name the file all along
+    watch.says("/app-1.js", 403)
+    await watch.look("again", after=61)
+    assert (await watch.stands())["files /"] == broken
+    assert not watch.told
+
+
+async def test_two_scripts_of_one_name_don_t_stand_in_for_each_other(watch: Watch) -> None:
+    """The one that broke loads again. The other, which never could be told of, isn't it."""
+    scripts = '<script src="/app.js?v=1"></script><script src="/app.js?v=2"></script>'
+    watch.says("/", html(head=scripts, body="<p>Hi</p>"))
+    watch.says("/app.js?v=1", 404)
+    watch.says("/app.js?v=2", 403)
+    await watch.add()
+    await watch.twice()
+    assert (await watch.stands())["files /"][0] == "broken"
+    watch.says("/app.js?v=1", Says(kind="text/javascript"))
+    await watch.twice(after=3600)
+    assert (await watch.stands())["files /"] == ("good", None)
+
+
 async def test_a_page_at_an_odd_port_isn_t_called_private(watch: Watch) -> None:
     watch.says("/a", Says(to=f"{SHOP}:8443/a"))
     await watch.add("shop.example/a")
@@ -638,6 +669,19 @@ async def test_a_domain_is_asked_about_each_day(watch: Watch) -> None:
     assert said is not None
     assert said.startswith("The domain shop.example runs out on ")
     assert len(watch.heard()) == 1
+
+
+async def test_a_registry_in_another_time_zone_names_the_same_day(watch: Watch) -> None:
+    """The day is UTC's, as the browser says it: here the one before."""
+    until = (clock.now() + timedelta(days=10)).replace(hour=20, minute=0, second=0, microsecond=0)
+    there = until.astimezone(timezone(timedelta(hours=9)))
+    body = {"events": [{"eventAction": "expiration", "eventDate": there.isoformat()}]}
+    watch.web.answers[f"{REGISTRY}/domain/shop.example"] = Says(body=json.dumps(body))
+    await watch.add()
+    await watch.look()
+    assert words.date(until) != words.date(there)
+    [headline] = watch.heard()
+    assert words.date(until) in headline
 
 
 async def test_a_domain_as_long_as_they_come_is_kept_cut_short(watch: Watch) -> None:
