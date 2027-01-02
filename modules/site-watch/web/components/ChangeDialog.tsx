@@ -125,9 +125,9 @@ export function ChangeDialog({ site, onKept, onSaved, onGone, onStale, onClose }
   const resolve = (choices: Choices) => {
     if (!conflict) return;
     const [before, now] = [formOf(base), formOf(conflict.theirs)];
-    // Something typed while the save was on its way may be in both too: that's asked first.
+    // Something typed while the save was on its way isn't what was shown: that's asked first.
     const conflicts = clashing(form, before, now);
-    if (conflicts.some(({ field }) => !Object.hasOwn(choices, field))) {
+    if (conflicts.length > 0 && JSON.stringify(conflicts) !== JSON.stringify(conflict.said.conflicts)) {
       setConflict({ ...conflict, said: { ...conflict.said, conflicts } });
       return;
     }

@@ -366,25 +366,52 @@ describe("a site opened", () => {
     const theirs = opened({ version: 4, name: "The bakery", paths: ["/bread"] });
     await userEvent.click(screen.getByRole("button", { name: "Change" }));
     const dialog = screen.getByRole("dialog");
+    const name = within(dialog).getByRole("textbox", { name: "Its name" });
     const pages = within(dialog).getByRole("textbox", { name: "The pages to open" });
     all[`PUT ${API}/1`] = () => {
       if ((bodies(sent, `PUT ${API}/1`).at(-1) as { version: number }).version === 4) return ok({ ...theirs, version: 5 });
       all[`GET ${API}/1`] = ok(theirs);
+      fireEvent.change(name, { target: { value: "The shop by the lake" } });
       fireEvent.change(pages, { target: { value: "/cakes" } });
       return refused(409, "site-watch.changed", CHANGED);
     };
-    await userEvent.type(within(dialog).getByRole("textbox", { name: "Its name" }), " by the sea");
+    await userEvent.type(name, " by the sea");
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await userEvent.click(await within(dialog).findByRole("radio", { name: "Keep mine" }));
+    expect(within(dialog).getByRole("group", { name: "Its name" })).toHaveTextContent("The shop by the sea");
     await userEvent.click(within(dialog).getByRole("button", { name: "Save with these choices" }));
     await waitFor(() => {
       expect(within(dialog).getAllByRole("radio", { name: "Use theirs" })).toHaveLength(2);
     });
+    expect(within(dialog).getByRole("group", { name: "Its name" })).toHaveTextContent("The shop by the lake");
     expect(bodies(sent, `PUT ${API}/1`)).toHaveLength(1);
     for (const each of within(dialog).getAllByRole("radio", { name: "Use theirs" })) await userEvent.click(each);
     await userEvent.click(within(dialog).getByRole("button", { name: "Save with these choices" }));
     expect(await screen.findByText("Saved. It's being looked at now.")).toBeVisible();
     expect(bodies(sent, `PUT ${API}/1`).at(-1)).toEqual({ name: "The bakery", paths: ["/bread"], on: true, version: 4 });
+  });
+
+  it("never keeps another of yours than the one it showed", async () => {
+    const { sent, all } = await one();
+    const theirs = opened({ version: 4, name: "The bakery" });
+    await userEvent.click(screen.getByRole("button", { name: "Change" }));
+    const dialog = screen.getByRole("dialog");
+    const name = within(dialog).getByRole("textbox", { name: "Its name" });
+    all[`PUT ${API}/1`] = () => {
+      if ((bodies(sent, `PUT ${API}/1`).at(-1) as { version: number }).version === 4) return ok({ ...theirs, version: 5 });
+      all[`GET ${API}/1`] = ok(theirs);
+      fireEvent.change(name, { target: { value: "The shop by the l" } });
+      return refused(409, "site-watch.changed", CHANGED);
+    };
+    await userEvent.type(name, " by the sea");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await userEvent.click(await within(dialog).findByRole("radio", { name: "Keep mine" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save with these choices" }));
+    expect(bodies(sent, `PUT ${API}/1`)).toHaveLength(1);
+    expect(within(dialog).getByRole("group", { name: "Its name" })).toHaveTextContent("The shop by the l");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save with these choices" }));
+    expect(await screen.findByText("Saved. It's being looked at now.")).toBeVisible();
+    expect(bodies(sent, `PUT ${API}/1`).at(-1)).toMatchObject({ name: "The shop by the l", version: 4 });
   });
 
   it("asks before what's typed is lost, however it's closed", async () => {
