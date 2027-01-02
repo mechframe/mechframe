@@ -200,6 +200,15 @@ describe("one of them", () => {
       "Chrome 141 on Android1,201 times",
     ])
       expect(dialog).toHaveTextContent(said);
+    expect(dialog).not.toHaveTextContent("more page");
+  });
+
+  it("says how many pages and browsers it doesn't name", async () => {
+    open({ [LIST]: list([one()]), [READ]: ok(whole({ more_pages: 24, more_browsers: 1 })) });
+    await press(`Open it: ${SAID}`);
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("And 23 more pages")).toBeVisible();
+    expect(within(dialog).getByText("And 1 more browser")).toBeVisible();
   });
 
   it("is marked fixed from there, which closes it", async () => {
@@ -221,6 +230,46 @@ describe("one of them", () => {
       expect(screen.getByRole("button", { name: /^Open \d/ })).toHaveFocus();
     });
     expect(moved).toEqual(["fixed"]);
+  });
+
+  it("closes when it has gone meanwhile, and says so", async () => {
+    let gone = false;
+    open({
+      [LIST]: () => list(gone ? [] : [one()]),
+      [READ]: ok(whole()),
+      [MOVE]: () => {
+        gone = true;
+        return refused(404, "error-desk.error_not_found", "It isn't on the list any more.");
+      },
+    });
+    await press(`Open it: ${SAID}`);
+    await press("Mark fixed");
+    expect(await screen.findByText("It isn't on the list any more.")).toBeVisible();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
+  it("stays open when it couldn't be moved, and when another's move is done", async () => {
+    let answer: (given: Answer) => void = () => undefined;
+    open({
+      [LIST]: list([one(), one({ id: OTHER, name: "RangeError" })]),
+      [READ]: ok(whole()),
+      [MOVE]: refused(403, "kernel.forbidden", "Not for you."),
+      [`PUT ${API}/errors/${OTHER}`]: () =>
+        new Promise((later) => {
+          answer = later;
+        }),
+    });
+    await press(/^Mark fixed: RangeError/);
+    await press(`Open it: ${SAID}`);
+    await screen.findByText("return cart.lines.length;");
+    answer(ok(whole({ id: OTHER, state: "fixed" })));
+    expect(await screen.findByText(/^It's with the fixed ones\./)).toBeVisible();
+    const dialog = screen.getByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Mark fixed" }));
+    expect(await screen.findByText("Not for you.")).toBeVisible();
+    expect(dialog).toBeVisible();
   });
 
   it("without source maps, says how to have them", async () => {
@@ -251,8 +300,16 @@ describe("one of them", () => {
     expect(screen.queryByRole("textbox", { name: "As text" })).toBeNull();
     await userEvent.click(within(dialog).getByRole("button", { name: "Copy as text" }));
     const box = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "As text" });
+    const selected = () => box.value.slice(box.selectionStart, box.selectionEnd);
     expect(box).toHaveFocus();
-    expect(box.value.slice(box.selectionStart, box.selectionEnd)).toBe(whole().text);
+    expect(selected()).toBe(whole().text);
+    // And each time after.
+    box.setSelectionRange(0, 0);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Copy as text" }));
+    await waitFor(() => {
+      expect(box).toHaveFocus();
+    });
+    expect(selected()).toBe(whole().text);
   });
 
   it("says it when it can't be read", async () => {

@@ -37,13 +37,19 @@ export function pagesAre(found: () => Where): void {
   where = found;
 }
 
-/** The page's own script: a new build's is another. None in development. */
+/** The page's own script, which needn't be its first: a new build's is another. None in
+ * development. */
 function build(): string | null {
-  const src = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src;
-  if (!src) return null;
-  const { pathname } = new URL(src, location.href);
-  return pathname.startsWith(BUILT) ? pathname.slice(BUILT.length) : null;
+  for (const { src } of document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]')) {
+    const { pathname } = new URL(src, location.href);
+    if (pathname.startsWith(BUILT)) return pathname.slice(BUILT.length);
+  }
+  return null;
 }
+
+/** The first `most` of some words. Half of an emoji, which a cut can leave, is no character, and
+ * the site can't read it. */
+const cut = (words: string, most: number): string => words.slice(0, most).replace(/\p{Surrogate}/gu, "\ufffd");
 
 /** An error's name, words and stack; what was thrown may be anything at all. */
 function read(error: unknown): { name: string; message: string; stack: string } {
@@ -57,29 +63,30 @@ function read(error: unknown): { name: string; message: string; stack: string } 
 /** Tells the site of an error, and what the visitor saw of it; `part` names the one that failed. */
 export function pageErrored(error: unknown, saw: Saw, part = ""): void {
   try {
-    if (typeof error === "object" && error !== null) {
-      if (told.has(error)) return; // the same one, caught further up
-      told.add(error);
-    }
+    const thing = typeof error === "object" ? error : null;
+    if (thing !== null && told.has(thing)) return; // the same one, caught further up
     const from = build();
     if (from === null || sent.size >= MOST) return;
     if (error instanceof ApiProblem && error.status === 0) return; // the visitor's connection
     const { name, message, stack } = read(error);
     // One no visitor saw, and that isn't from the site's scripts, is an extension's.
     if (saw === "nothing" && !stack.includes(BUILT)) return;
-    const key = `${saw} ${part} ${name} ${message}`;
+    if (thing !== null) told.add(thing);
+    // The same words from another place are another error.
+    const place = stack.split("\n").find((line) => line.includes(BUILT)) ?? "";
+    const key = [saw, part, name, message, place].join("\n");
     if (sent.has(key)) return;
     sent.add(key);
     const { path, route } = where();
     const body = {
       saw,
-      name: name.slice(0, 200),
-      message: message.slice(0, 2000),
-      stack: stack.slice(0, 8000),
-      part: part.slice(0, 200),
-      path: path.slice(0, 1000),
-      route: route.slice(0, 300),
-      build: from.slice(0, 200),
+      name: cut(name, 200),
+      message: cut(message, 2000),
+      stack: cut(stack, 8000),
+      part: cut(part, 200),
+      path: cut(path, 1000),
+      route: cut(route, 300),
+      build: cut(from, 200),
     };
     // `keepalive`: it goes out even when the visitor leaves at once.
     void api.POST("/api/kernel/page-errors", { body, credentials: "omit", keepalive: true }).catch(() => undefined);

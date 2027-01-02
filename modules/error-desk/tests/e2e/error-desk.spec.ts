@@ -70,7 +70,7 @@ test("a page that breaks for a visitor is on the list, at its line in the source
   await expect(dialog.locator(".mf-error-desk-line")).toContainText("each.posts > 0");
   await dialog.getByText("What led there").press("Enter");
   await expect(dialog.getByRole("listitem").filter({ hasText: "node_modules/react-dom" }).first()).toBeVisible();
-  await axe(page);
+  expect(await axe(page)).toEqual([]);
   await dialog.getByRole("button", { name: "Mark fixed" }).press("Enter");
   await expect(dialog).toBeHidden();
   await expect(row).toHaveCount(0);
@@ -145,13 +145,13 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await theme(page, name, canvas);
     for (const size of WIDTHS) {
       await page.setViewportSize(size);
-      await axe(page);
+      expect(await axe(page)).toEqual([]);
       await fits(page);
       await page.getByRole("button", { name: /^Open it/ }).first().click();
       const dialog = page.getByRole("dialog");
       await dialog.getByText("What led there").click();
       await expect(dialog.getByRole("heading", { name: "Browsers" })).toBeVisible();
-      await axe(page);
+      expect(await axe(page)).toEqual([]);
       await fits(page);
       await dialog.getByRole("button", { name: "Close" }).click();
     }

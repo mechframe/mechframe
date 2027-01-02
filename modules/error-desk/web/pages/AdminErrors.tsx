@@ -44,19 +44,26 @@ export default function AdminErrors() {
   const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
   const counts = list.data?.pages.at(-1)?.counts;
 
-  /** Moves one, from its row or from all of it open; either goes once it's done. */
+  /** Moves one, from its row or from all of it open; either goes once it's done, or once it turns
+   * out to have gone. Another opened meanwhile stays. */
   const moved = async (id: string, to: State, said: string) => {
     const mayMove = leftAlone();
+    const shut = () => {
+      setOpen((now) => (now === id ? null : now));
+    };
     setBusy(true);
     try {
       await move(id, to);
       await readAgain(queryClient);
       // The page hears of it a moment after: its row goes first, so the focus finds the chip.
       await new Promise((done) => setTimeout(done, 0));
-      setOpen(null);
+      shut();
       toast({ tone: "success", text: said });
     } catch (error) {
-      if (error instanceof ApiProblem) await readAgain(queryClient); // it's gone, or isn't ours to move
+      if (error instanceof ApiProblem) {
+        await readAgain(queryClient); // it's gone, or isn't ours to move
+        if (error.status === 404) shut();
+      }
       toast({ tone: "danger", text: failureWords(error) });
     } finally {
       setBusy(false);

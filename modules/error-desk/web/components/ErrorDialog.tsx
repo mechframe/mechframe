@@ -4,10 +4,12 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { Button, Dialog, Field, LoadError, Pill, TextArea, TimeAgo, useToast } from "@/kernel";
 
-import { MOVES, ONE, SAW, STANDS, errorWords, pageWords, plural, useApiQuery, whoseWords, type FaultOpened, type State } from "../api";
+import { MOVES, ONE, SAW, STANDS, errorWords, moreWords, pageWords, plural, useApiQuery, whoseWords, type FaultOpened, type State } from "../api";
 import { NOT_COPIED, copied } from "../copy";
 
-function Times({ title, items, words = (which) => which }: { title: string; items: FaultOpened["pages"]; words?: (which: string) => string }) {
+/** The ones it happened on most; `others` is how many there are beside the first. */
+function Times({ title, items, others, one, words = (which) => which }: { title: string; items: FaultOpened["pages"]; others: number; one: string; words?: (which: string) => string }) {
+  const unnamed = others + 1 - items.length;
   return (
     <section className="mf-error-desk-part">
       <h3 className="mf-error-desk-heading">{title}</h3>
@@ -19,6 +21,7 @@ function Times({ title, items, words = (which) => which }: { title: string; item
           </li>
         ))}
       </ul>
+      {unnamed > 0 ? <p className="mf-error-desk-quiet">{moreWords(unnamed, one)}</p> : null}
     </section>
   );
 }
@@ -84,8 +87,8 @@ function Whole({ error }: { error: FaultOpened }) {
       </div>
       <Place error={error} />
       <div className="mf-error-desk-two">
-        <Times title="Pages" items={error.pages} words={pageWords} />
-        <Times title="Browsers" items={error.browsers} />
+        <Times title="Pages" items={error.pages} others={error.more_pages} one="page" words={pageWords} />
+        <Times title="Browsers" items={error.browsers} others={error.more_browsers} one="browser" />
       </div>
     </>
   );
@@ -107,11 +110,12 @@ export function ErrorDialog({
 }) {
   const toast = useToast();
   const box = useRef<HTMLTextAreaElement>(null);
-  const [byHand, setByHand] = useState(false);
+  /** How often the browser wouldn't copy it: its words are in the box from the first on. */
+  const [byHand, setByHand] = useState(0);
   const read = useApiQuery("get", ONE, { params: { path: { error_id: id } } }, { gcTime: 0 });
   const found = read.data;
   useEffect(() => {
-    if (!byHand) return;
+    if (byHand === 0) return;
     box.current?.focus();
     box.current?.select();
   }, [byHand]);
@@ -121,7 +125,7 @@ export function ErrorDialog({
       toast({ tone: "success", text: "It's copied." });
       return;
     }
-    setByHand(true);
+    setByHand((before) => before + 1);
     toast({ tone: "danger", text: NOT_COPIED });
   };
   return (
@@ -133,7 +137,7 @@ export function ErrorDialog({
       ) : (
         <div className="mf-error-desk-stack">
           <Whole error={found} />
-          {byHand ? (
+          {byHand > 0 ? (
             <Field label="As text">
               <TextArea ref={box} className="mf-error-desk-text" readOnly rows={10} value={found.text} />
             </Field>

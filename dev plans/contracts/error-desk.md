@@ -32,13 +32,13 @@ An addition, SPEC 1.33, decision 0166, `0.1.0-dev.38`.
 | What a `PageError` says | |
 | --- | --- |
 | `saw` | `page`, the whole page failed; `part`, a part of it was missing (`part` says which); `nothing`, neither |
-| `name`, `message` | `TypeError`, and its words on one line, 300 characters. An email address, a token, an address's query go (`kernel.redact`), and so does anything in quotes that isn't a name in code |
+| `name`, `message` | `TypeError`, and its words on one line, 300 characters. An email address, a token, an address's query go (`kernel.redact`), and so does anything in quotes that isn't a name in code. Of JSON that couldn't be read, everything in quotes goes but a single character: a name there may be a person's |
 | `page` | A public page that search engines may list, as it is: `/blog/hello`. Any other, the shape of its address: `/account/orders/:id`, since a real one could lead to a person |
 | `device` | `Safari 17 on iPhone`. Nothing else of the browser is kept |
 | `place`, `code`, `frames` | The file, line and column in the site's own source, that line's own words, and what led there, ten at most |
 | `build` | The build it happened in |
 
-**The place in the code** comes from the build's source maps, which a new site now makes (`sourcemap: "hidden"` in `web/vite.config.ts`). They're read on the server alone: an address that ends in `.map` is a 404. An existing site adds the line itself. Without it, places are the built files' own and the line's words are missing.
+**The place in the code** comes from the build's source maps, which a new site now makes (`sourcemap: "hidden"` in `web/vite.config.ts`). They're read on the server alone: the address of one is a 404, however it's written. An existing site adds the line itself. Without it, places are the built files' own and the line's words are missing.
 
 - **Public,** since visitors aren't signed in, 20 in ten minutes from one address, always 204, whatever came of it.
 - A report is at most 12 KB. One that isn't in the right shape is a 422.
@@ -53,9 +53,9 @@ One row an error, however often it happens. Two are the same when they have the 
 | **Fixed** | Somebody said so. Seen again in the build it was last seen in, that's a tab from before the fix and it stays fixed. Seen in another build, it opens again and says it came back |
 | **Ignored** | Still counted, never said |
 
-- 500 at most. Past that, the one seen longest ago makes room, an ignored one last.
+- 500 at most. Past that, the one seen longest ago makes room, an ignored one last. Two new ones at the same moment can leave one too many until the night.
 - Gone 90 days after it was last seen.
-- The 20 pages and 20 browsers it happened on most, each with how often.
+- The 20 pages and 20 browsers it happened on most, each with how often, and how many others there are. 100 of each are kept and counted. Past that, a new one takes the place of the rarest, whose count starts over if it comes back.
 
 ## 4. Interfaces
 

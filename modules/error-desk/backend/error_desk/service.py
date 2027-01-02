@@ -26,8 +26,11 @@ PAGE_SIZE: Final = 50
 TEXT_SHOWN: Final = 50
 #: The most kept.
 MOST: Final = 500
-#: The most pages, and browsers, kept of one.
-MOST_EACH: Final = 20
+#: The most pages, and browsers, kept of one: many more than are shown, so one that comes late
+#: has the time to be counted.
+MOST_EACH: Final = 100
+#: The most of them named.
+SHOWN_EACH: Final = 20
 FORGET_AFTER: Final = timedelta(days=90)
 #: An open one seen since is on the Dashboard.
 LATELY: Final = timedelta(days=7)
@@ -120,14 +123,14 @@ async def add(db: AsyncSession, error: page_errors.PageError) -> None:
         await _make_room(db, made)
 
 
-async def _make_room(db: AsyncSession, new: uuid.UUID) -> None:
+async def _make_room(db: AsyncSession, new: uuid.UUID | None = None) -> None:
     """Past the most kept, the one seen longest ago goes, an ignored one last: it would come
     back as an open one. Never the `new` one, which is what there has to be room for."""
     over = ((await db.scalar(select(func.count()).select_from(Fault))) or 0) - MOST
     if over > 0:
         oldest = (
             select(Fault.id)
-            .where(Fault.id != new)
+            .where(Fault.id.is_distinct_from(new))
             .order_by(Fault.state == "ignored", Fault.last_at, Fault.id)
             .limit(over)
             .with_for_update(skip_locked=True)
@@ -138,8 +141,10 @@ async def _make_room(db: AsyncSession, new: uuid.UUID) -> None:
 
 
 async def tidy(db: AsyncSession) -> None:
-    """Deletes the ones not seen for a long time, however they stand."""
+    """Deletes the ones not seen for a long time, however they stand, and any past the most
+    kept: two new ones at once don't see each other, so neither makes room for the other."""
     await db.execute(delete(Fault).where(Fault.last_at < clock.now() - FORGET_AFTER))
+    await _make_room(db)
 
 
 # --- how one stands ---------------------------------------------------------------------------
@@ -240,8 +245,8 @@ async def one(db: AsyncSession, ident: uuid.UUID) -> dict[str, Any]:
         **_shown(row),
         "code": row.code,
         "frames": row.frames,
-        "pages": row.pages,
-        "browsers": row.browsers,
+        "pages": row.pages[:SHOWN_EACH],
+        "browsers": row.browsers[:SHOWN_EACH],
         "build": row.build,
         "text": "\n".join([_heading("1 error"), "", *_written(1, row)]),
     }
@@ -272,9 +277,12 @@ def _quoted(words: str) -> str:
 
 
 def _each(kept: Sequence[dict[str, Any]]) -> str:
-    return ", ".join(
-        f"{_NO_PAGE.get(each['which'], each['which'])} ({each['times']:,})" for each in kept
+    named = ", ".join(
+        f"{_NO_PAGE.get(each['which'], each['which'])} ({each['times']:,})"
+        for each in kept[:SHOWN_EACH]
     )
+    others = len(kept) - SHOWN_EACH
+    return f"{named}, and {others} more" if others > 0 else named
 
 
 def _at(file: str, line: int | None, column: int | None) -> str:

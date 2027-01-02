@@ -108,16 +108,29 @@ async def test_the_worst_a_visitor_saw_is_kept(desk: Desk) -> None:
     assert (found["saw"], found["part"]) == ("page", "")
 
 
-async def test_twenty_pages_are_kept_the_most_seen_first(desk: Desk) -> None:
+async def test_the_twenty_pages_seen_most_are_shown_and_how_many_others_there_are(
+    desk: Desk,
+) -> None:
+    for number in range(service.SHOWN_EACH + 5):
+        await desk.hear(page=f"/p/{number}")
+    # One that came late, and that others came after, is still counted from its first.
     for _ in range(3):
         await desk.hear(page="/busy")
-    for number in range(service.MOST_EACH + 5):
-        await desk.hear(page=f"/p/{number}")
-    pages = (await desk.only())["pages"]
-    assert len(pages) == service.MOST_EACH
-    assert pages[0] == {"which": "/busy", "times": 3}
-    # The last is there, however seldom it happened.
-    assert f"/p/{service.MOST_EACH + 4}" in [each["which"] for each in pages]
+        await desk.hear(page="/late")
+    found = await desk.only()
+    assert found["pages"][:2] == [{"which": "/busy", "times": 3}, {"which": "/late", "times": 3}]
+    assert len(found["pages"]) == service.SHOWN_EACH
+    assert found["more_pages"] == service.SHOWN_EACH + 6
+    assert "(1), and 7 more\n" in found["text"]
+
+
+async def test_past_the_most_pages_kept_the_rarest_goes_never_the_new_one(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(service, "MOST_EACH", 3)
+    for page in ("/busy", "/busy", "/twice", "/twice", "/once", "/new"):
+        await desk.hear(page=page)
+    assert [each["which"] for each in (await desk.only())["pages"]] == ["/busy", "/twice", "/new"]
 
 
 # --- how one stands -------------------------------------------------------------------------
@@ -204,6 +217,18 @@ async def test_a_new_one_has_room_when_all_the_rest_are_ignored(
             await desk.move((await desk.only())["id"], "ignored")
     assert (await desk.only())["code"] == "line 2;"
     assert (await desk.only("ignored"))["code"] == "line 1;"
+
+
+async def test_one_too_many_that_two_at_once_left_goes_at_night(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for number in range(4):
+        await desk.hear(place=replace(CART, code=f"line {number};"))
+        clock.advance(60)
+    monkeypatch.setattr(service, "MOST", 3)
+    await desk.tidy()
+    codes = {(await desk.one(each["id"]))["code"] for each in await desk.listed()}
+    assert codes == {"line 1;", "line 2;", "line 3;"}
 
 
 async def test_one_not_seen_for_ninety_days_goes(desk: Desk) -> None:

@@ -233,6 +233,18 @@ async def test_a_site_with_no_build_hears_nothing(
             "Unexpected token 'J', \"John Smith, 12 Oak St\" is not valid JSON",
             "Unexpected token 'J', \"…\" is not valid JSON",
         ),
+        # What JSON couldn't be read of may be a name alone, and hold quotes of its own.
+        ('"Alice" is not valid JSON', '"…" is not valid JSON'),
+        (
+            'JSON Parse error: Unexpected identifier "Alice"',
+            'JSON Parse error: Unexpected identifier "…"',
+        ),
+        (
+            'Unexpected token \'S\', ...""name": Smith"... is not valid JSON',
+            "Unexpected token 'S', ...\"…\"... is not valid JSON",
+        ),
+        ('"undefined" is not valid JSON', '"undefined" is not valid JSON'),
+        ("Unexpected token } in JSON at position 41", "Unexpected token } in JSON at position 41"),
         ("Couldn't call +1 (555) 010-9999 back", "Couldn't call [number] back"),
         ("Order 1234567 isn't paid", "Order [number] isn't paid"),
         (

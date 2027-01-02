@@ -182,6 +182,12 @@ _QUOTED = re.compile(
 )
 #: What code calls a thing, or one character of what it couldn't read.
 _IN_CODE = re.compile(r"[A-Za-z_$#.][\w$.#-]{0,59}|.")
+#: What JSON couldn't be read of: words that look like a name in code may be a person's there,
+#: so only a character of them stays, or the "undefined" that says nothing was there to read.
+_IN_JSON = re.compile(r"undefined|.")
+_JSON = re.compile(r"\bJSON\b")
+#: The piece of it a browser shows, which has quotes of its own.
+_PIECE = re.compile(r'"(.*)"')
 _ID = re.compile(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", re.I)
 #: Five digits or more, as a phone or a card number has them: together, or in groups.
 _LONG_NUMBER = re.compile(r"(?<![\w#])\+?\d(?:[ ().-]{0,2}\d){4,}(?!\w)")
@@ -192,18 +198,26 @@ def _line(text: str, limit: int) -> str:
     return line if len(line) <= limit else f"{line[: limit - 1].rstrip()}…"
 
 
-def _quoted(match: re.Match[str]) -> str:
-    inside = next((each for each in match.groups() if each is not None), "")
-    whole = match.group(0)
-    return whole if not inside or _IN_CODE.fullmatch(inside) else f"{whole[0]}…{whole[-1]}"
+def _unquoted(text: str, quoted: re.Pattern[str], kept: re.Pattern[str]) -> str:
+    """`text` with what's in quotes taken out of them, but for what's `kept`."""
+
+    def left(match: re.Match[str]) -> str:
+        inside = next((each for each in match.groups() if each is not None), "")
+        whole = match.group(0)
+        return whole if not inside or kept.fullmatch(inside) else f"{whole[0]}…{whole[-1]}"
+
+    return quoted.sub(left, text)
 
 
 def said(message: str) -> str:
     """An error's words with nothing in them a person may have typed: what the kernel takes
     out of its own logs (`redact`), ids, long numbers, and what's in quotes unless it's the
-    name of something in code."""
+    name of something in code. Of JSON that couldn't be read, no name stays either."""
     text = redact.clean_text(_UNSEEN.sub(" ", message))
-    text = _QUOTED.sub(_quoted, text)
+    if _JSON.search(text):
+        text = _unquoted(_unquoted(text, _PIECE, _IN_JSON), _QUOTED, _IN_JSON)
+    else:
+        text = _unquoted(text, _QUOTED, _IN_CODE)
     return _line(_LONG_NUMBER.sub("[number]", _ID.sub("[id]", text)), MAX_MESSAGE)
 
 

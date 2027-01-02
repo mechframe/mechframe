@@ -191,6 +191,39 @@ describe("what's told", () => {
     ]);
   });
 
+  it("the same words from another place, which is another error", async () => {
+    const calls = sends();
+    const other = broke();
+    other.stack = "TypeError: cart is undefined\n    at fe (http://localhost:3000/assets/Cart-9z8y.js:1:7)";
+    pageErrored(broke(), "nothing");
+    pageErrored(other, "nothing");
+    expect((await sentOf(calls, 2)).map((each) => each.stack)).toEqual([broke().stack, other.stack]);
+  });
+
+  it("one left out at first, once it's seen to take the page with it", async () => {
+    const calls = sends();
+    const error = Object.assign(broke(), { stack: "" }); // as an extension's might be
+    pageErrored(error, "nothing");
+    pageErrored(error, "page");
+    expect(await sentOf(calls, 1)).toMatchObject([{ saw: "page" }]);
+  });
+
+  it("from a built page whose first script is somebody else's", async () => {
+    for (const script of document.head.querySelectorAll("script")) script.remove();
+    builtAs("https://stats.example/hello.js");
+    builtAs("/assets/index-1a2b.js");
+    const calls = sends();
+    pageErrored(broke(), "nothing");
+    expect(await sentOf(calls, 1)).toMatchObject([{ build: "index-1a2b.js" }]);
+  });
+
+  it("with no half of a character left where it's cut, which the site couldn't read", async () => {
+    const calls = sends();
+    pagesAre(() => ({ path: `/${"p".repeat(998)}😀`, route: "/:id" }));
+    pageErrored(broke(`${"m".repeat(1999)}😀 and \ud83d on its own`), "part", "blog's 😀 part");
+    expect(await sentOf(calls, 1)).toMatchObject([{ message: `${"m".repeat(1999)}\ufffd`, path: `/${"p".repeat(998)}\ufffd`, part: "blog's 😀 part" }]);
+  });
+
   it("cut to what the site takes", async () => {
     const calls = sends();
     const long = broke("m".repeat(5000), "N".repeat(500));

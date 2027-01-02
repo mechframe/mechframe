@@ -12,7 +12,7 @@ The errors visitors' browsers hit, as a list to work through: on which page, in 
 | --- | --- |
 | What visitors saw | The whole page failed, a part of it was missing, or maybe nothing, such as a button that did nothing |
 | The error | Its name and its words |
-| Where it happened | The page and the browser it happened on most, and how many others there are, 20 of each at most |
+| Where it happened | The page and the browser it happened on most, and how many others there are. Opened, the 20 of each it happened on most, with how often. 100 of each are counted |
 | How often | Times, not people, with the first and the last |
 | Where it is in the code | The file, the line and the line's own words, whose code it is (a module's, MechFrame's or the site's own pages) and what led there |
 
