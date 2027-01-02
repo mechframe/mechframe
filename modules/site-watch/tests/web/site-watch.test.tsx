@@ -4,7 +4,7 @@
  * and pages changed, and taken off the list. Every answer comes from a fetch that answers by
  * method and path.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -347,6 +347,41 @@ describe("a site opened", () => {
     expect(within(dialog).getByRole("textbox", { name: "Its name" })).toHaveValue("The shop by the sea");
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await userEvent.click(await within(dialog).findByRole("radio", { name: "Use theirs" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save with these choices" }));
+    expect(await screen.findByText("Saved. It's being looked at now.")).toBeVisible();
+    expect(bodies(sent, `PUT ${API}/1`).at(-1)).toEqual({ name: "The bakery", paths: ["/bread"], on: true, version: 4 });
+  });
+
+  it("holds the form still while it asks, so nothing is typed that nobody is asked about", async () => {
+    const { dialog } = await overtaken({ name: "The bakery", paths: ["/bread"] });
+    const question = await within(dialog).findByRole("group", { name: "Saved by someone else since you opened it" });
+    const held = [within(dialog).getByRole("textbox", { name: "Its name" }), within(dialog).getByRole("textbox", { name: "The pages to open" }), within(dialog).getByRole("switch", { name: "Watch it" })];
+    for (const each of held) expect(each).toBeDisabled();
+    await userEvent.click(within(question).getByRole("button", { name: "Back to the form" }));
+    for (const each of held) expect(each).toBeEnabled();
+  });
+
+  it("asks about what was typed while the save was on its way too", async () => {
+    const { sent, all } = await one();
+    const theirs = opened({ version: 4, name: "The bakery", paths: ["/bread"] });
+    await userEvent.click(screen.getByRole("button", { name: "Change" }));
+    const dialog = screen.getByRole("dialog");
+    const pages = within(dialog).getByRole("textbox", { name: "The pages to open" });
+    all[`PUT ${API}/1`] = () => {
+      if ((bodies(sent, `PUT ${API}/1`).at(-1) as { version: number }).version === 4) return ok({ ...theirs, version: 5 });
+      all[`GET ${API}/1`] = ok(theirs);
+      fireEvent.change(pages, { target: { value: "/cakes" } });
+      return refused(409, "site-watch.changed", CHANGED);
+    };
+    await userEvent.type(within(dialog).getByRole("textbox", { name: "Its name" }), " by the sea");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await userEvent.click(await within(dialog).findByRole("radio", { name: "Keep mine" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save with these choices" }));
+    await waitFor(() => {
+      expect(within(dialog).getAllByRole("radio", { name: "Use theirs" })).toHaveLength(2);
+    });
+    expect(bodies(sent, `PUT ${API}/1`)).toHaveLength(1);
+    for (const each of within(dialog).getAllByRole("radio", { name: "Use theirs" })) await userEvent.click(each);
     await userEvent.click(within(dialog).getByRole("button", { name: "Save with these choices" }));
     expect(await screen.findByText("Saved. It's being looked at now.")).toBeVisible();
     expect(bodies(sent, `PUT ${API}/1`).at(-1)).toEqual({ name: "The bakery", paths: ["/bread"], on: true, version: 4 });

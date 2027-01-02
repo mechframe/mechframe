@@ -8,10 +8,10 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from site_watch import asking, service, words
+from site_watch import asking, service, verdict, words
 
 from harness.fake_outside import Says
-from kernel import clock
+from kernel import clock, rehearsal
 
 from .conftest import IANA, REGISTRY, SHOP, Watch, html, runs_out
 
@@ -347,6 +347,12 @@ async def test_files_are_asked_for_from_where_the_page_says(watch: Watch) -> Non
     await watch.add("shop.example/tickets/one")
     await watch.look()
     assert f"GET {SHOP}/app/main.js" in watch.web.asked
+    # The first that's given counts, even one that says nothing: from the page itself.
+    watch.says(
+        "/tickets/one", '<base target="_top">' + page.replace("/app/", "") + '<base href="/late/">'
+    )
+    await watch.look("asked", after=300)
+    assert f"GET {SHOP}/tickets/main.js" in watch.web.asked
     # From another site, its files are that one's to answer for.
     watch.web.asked.clear()
     watch.says("/tickets/one", page.replace("/app/", "https://cdn.example/"))
@@ -469,6 +475,39 @@ async def test_the_forms_are_tried_each_hour_and_said_when_they_break(watch: Wat
     # In trouble, it's tried at each look, so it's known to work soon after it does.
     _tried(watch, "contact.message", True)
     await watch.twice(after=300)
+    assert watch.heard() == ["shop.example: it works again"]
+
+
+async def test_one_answer_of_a_form_s_never_counts_as_two(
+    watch: Watch, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A site says the same answer over again for a while. So a look only counts as the
+    second when it began after that, however long it then took."""
+    assert rehearsal.FAILED_FOR < verdict.APART
+    _forms(watch, CONTACT)
+    _tried(watch, "contact.message", True)
+    await watch.add()
+    await watch.look()
+
+    async def slow(*given: Any) -> Any:
+        clock.advance(40)
+        return await quick(*given)
+
+    quick = asking.rehearse
+    monkeypatch.setattr(asking, "rehearse", slow)
+    _tried(watch, "contact.message", False)
+    await watch.look(after=3600)
+    await watch.look("asked", after=10)
+    assert not watch.told
+    assert (await watch.stands())["form contact.message"][0] == "good"
+    await watch.look("again", after=61)
+    assert watch.heard() == ["shop.example: The contact form doesn't work"]
+
+    _tried(watch, "contact.message", True)
+    await watch.look(after=300)
+    await watch.look("asked", after=10)
+    assert not watch.told
+    await watch.look("again", after=61)
     assert watch.heard() == ["shop.example: it works again"]
 
 

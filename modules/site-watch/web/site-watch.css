@@ -16,6 +16,9 @@
 
 .mf-site-watch-stack {
   gap: var(--mf-space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .mf-site-watch-stack > p,

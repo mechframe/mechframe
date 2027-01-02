@@ -20,7 +20,9 @@ from site_watch.models import Check
 #: The looks that have to agree, and how soon the next one is.
 TIMES: Final = 2
 AGAIN: Final = timedelta(minutes=1)
-#: And how long after the first one another counts: somebody may press Look now twice.
+#: And how long after the first one ended another has to begin to count: somebody may press
+#: Look now twice, and a site says the same answer of a form over again for half a minute
+#: (`kernel.rehearsal`'s `FAILED_FOR`).
 APART: Final = timedelta(seconds=45)
 #: A certificate is said in the last fifth of its life, this long before its end at most,
 #: and again at a tenth, this long before. Whoever renews it does so at a third.
@@ -47,9 +49,9 @@ def _dated(until: datetime, left: timedelta, first: timedelta, last: timedelta) 
     return Finding(why, until=until)
 
 
-def settle(check: Check, found: Finding, now: datetime) -> Change | None:
-    """`check` made what `found` says, as far as it's believed. Answers what changed
-    that somebody may want to hear."""
+def settle(check: Check, found: Finding, began: datetime, now: datetime) -> Change | None:
+    """`check` made what `found` says, as far as it's believed: a look's that began then
+    and has ended now. Answers what changed that somebody may want to hear."""
     check.checked_at = now
     check.status, check.detail = found.status, found.detail
     if found.took_ms is not None:
@@ -64,7 +66,11 @@ def settle(check: Check, found: Finding, now: datetime) -> Change | None:
     if found.why is None:
         check.worked = True
         if check.state == "broken":
-            return "mended" if _sure(check, now) and _becomes(check, "good", None, now) else None
+            return (
+                "mended"
+                if _sure(check, began, now) and _becomes(check, "good", None, now)
+                else None
+            )
         _becomes(check, "good", None, now)
         return None
     if check.state == "broken":
@@ -73,10 +79,9 @@ def settle(check: Check, found: Finding, now: datetime) -> Change | None:
     if not found.sure and not check.worked:
         _becomes(check, "unsure", found.why, now)
         return None
-    if not _sure(check, now):
+    if not _sure(check, began, now):
         return None
-    began = check.doubt_from
-    _becomes(check, "broken", found.why, began or now)
+    _becomes(check, "broken", found.why, check.doubt_from or now)
     return "broke"
 
 
@@ -89,12 +94,12 @@ def _dated_settled(check: Check, found: Finding, now: datetime) -> Change | None
     return None if was == "soon" else "broke"
 
 
-def _sure(check: Check, now: datetime) -> bool:
+def _sure(check: Check, began: datetime, now: datetime) -> bool:
     """Another look that says otherwise than before. True once enough of them do, each a
     while after the first: a site that's starting again fails two looks in a row."""
     if check.doubt_from is None:
         check.doubts, check.doubt_from = 1, now
-    elif now - check.doubt_from >= APART:
+    elif began - check.doubt_from >= APART:
         check.doubts += 1
     return check.doubts >= TIMES
 

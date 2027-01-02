@@ -46,7 +46,7 @@ A module's `rehearsals.py`'s `REHEARSALS` is a tuple of `rehearsal.Rehearsal(key
 | `POST /api/kernel/rehearsals/{key}` | Tries it: `{key, label, worked, at}`, `worked` null when there's nothing to try just now (the shop is closed, nothing is in stock). Public, 30 in ten minutes from one address |
 
 - **Public, and safe to be:** it does less than the form it tries, which anyone may send for real. It says worked or not, never why: that's in the site's own log.
-- **One at a time,** 20 seconds at most. What worked stands for half an hour, so asking often costs the site nothing. What didn't stands for a minute, and so does the first that works after it, so that making sure tries it again. Whoever waits 8 seconds for another to end is told to ask again: 429 `kernel.rehearsal_busy`.
+- **One at a time,** 20 seconds at most. What worked twice running stands for half an hour, so asking often costs the site nothing. What didn't stands for half a minute, and so does the first that works, after that or since the site started, so that making sure tries it again. Whoever waits 8 seconds for another to end is told to ask again: 429 `kernel.rehearsal_busy`.
 - **Three modules fill it:** contact's message, campaigns' sign-up, and shop's checkout. The checkout is started at Stripe for one thing in stock, at 5.00 or more where there is one since Stripe refuses a few cents, and ended there at once, so nobody can pay it, and no order number is used up.
 
 Also in the kernel: **`outside.certificate(answer)`**, how long the certificate of the site that answered is good for, and **`outside.certificate_fault(error)`**, whether one stopped a connection, which `link-check` had worked out for itself (0.1.2 uses the kernel's).

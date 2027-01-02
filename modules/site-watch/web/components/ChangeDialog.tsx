@@ -37,6 +37,11 @@ const changed = (form: Form, from: Form) => FIELDS.filter((field) => form[field]
 const over = (theirs: Form, mine: Form, fields: readonly FormField[]): Form => ({ ...theirs, ...Object.fromEntries(fields.map((field) => [field, mine[field]])) });
 /** A field as the two sides of a conflict are shown: the pages one a line. */
 const side = (form: Form, field: FormField) => (field === "pages" ? linesOf(form.pages) : form[field]);
+/** What both changed since `before`, and not to the same. */
+const clashing = (mine: Form, before: Form, theirs: Form): FieldConflict[] =>
+  changed(mine, before)
+    .filter((field) => theirs[field] !== before[field] && theirs[field] !== mine[field])
+    .map((field) => ({ field, yours: side(mine, field), theirs: side(theirs, field) }));
 
 type Props = {
   site: SiteOpened;
@@ -91,15 +96,12 @@ export function ChangeDialog({ site, onKept, onSaved, onGone, onStale, onClose }
       const { data: theirs } = await api.GET(SITE, { params });
       if (!theirs || theirs.version === onto.version) throw caught;
       const [before, now] = [formOf(onto), formOf(theirs)];
-      const mine = changed(from, before);
-      const conflicts: FieldConflict[] = mine
-        .filter((field) => now[field] !== before[field] && now[field] !== from[field])
-        .map((field) => ({ field, yours: side(from, field), theirs: side(now, field) }));
+      const conflicts = clashing(from, before, now);
       if (conflicts.length > 0) {
         setConflict({ said: { detail: caught.detail, version: theirs.version, conflicts, at: null }, theirs });
         throw caught;
       }
-      const next = over(now, from, mine);
+      const next = over(now, from, changed(from, before));
       setBase(theirs);
       setForm(next);
       return save(next, theirs);
@@ -122,10 +124,17 @@ export function ChangeDialog({ site, onKept, onSaved, onGone, onStale, onClose }
     });
   const resolve = (choices: Choices) => {
     if (!conflict) return;
+    const [before, now] = [formOf(base), formOf(conflict.theirs)];
+    // Something typed while the save was on its way may be in both too: that's asked first.
+    const conflicts = clashing(form, before, now);
+    if (conflicts.some(({ field }) => !Object.hasOwn(choices, field))) {
+      setConflict({ ...conflict, said: { ...conflict.said, conflicts } });
+      return;
+    }
     const next = over(
-      formOf(conflict.theirs),
+      now,
       form,
-      changed(form, formOf(base)).filter((field) => choices[field] !== "theirs"),
+      changed(form, before).filter((field) => choices[field] !== "theirs"),
     );
     setBase(conflict.theirs);
     setForm(next);
@@ -227,34 +236,37 @@ export function ChangeDialog({ site, onKept, onSaved, onGone, onStale, onClose }
                 }}
               />
             ) : null}
-            <Field label={LABELS.name} hint="What the emails call it." error={said("name")}>
-              <Input
-                value={form.name}
-                maxLength={80}
-                onChange={(event) => {
-                  set({ name: event.target.value });
+            {/* Held still while it asks: what's typed then would be saved with nobody asked about it. */}
+            <fieldset className="mf-site-watch-stack" disabled={conflict !== null}>
+              <Field label={LABELS.name} hint="What the emails call it." error={said("name")}>
+                <Input
+                  value={form.name}
+                  maxLength={80}
+                  onChange={(event) => {
+                    set({ name: event.target.value });
+                  }}
+                />
+              </Field>
+              <Field label={LABELS.pages} hint={`One a line, like /shop. The home page is always opened, and up to ${String(site.most_paths)} more.`} error={said("paths")}>
+                <TextArea
+                  rows={6}
+                  value={form.pages}
+                  spellCheck={false}
+                  autoCapitalize="none"
+                  onChange={(event) => {
+                    set({ pages: event.target.value });
+                  }}
+                />
+              </Field>
+              <Switch
+                label={LABELS.on}
+                hint="Switch it off while you're working on the site, and nobody is emailed about it."
+                checked={form.on}
+                onChange={(on) => {
+                  set({ on });
                 }}
               />
-            </Field>
-            <Field label={LABELS.pages} hint={`One a line, like /shop. The home page is always opened, and up to ${String(site.most_paths)} more.`} error={said("paths")}>
-              <TextArea
-                rows={6}
-                value={form.pages}
-                spellCheck={false}
-                autoCapitalize="none"
-                onChange={(event) => {
-                  set({ pages: event.target.value });
-                }}
-              />
-            </Field>
-            <Switch
-              label={LABELS.on}
-              hint="Switch it off while you're working on the site, and nobody is emailed about it."
-              checked={form.on}
-              onChange={(on) => {
-                set({ on });
-              }}
-            />
+            </fieldset>
             {refused}
             <div className="mf-dialog-actions">
               <Button

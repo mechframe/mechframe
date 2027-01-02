@@ -28,9 +28,10 @@ and whoever watches the site, `site-watch` on another one, asks the site's
 - **Anyone may ask.** A rehearsal does less than the form it tries, which anyone
   may send for real, and the answer is only whether it worked. Why not is in the
   site's log. One runs at a time, `LONGEST` at most, and whoever waits `WAITS` for
-  its turn is told to ask again. What worked stands for `WORKED_FOR`, so asking often
-  costs nothing. What didn't stands for `FAILED_FOR`, and so does the first that works
-  after it: whoever makes sure that it's mended has it tried a second time.
+  its turn is told to ask again. What worked twice running stands for `WORKED_FOR`, so
+  asking often costs nothing. What didn't stands for `FAILED_FOR`, and so does the first
+  that works, after that or since the site started: whoever makes sure that it's mended
+  has it tried a second time.
 """
 
 from __future__ import annotations
@@ -62,7 +63,7 @@ LONGEST: Final = 20.0
 WAITS: Final = 8.0
 #: How long an answer stands for whoever asks next.
 WORKED_FOR: Final = timedelta(minutes=30)
-FAILED_FOR: Final = timedelta(minutes=1)
+FAILED_FOR: Final = timedelta(seconds=30)
 MAX_KEY: Final = 80
 MAX_LABEL: Final = 60
 
@@ -97,12 +98,12 @@ class Outcome:
 
     worked: bool | None
     at: datetime
-    #: The time before, it didn't work.
-    after_failure: bool = False
+    #: It worked the time before too, since the site started.
+    twice: bool = False
 
     def stands(self, now: datetime) -> bool:
-        soon = self.worked is False or self.after_failure
-        return now - self.at < (FAILED_FOR if soon else WORKED_FOR)
+        sure = self.worked is None or (self.worked and self.twice)
+        return now - self.at < (WORKED_FOR if sure else FAILED_FOR)
 
 
 def build(installed: Iterable[InstalledModule]) -> dict[str, tuple[str, Rehearsal]]:
@@ -165,7 +166,7 @@ class Stage:
             if known is None:
                 last = self._last.get(each.key)
                 worked = await _tried(database, each, request)
-                known = Outcome(worked, clock.now(), last is not None and last.worked is False)
+                known = Outcome(worked, clock.now(), last is not None and last.worked is True)
                 self._last[each.key] = known
             return known
         finally:

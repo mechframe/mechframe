@@ -557,7 +557,7 @@ async def _keep(sessions: Sessions, site_id: uuid.UUID, plan: _Plan, found: _Fou
                 check.label = label
             if mark is not None:
                 check.mark = mark
-            await _settled(db, site, check, finding, now)
+            await _settled(db, site, check, finding, plan.now, now)
         if found.has_forms is not None:
             await _forget_forms(db, site, checks, found.forms)
         await db.flush()
@@ -579,10 +579,15 @@ async def _keep(sessions: Sessions, site_id: uuid.UUID, plan: _Plan, found: _Fou
 
 
 async def _settled(
-    db: AsyncSession, site: Site, check: Check, finding: Finding, now: datetime
+    db: AsyncSession,
+    site: Site,
+    check: Check,
+    finding: Finding,
+    began: datetime,
+    now: datetime,
 ) -> None:
     """One finding believed or not, and the trouble it opens, changes or ends."""
-    went = verdict.settle(check, finding, now)
+    went = verdict.settle(check, finding, began, now)
     open_ = await db.scalar(
         select(Trouble).where(
             Trouble.site_id == site.id,

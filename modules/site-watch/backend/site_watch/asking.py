@@ -271,7 +271,7 @@ class _Page(HTMLParser):
         self.scripts: list[str] = []
         self.styles: list[str] = []
         self.links: list[str] = []
-        self.base = ""
+        self.base: str | None = None
         self.draws = False
         #: The silent ones it's in, and how many of each: a stranger may open thousands,
         #: and none of them is looked for among the rest.
@@ -311,8 +311,8 @@ class _Page(HTMLParser):
                 self.styles.append(given["href"])
         elif tag == "a" and given.get("href"):
             self.links.append(given["href"])
-        elif tag == "base":
-            self.base = self.base or given.get("href", "")
+        elif tag == "base" and self.base is None:
+            self.base = given.get("href")  # the first that has one counts, an empty one too
 
     def handle_endtag(self, tag: str) -> None:
         if not self._open[tag]:
@@ -337,14 +337,15 @@ def files(opened: Opened) -> list[str]:
     if opened.url is None or opened.page is None:
         return []
     given = [*opened.page.styles, *opened.page.scripts]
-    return _own(opened.url, given, opened.page.base)[:MAX_FILES]
+    return _own(opened.url, given, opened.page.base or "")[:MAX_FILES]
 
 
 def links(opened: Opened) -> list[str]:
     """The other pages of the site that a page links to, as paths."""
     if opened.url is None or opened.page is None:
         return []
-    return [_path(each) for each in _own(opened.url, opened.page.links, opened.page.base)]
+    found = _own(opened.url, opened.page.links, opened.page.base or "")
+    return [_path(each) for each in found]
 
 
 def _path(address: str) -> str:

@@ -230,7 +230,7 @@ async def test_one_that_isn_t_there_or_whose_module_is_off_isn_t_found(
     assert app.state.rehearsals.listed(frozenset()) == []
 
 
-async def test_what_worked_stands_half_an_hour_and_what_didn_t_a_minute(
+async def test_what_worked_twice_stands_half_an_hour_and_anything_else_half_a_minute(
     app_factory: AppFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Asked over and over, by anyone, it's tried again only when it's worth it."""
@@ -247,26 +247,45 @@ async def test_what_worked_stands_half_an_hour_and_what_didn_t_a_minute(
     now = start
     monkeypatch.setattr(clock, "now", lambda: now)
     async with Client(app_factory([module]), drain=False) as client:
-        assert (await _try(client, module))["worked"] is False
-        now = start + timedelta(seconds=59)
-        assert (await _try(client, module))["worked"] is False
-        assert len(tried) == 1
+
+        async def after(seconds: float) -> tuple[bool, int]:
+            nonlocal now
+            now = start + timedelta(seconds=seconds)
+            return (await _try(client, module))["worked"], len(tried)
+
+        assert await after(0) == (False, 1)
+        assert await after(29) == (False, 1)
         breaks = False
-        now = start + timedelta(seconds=61)
-        assert (await _try(client, module))["worked"] is True
-        # Once may be luck: who asks again a minute later to be sure has it tried again.
-        now = start + timedelta(seconds=120)
+        assert await after(31) == (True, 2)
+        # Once may be luck: whoever asks again soon after to be sure has it tried again.
+        assert await after(60) == (True, 2)
+        assert await after(62) == (True, 3)
+        assert await after(62 + 29 * 60) == (True, 3)
+        assert await after(62 + 31 * 60) == (True, 4)
+
+
+async def test_a_site_that_s_just_started_doesn_t_say_over_again_that_it_worked_once(
+    app_factory: AppFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It's started again to be mended, and has forgotten that it was broken: its first
+    good answer said twice would be all that whoever watches it has to go by."""
+    tried: list[int] = []
+
+    async def run(db: AsyncSession, request: Request) -> None:
+        tried.append(1)
+
+    module = _tries(run)
+    start = clock.now()
+    now = start
+    monkeypatch.setattr(clock, "now", lambda: now)
+    async with Client(app_factory([module]), drain=False) as client:
+        await _try(client, module)
+        now = start + timedelta(seconds=45)
         await _try(client, module)
         assert len(tried) == 2
-        now = start + timedelta(seconds=122)
-        assert (await _try(client, module))["worked"] is True
-        assert len(tried) == 3
-        now = start + timedelta(minutes=32)
+        now = start + timedelta(minutes=30)
         await _try(client, module)
-        assert len(tried) == 3
-        now = start + timedelta(minutes=33)
-        await _try(client, module)
-    assert len(tried) == 4
+        assert len(tried) == 2
 
 
 async def test_two_at_once_are_one_after_the_other(app_factory: AppFactory) -> None:
