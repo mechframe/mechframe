@@ -1,5 +1,11 @@
 # Changelog: media
 
+## 0.2.25
+
+- Fixed: a WebP is taken with Pillow 13.1.0, which MechFrame's pins now name. That release reads an opened WebP's own notes again as it's saved, and this module had just emptied them, so every WebP upload would have failed. The stored file is the same as before.
+- **To upgrade:** copy the module's files again over the site's, and take the new `requirements.txt` with them: `mechframe upgrade` does both. No migration, and no route or answer changes. It works with Pillow 13.0.0 too.
+- Tests: the ones that upload a WebP, seen failing first with Pillow 13.1.0.
+
 ## 0.2.24
 
 - Fixed: the picture window every editor opens has **Cancel**, at its end. Escape was the only way out of it, so on a phone it couldn't be left without choosing a picture or reading the page again, which loses what was typed. Whoever is describing a picture goes back to the library first, as before.

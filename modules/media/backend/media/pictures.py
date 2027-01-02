@@ -326,10 +326,15 @@ def _encoded(kind: str, image: Image.Image) -> bytes:
     `info` holds what Pillow read from the upload (EXIF, XMP, comments, text,
     the colour profile), and its encoders copy some of it unasked, so it is
     emptied first. A palette's transparency is the one thing kept: it says
-    which colours are see-through, so it is part of the picture."""
+    which colours are see-through, so it is part of the picture.
+
+    It is emptied on a copy, a plain image: a WebP opened from a file reads
+    its own `info` again as it is saved, and fails once that is empty (Pillow
+    13.1.0)."""
     params = {}
     if image.mode == "P" and "transparency" in image.info:
         params["transparency"] = image.info["transparency"]
+    image = image.copy()
     image.info = {}
     out = io.BytesIO()
     if kind == "JPEG":
