@@ -17,6 +17,7 @@ import json
 import logging
 import re
 import time
+from collections import Counter
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -97,7 +98,7 @@ class Opened:
     title: str = ""
     #: Where it ended up, which its files and the site's forms are asked at.
     url: httpx.URL | None = None
-    html: str = ""
+    page: _Page | None = None
     certificate: outside.Certificate | None = None
 
 
@@ -219,7 +220,7 @@ async def page(visit: Visit, address: str) -> Opened:
         Finding(found.why, found.sure, found.status, found.detail, took),
         opened.title,
         opened.url,
-        opened.html,
+        opened.page,
         min(seen, key=lambda each: each.until, default=None),
     )
 
@@ -242,10 +243,10 @@ async def _follow(
                 if not _html(answer):
                     blank = Finding("blank", status=status) if not body else Finding(status=status)
                     return Opened(blank, url=url)
-                html = _decoded(answer, body)
-                shown_ = _Page.of(html)
-                good = Finding(status=status) if shown_.shows else Finding("blank", status=status)
-                return Opened(good, plain(shown_.title), url, html)
+                # Two megabytes take a while to read: not where everything else waits.
+                read_ = await asyncio.to_thread(_Page.of, _decoded(answer, body))
+                good = Finding(status=status) if read_.shows else Finding("blank", status=status)
+                return Opened(good, plain(read_.title), url, read_)
         url = url.join(where).copy_with(fragment=None)
         if not same_site(first, url):
             return Opened(Finding("elsewhere", sure=False, detail=plain(host_of(url))))
@@ -259,6 +260,7 @@ _RUN: Final = frozenset({"", "module", "text/javascript", "application/javascrip
 class _Page(HTMLParser):
     """What a page shows and asks for. Nothing in it is ever run or drawn."""
 
+    #: What's in one of these a browser neither draws nor fetches as the page opens.
     _SILENT: Final = frozenset({"script", "style", "template", "noscript", "title"})
     _SEEN: Final = frozenset({"img", "svg", "video", "audio", "canvas", "iframe", "object"})
 
@@ -269,8 +271,12 @@ class _Page(HTMLParser):
         self.scripts: list[str] = []
         self.styles: list[str] = []
         self.links: list[str] = []
+        self.base = ""
         self.draws = False
+        #: The silent ones it's in, and how many of each: a stranger may open thousands,
+        #: and none of them is looked for among the rest.
         self._in: list[str] = []
+        self._open: Counter[str] = Counter()
         self._titled = False
 
     @classmethod
@@ -286,9 +292,13 @@ class _Page(HTMLParser):
         return self.words or self.draws
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        given = {name: value or "" for name, value in attrs}
+        unseen = bool(self._in)
         if tag in self._SILENT:
             self._in.append(tag)
+            self._open[tag] += 1
+        if unseen:
+            return
+        given = {name: value or "" for name, value in attrs}
         if tag in self._SEEN or (tag == "script" and given.get("type", "").lower() in _RUN):
             self.draws = True
         if tag == "script" and given.get("src"):
@@ -301,15 +311,20 @@ class _Page(HTMLParser):
                 self.styles.append(given["href"])
         elif tag == "a" and given.get("href"):
             self.links.append(given["href"])
+        elif tag == "base":
+            self.base = self.base or given.get("href", "")
 
     def handle_endtag(self, tag: str) -> None:
-        if tag in self._in:
-            while self._in.pop() != tag:
-                pass
-            self._titled = self._titled or tag == "title"
+        if not self._open[tag]:
+            return
+        ended = ""
+        while ended != tag:
+            ended = self._in.pop()
+            self._open[ended] -= 1
+        self._titled = self._titled or tag == "title"
 
     def handle_data(self, data: str) -> None:
-        if self._in and self._in[-1] == "title":
+        if self._in == ["title"]:
             if not self._titled and len(self.title) < 500:  # a picture may have one too
                 self.title += data
         elif not self._in and data.strip():
@@ -319,33 +334,41 @@ class _Page(HTMLParser):
 def files(opened: Opened) -> list[str]:
     """The page's own scripts and styles, whole addresses, each once. Another site's
     aren't this one's to answer for."""
-    if opened.url is None or not opened.html:
+    if opened.url is None or opened.page is None:
         return []
-    page_ = _Page.of(opened.html)
-    return _own(opened.url, [*page_.styles, *page_.scripts])[:MAX_FILES]
+    given = [*opened.page.styles, *opened.page.scripts]
+    return _own(opened.url, given, opened.page.base)[:MAX_FILES]
 
 
 def links(opened: Opened) -> list[str]:
     """The other pages of the site that a page links to, as paths."""
-    if opened.url is None or not opened.html:
+    if opened.url is None or opened.page is None:
         return []
-    return [_path(each) for each in _own(opened.url, _Page.of(opened.html).links)]
+    return [_path(each) for each in _own(opened.url, opened.page.links, opened.page.base)]
 
 
 def _path(address: str) -> str:
     return httpx.URL(address).raw_path.decode("ascii").partition("?")[0]
 
 
-def _own(base: httpx.URL, given: Sequence[str]) -> list[str]:
+def _own(at: httpx.URL, given: Sequence[str], base: str = "") -> list[str]:
+    """Those of the addresses given at a page that are its own site's, each once, whole:
+    from where the page is, or from where its `<base>` says."""
+    start = _joined(at, base) or at
     found: dict[str, None] = {}
     for each in given:
-        try:
-            url = base.join(each.strip()).copy_with(fragment=None)
-        except (httpx.InvalidURL, ValueError, UnicodeError):
-            continue
-        if url.scheme in ("http", "https") and same_site(base, url):
+        url = _joined(start, each)
+        if url is not None and same_site(at, url):
             found[str(url)] = None
     return list(found)
+
+
+def _joined(base: httpx.URL, given: str) -> httpx.URL | None:
+    try:
+        url = base.join(given.strip()).copy_with(fragment=None)
+    except (httpx.InvalidURL, ValueError, UnicodeError):
+        return None
+    return url if url.scheme in ("http", "https") else None
 
 
 def mark(addresses: Sequence[str]) -> str:

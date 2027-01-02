@@ -18,7 +18,7 @@ Uses a site as a visitor would, and tells its owner when something on it breaks:
 
 **It's careful before it says "broken",** since a watcher that cries wolf gets muted:
 
-- Everything is looked at twice, a minute apart, before it's called broken, and twice before it's called mended.
+- A page, its files and a form are looked at twice, a minute apart, before they're called broken, and twice before they're called mended. A certificate or a domain that runs out is a date, so one look says it.
 - When a site doesn't answer at all, `example.com` and `www.iana.org` are asked first. If neither answers, it's this site's own connection: nothing is called broken, and the page says so.
 - While a home page doesn't open, nothing else of that site is looked at, so one fault is one email.
 - What can't be told from outside (a page that asks for a sign-in, a firewall, an address that goes to another site) is "Couldn't tell" until it has worked once. From then on it's a break.

@@ -238,8 +238,8 @@ function Opened({ site, stale, onRetry }: { site: SiteOpened; stale: unknown; on
       {changing ? (
         <ChangeDialog
           site={site}
+          onKept={(now) => void keep(now)}
           onSaved={(now) => {
-            void keep(now);
             setChanging(false);
             toast({ tone: "success", text: now.on ? "Saved. It's being looked at now." : "Saved. It isn't watched until you switch it on again." });
           }}

@@ -215,6 +215,14 @@ def test_the_committed_specs_are_current() -> None:
     assert openapi.main(["--check"]) == 0
 
 
+def test_each_client_s_types_are_checked_as_they_re_made() -> None:
+    """`api:check` is `api:types` with `--check` on each: without it, CI would make a stale
+    one again and say nothing (CodeRabbit on #384)."""
+    scripts = json.loads((ROOT / "package.json").read_text("utf-8"))["scripts"]
+    made, checked = (scripts[name].split(" && ") for name in ("api:types", "api:check"))
+    assert checked == [f"{each} --check" for each in made]
+
+
 def test_the_kernel_spec_holds_only_the_kernel_s_paths() -> None:
     spec = openapi.specs()["kernel/openapi.json"]
     paths = list(spec["paths"])

@@ -148,6 +148,7 @@ describe("the words", () => {
     expect(plainPath("/100%25")).toBe("/100%25");
     expect(plainPath("/a%2Fb")).toBe("/a%2Fb");
     expect(plainPath("/%E0%A4%A")).toBe("/%E0%A4%A");
+    for (const path of ["/hello%20", "/one%20two", "/a%0Ab", "/a%C2%A0", "/a%E2%80%8B"]) expect(plainPath(path)).toBe(path);
   });
 
   it("have one for each way a site can stand, and ask often only while it's looked at", () => {
@@ -309,6 +310,101 @@ describe("a site opened", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("Somebody changed this while you had it open.");
     expect(name).toHaveValue("The shop by the sea");
+  });
+
+  /** A site somebody else saved meanwhile: a save at version 3 is refused, and one at 4 taken. */
+  const overtaken = async (theirs: Partial<SiteOpened>) => {
+    const found = await one();
+    const now = opened({ version: 4, ...theirs });
+    found.all[`GET ${API}/1`] = ok(now);
+    found.all[`PUT ${API}/1`] = () => {
+      const last = bodies(found.sent, `PUT ${API}/1`).at(-1) as { version: number };
+      return last.version === 4 ? ok({ ...now, ...last, version: 5 }) : refused(409, "site-watch.changed", CHANGED);
+    };
+    await userEvent.click(screen.getByRole("button", { name: "Change" }));
+    const dialog = screen.getByRole("dialog");
+    await userEvent.type(within(dialog).getByRole("textbox", { name: "Its name" }), " by the sea");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    return { ...found, dialog };
+  };
+  const CHANGED = "Somebody changed this while you had it open. Look at it again first.";
+
+  it("takes what only somebody else changed, and saves the rest over it", async () => {
+    const { sent } = await overtaken({ paths: ["/bread"], on: false });
+    expect(await screen.findByText("Saved. It isn't watched until you switch it on again.")).toBeVisible();
+    expect(bodies(sent, `PUT ${API}/1`).at(-1)).toEqual({ name: "The shop by the sea", paths: ["/bread"], on: false, version: 4 });
+  });
+
+  it("asks about a thing both changed, and saves what's chosen", async () => {
+    const { sent, dialog } = await overtaken({ name: "The bakery", paths: ["/bread"] });
+    const question = await within(dialog).findByRole("group", { name: "Saved by someone else since you opened it" });
+    expect(within(question).getByRole("heading")).toHaveFocus();
+    expect(question).toHaveTextContent("The bakery");
+    expect(question).toHaveTextContent("The shop by the sea");
+    expect(within(question).getAllByRole("group")).toHaveLength(1);
+    // Put away, a save asks it again: nobody's is ever taken without a word.
+    await userEvent.click(within(question).getByRole("button", { name: "Back to the form" }));
+    expect(within(dialog).getByRole("textbox", { name: "Its name" })).toHaveValue("The shop by the sea");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await userEvent.click(await within(dialog).findByRole("radio", { name: "Use theirs" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save with these choices" }));
+    expect(await screen.findByText("Saved. It's being looked at now.")).toBeVisible();
+    expect(bodies(sent, `PUT ${API}/1`).at(-1)).toEqual({ name: "The bakery", paths: ["/bread"], on: true, version: 4 });
+  });
+
+  it("asks before what's typed is lost, however it's closed", async () => {
+    const { sent, all } = await one();
+    const change = async () => {
+      await userEvent.click(screen.getByRole("button", { name: "Change" }));
+      return screen.getByRole("dialog", { name: "Change what's watched" });
+    };
+    // Nothing typed: nothing asked.
+    await change();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    const name = within(await change()).getByRole("textbox", { name: "Its name" });
+    await userEvent.type(name, " by the sea");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    const question = () => screen.getByRole("dialog", { name: "You have changes that aren't saved" });
+    await userEvent.click(within(question()).getByRole("button", { name: "Stay" }));
+    expect(name).toHaveValue("The shop by the sea");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await userEvent.click(within(question()).getByRole("button", { name: "Leave without saving" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(bodies(sent, `PUT ${API}/1`)).toHaveLength(0);
+
+    await userEvent.type(within(await change()).getByRole("textbox", { name: "Its name" }), "!");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    all[`PUT ${API}/1`] = ok(opened({ name: "The shop!", version: 4 }));
+    await userEvent.click(within(question()).getByRole("button", { name: "Save and leave" }));
+    expect(await screen.findByText("Saved. It's being looked at now.")).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("asks before another page is opened over it too, and saves on the way", async () => {
+    const { sent, all, router } = await one();
+    await userEvent.click(screen.getByRole("button", { name: "Change" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Its name" }), "!");
+    void router.navigate("/admin/watch");
+    const question = await screen.findByRole("dialog", { name: "You have changes that aren't saved" });
+    expect(router.state.location.pathname).toBe("/admin/watch/1");
+    all[`PUT ${API}/1`] = ok(opened({ name: "The shop!", version: 4 }));
+    await userEvent.click(within(question).getByRole("button", { name: "Save and leave" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/admin/watch");
+    });
+    expect(bodies(sent, `PUT ${API}/1`)).toHaveLength(1);
+  });
+
+  it("goes off the list with no word on what was typed", async () => {
+    const { router } = await one({ [`DELETE ${API}/1`]: { status: 204 } });
+    await userEvent.click(screen.getByRole("button", { name: "Change" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Its name" }), "!");
+    await userEvent.click(screen.getByRole("button", { name: "Take it off the list" }));
+    await userEvent.click(screen.getByRole("button", { name: "Take it off" }));
+    expect(await screen.findByText("The shop is off the list.")).toBeVisible();
+    expect(router.state.location.pathname).toBe("/admin/watch");
   });
 
   it("goes off the list once that's asked twice", async () => {

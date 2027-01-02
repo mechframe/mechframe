@@ -756,7 +756,7 @@
       "module": "shop",
       "version": "0.1.20",
       "touches": ["money"],
-      "says": "Another site that runs Site watch can try your checkout, once an hour. It starts one at Stripe for one of your products and ends it there at once: nobody is charged, no order is made and no stock is held. Stripe's list of checkout sessions shows each as expired."
+      "says": "Another site that runs Site watch can try your checkout, once an hour. It starts one at Stripe for one of your products and ends it there at once, or Stripe ends it half an hour later if it doesn't answer: nobody is charged, no order is made and no stock is held. Stripe's list of checkout sessions shows each as expired."
     }
   ]
 }

@@ -8,7 +8,7 @@
   - A test order or a test message each hour would fill the inbox, hold stock, use up order numbers and reach the books.
 - **Decision:**
   1. **Hook 18:** a module's `rehearsals.py`'s `REHEARSALS` gives what its visitors do, as the service its real route calls. The kernel runs one inside a transaction it always rolls back (SPEC 1.32).
-  2. **Every site says whether they work,** at `GET` and `POST /api/kernel/rehearsals`, to whoever asks: worked or not, never why.
+  2. **Every site says whether they work,** at `GET /api/kernel/rehearsals` and `POST /api/kernel/rehearsals/{key}`, to whoever asks: worked or not, never why.
   3. **contact, campaigns and shop fill it.** shop starts a checkout at Stripe and ends it there before it answers.
   4. **The module `site-watch`** runs on another site. It opens each site's pages every five minutes and tries its forms each hour, and emails who looks after it when something breaks and when it works again (`dev plans/contracts/site-watch.md`).
   5. **`outside.certificate` and `outside.certificate_fault`:** how long another site's certificate is good for, and whether one stopped a connection, which link-check had worked out for itself.

@@ -27,7 +27,7 @@ The owner hears that something on one of their sites broke before a customer doe
 
 **The rule behind it:** a watcher that cries wolf gets muted.
 
-- **Twice, a minute apart,** before anything is called broken, and twice before it's called mended, however often Look now is pressed.
+- **Twice, a minute apart,** before a page, its files or a form is called broken, and twice before it's called mended, however often Look now is pressed. What runs out is a date, so one look says it.
 - **When a site doesn't answer at all,** two others that always do are asked first (`example.com` and `www.iana.org`). If neither answers, it's this site's own connection: nothing is called broken, and the page says so.
 - **While a site's home page doesn't open,** nothing else of it is looked at: it would all say the same.
 - **A page that turns checkers away** (401, 403, 429), or an address that goes to another site, is "couldn't tell" until it has worked once. From then on it's a break.
@@ -46,7 +46,7 @@ A module's `rehearsals.py`'s `REHEARSALS` is a tuple of `rehearsal.Rehearsal(key
 | `POST /api/kernel/rehearsals/{key}` | Tries it: `{key, label, worked, at}`, `worked` null when there's nothing to try just now (the shop is closed, nothing is in stock). Public, 30 in ten minutes from one address |
 
 - **Public, and safe to be:** it does less than the form it tries, which anyone may send for real. It says worked or not, never why: that's in the site's own log.
-- **One at a time,** 20 seconds at most. What worked stands for half an hour, what didn't for a minute, so asking often costs the site nothing.
+- **One at a time,** 20 seconds at most. What worked stands for half an hour, so asking often costs the site nothing. What didn't stands for a minute, and so does the first that works after it, so that making sure tries it again. Whoever waits 8 seconds for another to end is told to ask again: 429 `kernel.rehearsal_busy`.
 - **Three modules fill it:** contact's message, campaigns' sign-up, and shop's checkout. The checkout is started at Stripe for one thing in stock, at 5.00 or more where there is one since Stripe refuses a few cents, and ended there at once, so nobody can pay it, and no order number is used up.
 
 Also in the kernel: **`outside.certificate(answer)`**, how long the certificate of the site that answered is good for, and **`outside.certificate_fault(error)`**, whether one stopped a connection, which `link-check` had worked out for itself (0.1.2 uses the kernel's).

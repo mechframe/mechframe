@@ -52,6 +52,7 @@ from kernel.db import get_db
 from kernel.errors import Problem
 from kernel.models import AuditEvent
 from kernel.ratelimit import rate_limit
+from kernel.rehearsal import Busy
 from kernel.version import __version__
 
 log = logging.getLogger(__name__)
@@ -391,7 +392,12 @@ async def rehearse(request: Request, key: str) -> dict[str, Any]:
     each = state.rehearsals.one(key, on)
     if each is None:
         raise Problem("kernel.rehearsal_not_found", 404, "There's nothing by that name to try.")
-    found = await state.rehearsals.outcome(state.database, each, request)
+    try:
+        found = await state.rehearsals.outcome(state.database, each, request)
+    except Busy:
+        words = "Something else is being tried here just now. Ask again in a minute."
+        retry = {"Retry-After": "60"}
+        raise Problem("kernel.rehearsal_busy", 429, words, headers=retry) from None
     return {
         "key": each.key,
         "label": each.label,

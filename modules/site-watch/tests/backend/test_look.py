@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import time
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from site_watch import asking, service
+from site_watch import asking, service, words
 
 from harness.fake_outside import Says
 from kernel import clock
@@ -54,6 +56,7 @@ async def test_the_first_look_picks_the_pages_nearest_the_top(watch: Watch) -> N
     await watch.look()
     found = await watch.opened()
     assert found["paths"] == ["/music", "/blog", "/shop", "/about", "/art"]
+    assert found["version"] == 2  # its name saved from a page read before this keeps them
     assert found["state"] == "good"
     assert not watch.told
     # The home page first, then the rest, the certificate and the domain.
@@ -84,6 +87,12 @@ async def test_a_page_typed_with_the_address_is_the_one_that_s_watched(watch: Wa
     await watch.add("https://shop.example/tickets")
     await watch.look()
     assert (await watch.opened())["paths"] == ["/tickets"]
+
+
+async def test_a_page_s_address_is_kept_just_as_it_was_typed(watch: Watch) -> None:
+    """Made plain, one that holds a `/` or a `?` of its own would be another page."""
+    await watch.add("https://shop.example/a%2Fb%3Fc?from=mail")
+    assert (await watch.opened())["paths"] == ["/a%2Fb%3Fc"]
 
 
 # --- once isn't broken ------------------------------------------------------------------------
@@ -331,6 +340,42 @@ async def test_a_file_on_every_page_is_asked_for_once(watch: Watch) -> None:
     assert [found[f"files {path}"][0] for path in ("/", "/a", "/b")] == ["broken"] * 3
 
 
+async def test_files_are_asked_for_from_where_the_page_says(watch: Watch) -> None:
+    """Its `<base>`: an app's page names its files from the top, whatever its own address."""
+    page = html(head='<base href="/app/"><script src="main.js"></script>', body="<p>Hi</p>")
+    watch.says("/tickets/one", page + '<base href="/late/"><a href="next">x</a>')
+    await watch.add("shop.example/tickets/one")
+    await watch.look()
+    assert f"GET {SHOP}/app/main.js" in watch.web.asked
+    # From another site, its files are that one's to answer for.
+    watch.web.asked.clear()
+    watch.says("/tickets/one", page.replace("/app/", "https://cdn.example/"))
+    await watch.look("asked", after=300)
+    assert not any("main.js" in each for each in watch.web.asked)
+
+
+async def test_what_a_browser_never_draws_is_neither_seen_nor_asked_for(watch: Watch) -> None:
+    hidden = '<noscript><img src="https://count.example/1.gif"><link rel="stylesheet" href="/no.css"></noscript>'
+    hidden += '<template><svg></svg><script src="/not-yet.js"></script><p>Words</p></template>'
+    watch.says("/", html(body=hidden))
+    await watch.add()
+    await watch.twice()
+    assert (await watch.stands())["page /"] == ("broken", "The home page comes up blank.")
+    watch.says("/", html(body=hidden + "<p>Words</p>"))
+    await watch.twice(after=300)
+    assert (await watch.stands())["page /"] == ("good", None)
+    assert not any(each.endswith((".css", ".js")) for each in watch.web.asked)
+
+
+def test_a_page_made_to_be_slow_to_read_isn_t() -> None:
+    """Thousands of things opened and never closed, then as many closed that never opened.
+    Looked for one in the other, two megabytes of it took this minutes."""
+    began = time.monotonic()
+    shown = asking._Page.of("<template>" * 60_000 + "</title>" * 60_000)
+    assert not shown.shows
+    assert time.monotonic() - began < 5
+
+
 # --- a look that takes too long ---------------------------------------------------------------------
 
 
@@ -516,6 +561,34 @@ async def test_a_domain_is_asked_about_each_day(watch: Watch) -> None:
     assert said is not None
     assert said.startswith("The domain shop.example runs out on ")
     assert len(watch.heard()) == 1
+
+
+async def test_a_domain_as_long_as_they_come_is_kept_cut_short(watch: Watch) -> None:
+    long = f"{'a' * 60}.{'b' * 60}.example"
+    watch.web.answers[f"{REGISTRY}/domain/{'b' * 60}.example"] = Says(status=404)
+    runs_out(watch.web, 20, long)
+    watch.says("/", html(), at=f"https://{long}")
+    await watch.add(long)
+    await watch.look()
+    state, said = (await watch.stands())["domain"]
+    assert state == "soon"
+    assert said is not None
+    assert said.startswith(f"The domain {long[:99]}… runs out on ")
+
+
+@pytest.mark.parametrize(
+    ("until", "says"),
+    [
+        ("2029-03-04T23:00", "today"),
+        ("2029-03-05T08:00", "in less than a day"),
+        ("2029-03-05T10:00", "in 1 day"),
+        ("2029-03-07T08:00", "in 2 days"),
+    ],
+)
+def test_today_is_said_of_today_alone(until: str, says: str) -> None:
+    now = datetime(2029, 3, 4, 9, tzinfo=UTC)
+    when = datetime.fromisoformat(f"{until}+00:00")
+    assert words._in_days(when, now) == f"runs out on {words.date(when)}, {says}"
 
 
 async def test_a_registry_that_doesn_t_say_is_nothing_wrong(watch: Watch) -> None:
@@ -713,6 +786,58 @@ async def test_one_that_never_ended_is_let_go_of(
     assert not watch.web.asked
     await watch.look(after=301)
     assert watch.web.asked
+
+
+async def test_one_let_go_of_that_ends_after_all_changes_nothing(
+    watch: Watch, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A look nobody waits for any more, with another going on: its news is old, and the
+    other's turn isn't its to end."""
+    await watch.add()
+    await watch.look()
+    before = await watch.stands()
+    real, turns = service._ask, [asyncio.Event(), asyncio.Event()]
+
+    async def waits(visit: Any, plan: Any, found: Any) -> None:
+        await turns[0 if plan.how == "round" else 1].wait()
+        await real(visit, plan, found)
+
+    monkeypatch.setattr(service, "_ask", waits)
+    watch.says("/", 503)
+    old = asyncio.create_task(watch.look())
+    await asyncio.sleep(0.2)
+    clock.advance(301)
+    new = asyncio.create_task(watch.look("asked"))
+    await asyncio.sleep(0.2)
+    turns[0].set()
+    await old
+    assert await watch.stands() == before
+    assert not (await watch.opened())["checks"][0]["again"]
+    assert (await watch.opened())["looking"]
+    turns[1].set()
+    await new
+    assert (await watch.opened())["checks"][0]["again"]
+    assert not (await watch.opened())["looking"]
+
+
+async def test_one_asked_for_while_another_won_t_end_is_asked_for_again(
+    watch: Watch, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await watch.add()
+    assert await watch.waiting("asked")
+    async with watch.database.sessions() as db:
+        site = await db.get(service.Site, watch.site)
+        assert site is not None
+        site.busy_at = clock.now()
+        await db.commit()
+    monkeypatch.setattr(service, "WAITS", 1)
+    await service.look_when_free(watch.database.sessions, watch.site, "asked")
+    assert not watch.web.asked
+    assert await watch.waiting("asked")
+    clock.advance(301)
+    await service.look_when_free(watch.database.sessions, watch.site, "asked")
+    assert watch.web.asked
+    assert not await watch.waiting("asked")
 
 
 async def test_the_round_goes_on_past_a_site_that_breaks_it(

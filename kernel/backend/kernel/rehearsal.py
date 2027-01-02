@@ -27,8 +27,10 @@ and whoever watches the site, `site-watch` on another one, asks the site's
   stock. That's no fault. Anything else it raises is one, a `Problem` too.
 - **Anyone may ask.** A rehearsal does less than the form it tries, which anyone
   may send for real, and the answer is only whether it worked. Why not is in the
-  site's log. One runs at a time, `LONGEST` at most. What worked stands for
-  `WORKED_FOR`, what didn't for `FAILED_FOR`, so asking often costs nothing.
+  site's log. One runs at a time, `LONGEST` at most, and whoever waits `WAITS` for
+  its turn is told to ask again. What worked stands for `WORKED_FOR`, so asking often
+  costs nothing. What didn't stands for `FAILED_FOR`, and so does the first that works
+  after it: whoever makes sure that it's mended has it tried a second time.
 """
 
 from __future__ import annotations
@@ -55,6 +57,9 @@ log = logging.getLogger(__name__)
 
 #: Seconds one may take, its calls to another company's included.
 LONGEST: Final = 20.0
+#: Seconds to wait for the one that's being tried: with its own time, less than whoever
+#: watches waits for an answer.
+WAITS: Final = 8.0
 #: How long an answer stands for whoever asks next.
 WORKED_FOR: Final = timedelta(minutes=30)
 FAILED_FOR: Final = timedelta(minutes=1)
@@ -64,6 +69,10 @@ MAX_LABEL: Final = 60
 _KEY = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.[a-z][a-z0-9_]*")
 
 Run = Callable[[AsyncSession, Request], Awaitable[None]]
+
+
+class Busy(Exception):
+    """Another is being tried, and has been for too long to wait for."""
 
 
 class NotNow(Exception):
@@ -88,9 +97,12 @@ class Outcome:
 
     worked: bool | None
     at: datetime
+    #: The time before, it didn't work.
+    after_failure: bool = False
 
     def stands(self, now: datetime) -> bool:
-        return now - self.at < (FAILED_FOR if self.worked is False else WORKED_FOR)
+        soon = self.worked is False or self.after_failure
+        return now - self.at < (FAILED_FOR if soon else WORKED_FOR)
 
 
 def build(installed: Iterable[InstalledModule]) -> dict[str, tuple[str, Rehearsal]]:
@@ -138,13 +150,30 @@ class Stage:
         self._last.clear()
 
     async def outcome(self, database: Database, each: Rehearsal, request: Request) -> Outcome:
-        """How it went, tried now unless the last answer still stands."""
-        async with self._one:
-            last = self._last.get(each.key)
-            if last is None or not last.stands(clock.now()):
-                last = Outcome(await _tried(database, each, request), clock.now())
-                self._last[each.key] = last
-            return last
+        """How it went, tried now unless the last answer still stands. `Busy` when
+        another's been tried for `WAITS`."""
+        known = self._stands(each.key)
+        if known is not None:
+            return known
+        try:
+            async with asyncio.timeout(WAITS):
+                await self._one.acquire()
+        except TimeoutError:
+            raise Busy from None
+        try:
+            known = self._stands(each.key)  # whoever it waited for may have tried it
+            if known is None:
+                last = self._last.get(each.key)
+                worked = await _tried(database, each, request)
+                known = Outcome(worked, clock.now(), last is not None and last.worked is False)
+                self._last[each.key] = known
+            return known
+        finally:
+            self._one.release()
+
+    def _stands(self, key: str) -> Outcome | None:
+        last = self._last.get(key)
+        return last if last is not None and last.stands(clock.now()) else None
 
 
 async def _tried(database: Database, each: Rehearsal, request: Request) -> bool | None:

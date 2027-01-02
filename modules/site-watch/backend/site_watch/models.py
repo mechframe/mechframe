@@ -31,6 +31,7 @@ from kernel import Base
 MAX_ADDRESS = 300
 MAX_NAME = 80
 MAX_PATH = 200
+MAX_LABEL = 100
 #: A check's key: a page's path, or a form's own key.
 MAX_KEY = 200
 
@@ -85,7 +86,7 @@ class Check(Base):
     kind: Mapped[str] = mapped_column(String(12))
     key: Mapped[str] = mapped_column(String(MAX_KEY), server_default=text("''"))
     #: The page's title, the form's name, or the domain.
-    label: Mapped[str] = mapped_column(String(100), server_default=text("''"))
+    label: Mapped[str] = mapped_column(String(MAX_LABEL), server_default=text("''"))
     #: `new` until it's been looked at. `unsure`: nobody can tell from here. `soon`: it
     #: works, and runs out soon. `nothing`: there's nothing to look at just now.
     state: Mapped[str] = mapped_column(String(10), server_default=text("'new'"))

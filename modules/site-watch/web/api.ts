@@ -51,7 +51,8 @@ export function plainAddress(address: string): string {
 export function plainPath(path: string): string {
   try {
     const plain = decodeURI(path);
-    return plain.includes("%") ? path : plain;
+    // A space at its end would be lost, and a line's end would make two of it.
+    return /[%\s\p{C}]/u.test(plain) ? path : plain;
   } catch {
     return path;
   }

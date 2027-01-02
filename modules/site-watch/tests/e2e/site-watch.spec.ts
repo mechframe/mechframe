@@ -182,7 +182,15 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     const admin = await makeUser(request, "watch-admin", { roles: ["member", "admin"], totp: true });
     let sites = SITES;
     await page.route("**/api/site-watch/admin/sites", (route) => route.fulfill({ json: { items: sites, most: 6 } }));
-    await page.route("**/api/site-watch/admin/sites/1", (route) => route.fulfill({ json: OPENED }));
+    // A save finds that somebody else changed all of it meanwhile.
+    let opened = OPENED;
+    const changed = { type: "urn:mechframe:problem:site-watch.changed", title: "Conflict", status: 409, code: "site-watch.changed" };
+    await page.route("**/api/site-watch/admin/sites/1", (route) => {
+      if (route.request().method() === "GET") return route.fulfill({ json: opened });
+      opened = { ...OPENED, version: 2, name: `${LONG}-theirs`.slice(-80), paths: [`/${LONG}/theirs`, "/bread"], on: false };
+      const detail = "Somebody changed this while you had it open. Look at it again first.";
+      return route.fulfill({ status: 409, contentType: "application/problem+json", body: JSON.stringify({ ...changed, detail }) });
+    });
     await signInTo(page, admin, "/admin/watch");
     const main = page.getByRole("main");
     const each = async (what: string) => {
@@ -202,7 +210,16 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await each("its name and pages");
     await page.getByRole("button", { name: "Take it off the list" }).click();
     await each("taking it off");
-    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Keep it" }).click();
+    await page.getByRole("textbox", { name: "Its name" }).fill(LONG.slice(0, 79));
+    await page.getByRole("textbox", { name: "The pages to open" }).fill(`/${LONG}/mine`);
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("radio", { name: "Use theirs" })).toHaveCount(2);
+    await each("what both changed");
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("dialog", { name: "You have changes that aren't saved" })).toBeVisible();
+    await each("what isn't saved");
+    await page.getByRole("button", { name: "Leave without saving" }).click();
 
     sites = [];
     await page.goto("/admin/watch");

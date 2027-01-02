@@ -254,12 +254,19 @@ async def test_what_worked_stands_half_an_hour_and_what_didn_t_a_minute(
         breaks = False
         now = start + timedelta(seconds=61)
         assert (await _try(client, module))["worked"] is True
-        now = start + timedelta(minutes=30)
+        # Once may be luck: who asks again a minute later to be sure has it tried again.
+        now = start + timedelta(seconds=120)
         await _try(client, module)
         assert len(tried) == 2
+        now = start + timedelta(seconds=122)
+        assert (await _try(client, module))["worked"] is True
+        assert len(tried) == 3
         now = start + timedelta(minutes=32)
         await _try(client, module)
-    assert len(tried) == 3
+        assert len(tried) == 3
+        now = start + timedelta(minutes=33)
+        await _try(client, module)
+    assert len(tried) == 4
 
 
 async def test_two_at_once_are_one_after_the_other(app_factory: AppFactory) -> None:
@@ -275,3 +282,31 @@ async def test_two_at_once_are_one_after_the_other(app_factory: AppFactory) -> N
         found = await asyncio.gather(*(_try(client, module) for _ in range(4)))
     assert [each["worked"] for each in found] == [True] * 4
     assert tried == [1]
+
+
+async def test_one_that_waits_too_long_for_another_is_told_so(
+    app_factory: AppFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whoever asks gives up at some point, and would take no answer for a form that's
+    broken. What's known already is said at once, whatever else is being tried."""
+    monkeypatch.setattr(rehearsal, "WAITS", 0.05)
+    going, ended = asyncio.Event(), asyncio.Event()
+
+    async def slow(db: AsyncSession, request: Request) -> None:
+        going.set()
+        await ended.wait()
+
+    module, known, other = _tries(slow), _tries(_fine), _tries(_fine)
+    async with Client(app_factory([module, known, other])) as client:
+        assert (await _try(client, known))["worked"] is True
+        first = asyncio.create_task(_try(client, module))
+        await going.wait()
+        assert (await asyncio.wait_for(_try(client, known), 5))["worked"] is True
+        answer = await asyncio.wait_for(
+            client.post(f"/api/kernel/rehearsals/{other.id}.it"), timeout=5
+        )
+        assert (answer.status_code, answer.json()["code"]) == (429, "kernel.rehearsal_busy")
+        assert answer.headers["retry-after"] == "60"
+        ended.set()
+        assert (await first)["worked"] is True
+        assert (await _try(client, other))["worked"] is True

@@ -34,7 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from kernel import Problem, attention, audit, clock, email, jobs, notifications, setup
 from site_watch import asking, registry, verdict, words
 from site_watch.asking import Finding, Form, Opened, Visit
-from site_watch.models import MAX_ADDRESS, MAX_NAME, MAX_PATH, Check, Site, Trouble
+from site_watch.models import MAX_ADDRESS, MAX_LABEL, MAX_NAME, MAX_PATH, Check, Site, Trouble
 
 log = logging.getLogger("site_watch")
 
@@ -110,7 +110,7 @@ def _plain_address(typed: str) -> tuple[str, str]:
     origin = f"{url.scheme}://{host}"
     if len(origin) > MAX_ADDRESS:
         raise _invalid("address", "That address is too long.")
-    return origin, url.path
+    return origin, url.raw_path.decode("ascii").partition("?")[0]
 
 
 def _paths(site: str, typed: Iterable[str]) -> list[str]:
@@ -361,7 +361,11 @@ async def look(sessions: Sessions, site_id: uuid.UUID, how: How = "round") -> No
     finally:
         if not done:
             async with sessions() as db:
-                await db.execute(update(Site).where(Site.id == site_id).values(busy_at=None))
+                await db.execute(
+                    update(Site)
+                    .where(Site.id == site_id, Site.busy_at == plan.now)
+                    .values(busy_at=None)
+                )
                 await db.commit()
     if done:
         await _keep(sessions, site_id, plan, found)
@@ -492,7 +496,7 @@ async def _ask_domain(visit: Visit, plan: _Plan, found: _Found) -> None:
         name, finding = answered
         if finding.until is not None:
             finding = verdict.domain(finding.until, plan.now)
-        found.add("domain", "", name, finding)
+        found.add("domain", "", asking.plain(name, MAX_LABEL), finding)
 
 
 async def _keep(sessions: Sessions, site_id: uuid.UUID, plan: _Plan, found: _Found) -> None:
@@ -505,8 +509,8 @@ async def _keep(sessions: Sessions, site_id: uuid.UUID, plan: _Plan, found: _Fou
             .with_for_update()
             .execution_options(populate_existing=True)
         )
-        if site is None:
-            return
+        if site is None or site.busy_at != plan.now:
+            return  # it took so long that another look has begun: what it found is old
         site.busy_at = None
         if not site.on:  # switched off meanwhile
             await db.commit()
@@ -517,6 +521,8 @@ async def _keep(sessions: Sessions, site_id: uuid.UUID, plan: _Plan, found: _Fou
             return
         site.looked_at, site.unreached_at = now, None
         if site.picked_at is None and found.picked is not None:
+            if found.picked != site.paths:
+                site.version += 1  # somebody may have its pages open, still none of them
             site.paths, site.picked_at = found.picked, now
         if found.domain is not None:
             site.domain_at = now if found.domain else now - DOMAIN_EVERY + DOMAIN_AGAIN
@@ -747,7 +753,8 @@ async def round_(sessions: Sessions) -> None:
 
 
 async def look_when_free(sessions: Sessions, site_id: uuid.UUID, how: How) -> None:
-    """A look asked for, once the one going on has ended."""
+    """A look asked for, once the one going on has ended. One that takes longer than
+    this waits has the look asked for again, a minute later."""
     for _ in range(WAITS):
         async with sessions() as db:
             busy = await db.scalar(
@@ -756,9 +763,19 @@ async def look_when_free(sessions: Sessions, site_id: uuid.UUID, how: How) -> No
                 )
             )
         if busy is None:
-            break
+            await look(sessions, site_id, how)
+            return
         await asyncio.sleep(1)
-    await look(sessions, site_id, how)
+    at = clock.now() + timedelta(minutes=1)
+    async with sessions() as db:
+        await jobs.enqueue(
+            db,
+            LOOK,
+            {"site": str(site_id), "how": how},
+            key=f"{how}:{site_id}:{at:%H%M}",  # this one is still running
+            run_at=at,
+        )
+        await db.commit()
 
 
 # --- what the page reads -------------------------------------------------------------------------

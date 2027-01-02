@@ -64,9 +64,11 @@ def _in_days(until: datetime, now: datetime | None) -> str:
     days = (until - now).days
     if until <= now:
         return f"ran out on {date(until)}"
-    return f"runs out on {date(until)}, " + (
-        "today" if days == 0 else "in 1 day" if days == 1 else f"in {days} days"
-    )
+    if days == 0:
+        return f"runs out on {date(until)}, " + (
+            "today" if until.date() == now.date() else "in less than a day"
+        )
+    return f"runs out on {date(until)}, in " + ("1 day" if days == 1 else f"{days} days")
 
 
 def says(thing: Thing, now: datetime | None) -> str | None:
