@@ -591,7 +591,7 @@ describe("the editor", () => {
   });
 
   it("schedules, cancels the schedule, and deletes after asking", async () => {
-    const scheduled = episode({ status: "scheduled", publish_at: "2027-01-02T15:00:00+00:00" });
+    const scheduled = episode({ status: "scheduled", publish_at: "2099-01-02T15:00:00+00:00" });
     const sent = routed({
       [LIST]: { status: 200, body: { items: [], next_cursor: null } },
       [`GET ${ONE}`]: { status: 200, body: episode() },
@@ -603,10 +603,10 @@ describe("the editor", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Schedule" }));
     const at = screen.getByLabelText("Goes live at");
-    await userEvent.type(at, "2027-01-02T09:00");
+    await userEvent.type(at, "2099-01-02T09:00");
     await userEvent.click(screen.getByRole("button", { name: "Schedule it" }));
     expect(await screen.findByText(/^Scheduled for .*Saving changes what goes live then\.$/)).toBeInTheDocument();
-    expect(await json(called(sent, "POST", `${ONE}/publish`))).toEqual({ at: new Date("2027-01-02T09:00").toISOString() });
+    expect(await json(called(sent, "POST", `${ONE}/publish`))).toEqual({ at: new Date("2099-01-02T09:00").toISOString() });
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel the schedule" }));
     expect(await screen.findByText("A draft. Nothing shows on the site until you publish it.")).toBeInTheDocument();

@@ -632,14 +632,14 @@ describe("the beat editor", () => {
   it("schedules a beat for a time, sent as UTC", async () => {
     const sent = routed({
       [`GET ${ONE}`]: { status: 200, body: beat({ missing: [] }) },
-      [`POST ${ONE}/publish`]: { status: 200, body: beat({ missing: [], state: "scheduled", publish_at: "2027-01-05T17:00:00+00:00" }) },
+      [`POST ${ONE}/publish`]: { status: 200, body: beat({ missing: [], state: "scheduled", publish_at: "2099-01-05T17:00:00+00:00" }) },
     });
     open(`/admin/licensing/beats/${B}`);
     await userEvent.click(await screen.findByRole("button", { name: "Schedule" }));
-    fireEvent.change(screen.getByLabelText("Goes on sale at"), { target: { value: "2027-01-05T12:00" } });
+    fireEvent.change(screen.getByLabelText("Goes on sale at"), { target: { value: "2099-01-05T12:00" } });
     await userEvent.click(screen.getByRole("button", { name: "Schedule it" }));
     expect(await screen.findByRole("button", { name: "Cancel the date" })).toBeInTheDocument();
-    expect(await json(calls(sent, "POST", `${ONE}/publish`)[0])).toEqual({ at: new Date("2027-01-05T12:00").toISOString() });
+    expect(await json(calls(sent, "POST", `${ONE}/publish`)[0])).toEqual({ at: new Date("2099-01-05T12:00").toISOString() });
   });
 
   it("offers no sale for a beat whose exclusive is sold, and says why a sold beat stays", async () => {
