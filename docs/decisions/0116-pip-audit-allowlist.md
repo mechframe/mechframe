@@ -26,4 +26,5 @@
   - The site's own code is searched for the unused part too. A site can't add an entry, and a listed advisory its pins don't have is passed over.
   - Why now: sites are to take updates by themselves, only when their own checks pass (`dev plans/contracts/site-updates.md`). A job that is red for a reason no update can clear would hold every one of them.
   - A site whose workflow is its own copy keeps plain pip-audit until its owner changes it.
+- **Closed, 2027-01-02:** Pillow 13.1.0 came out with the fix, and with many more, some in the formats media opens. The pins name it, `requirements.in` asks for it or newer, and the entry is gone. The list is empty.
 - **See:** `tools/pip_audit.py`; `tests/test_pip_audit.py`; SPEC.md 15 and 16; decision 0015.

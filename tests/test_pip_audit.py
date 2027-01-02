@@ -325,6 +325,9 @@ def test_main_fails_when_pypi_doesnt_say_the_newest_release(
     def refuse(package: str) -> str:
         raise OSError("no route")
 
+    allow = tmp_path / "pip_audit_allow.json"
+    allow.write_text(json.dumps({"allow": [_entry()]}), "utf-8")
+    monkeypatch.setattr(pip_audit, "ALLOW", allow)
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: _Ran(json.dumps(HIT), 1))
     monkeypatch.setattr(pip_audit, "_newest", refuse)
     assert pip_audit.main(today=TODAY) == 2

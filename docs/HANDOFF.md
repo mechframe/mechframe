@@ -18,7 +18,7 @@ Overwritten every session. This one: 2026-12-29 to 2026-12-30, Claude Code on th
 
 **Main lane** (`dev plans/2026-12-30-next-session-m5m-small-faults.md`): the small faults seen while building 0.1.3, once the owner says yes to them (asked 2026-12-30), then the owner's pick.
 
-**Side lane** (`dev plans/2026-12-29-side-lane-m39-pillow.md`): Pillow 13.1 once it's out.
+**Side lane** (`dev plans/2026-12-29-side-lane-m39-pillow.md`): Pillow 13.1 is in (2027-01-02); the rest is the owner's pick.
 
 **VM Website, when the owner says yes to the public's beats:**
 - it needs kernel `0.1.0-dev.14` or later;
@@ -41,7 +41,7 @@ Overwritten every session. This one: 2026-12-29 to 2026-12-30, Claude Code on th
 ## Notes
 
 - **IDs:** decisions 0119 and 0120 are free; past them, read `docs/decisions/` on `main` and in the open PRs (0145 is the newest). A migration takes the next number in its module's folder. The next kernel build is `dev.16`.
-- **Pillow** (decision 0116): pip-audit lets CVE-2026-137940 pass until **2027-01-15, and CI fails on every PR after that.** 13.1 is planned for 2027-01-02; 13.0.0 was the newest on 2026-12-30.
+- **Pillow** (decision 0116): 13.1.0 is in since 2027-01-02, with media 0.2.25, and pip-audit allows nothing now.
 - **`updates.json`** (decision 0130): CSS, a theme's tokens, a new name in the template's `.env.example` or a module that takes money needs an entry, or CI fails. `python -m tools.updates --since origin/main` says so before a push.
 - **Traps met in M5l:**
   - The price beside an agreement comes from the agreement's own answer, never the page's: they are two reads, and a price can change between them.
