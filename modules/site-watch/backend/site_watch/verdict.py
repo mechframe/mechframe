@@ -6,6 +6,8 @@ muted.
   broken.
 - **What can't be told from here** (`sure=False`) is `unsure` until the thing has worked
   once. From then on it's a break.
+- **A file that broke a page and now turns the look away** isn't known to load again, so
+  the page stays broken until a look gets an answer.
 - **When a certificate or a domain runs out is a date,** not a guess: once is enough.
 """
 
@@ -53,6 +55,9 @@ def settle(check: Check, found: Finding, began: datetime, now: datetime) -> Chan
     """`check` made what `found` says, as far as it's believed: a look's that began then
     and has ended now. Answers what changed that somebody may want to hear."""
     check.checked_at = now
+    if check.state == "broken" and found.why is None and check.detail in found.untold:
+        check.doubts, check.doubt_from = 0, None
+        return None
     check.status, check.detail = found.status, found.detail
     if found.took_ms is not None:
         check.took_ms = found.took_ms

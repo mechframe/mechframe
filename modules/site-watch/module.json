@@ -1,7 +1,7 @@
 {
   "id": "site-watch",
   "name": "Site watch",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "status": "experimental",
   "category": "admin",
   "summary": "Uses a site like a visitor, its forms and checkout too, and tells its owner when something breaks.",
@@ -23,7 +23,7 @@
   "permissions": [
     {
       "key": "site-watch.site.manage",
-      "description": "See the sites that are watched and how they stand, and say which ones are",
+      "description": "See the sites being watched and how they stand, and choose which ones to watch",
       "default_roles": [
         "admin"
       ]

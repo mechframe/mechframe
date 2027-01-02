@@ -21,6 +21,8 @@ LIST: Final = "https://data.iana.org/rdap/dns.json"
 #: How long IANA's list is kept. It changes a few times a month.
 KEPT: Final = timedelta(days=2)
 _MOVES: Final = {301, 302, 303, 307, 308}
+#: A registry that turned the question away, which says nothing of the name.
+_NOT_NOW: Final = {401, 403, 408, 429}
 #: Names many people's sites are under, which are their host's to renew.
 NOT_THEIRS: Final = frozenset(
     {
@@ -126,7 +128,7 @@ async def domain(visit: Visit, host: str) -> tuple[str, Finding] | None:
                 if name in NOT_THEIRS:
                     return nothing
                 status, body = await _json(visit.http, f"{base.rstrip('/')}/domain/{name}")
-                if status == 429 or status >= 500:
+                if status in _NOT_NOW or status >= 500:
                     return None
                 if status == 200:
                     until = _runs_out(body)

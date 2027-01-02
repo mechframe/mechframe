@@ -614,7 +614,7 @@ Products with variants and stock, paid on Stripe's page through payments, and or
 
 No host variables of its own.
 
-### `site-watch` 0.1.0 (experimental)
+### `site-watch` 0.1.1 (experimental)
 
 Uses a site like a visitor, its forms and checkout too, and tells its owner when something breaks.
 

@@ -54,7 +54,8 @@ PICKED: Final = 5
 AT_ONCE: Final = 8
 LONGEST: Final = 240.0
 STALE: Final = timedelta(minutes=5)
-ROUND_TIMEOUT: Final = 1500.0
+#: Every site there can be, each taking the longest it may, and a while to keep the last.
+ROUND_TIMEOUT: Final = -(-MAX_SITES // AT_ONCE) * LONGEST + 120
 LOOK_TIMEOUT: Final = 330.0
 #: A look asked for while another is going on waits this long for its turn.
 WAITS: Final = 60
@@ -105,7 +106,7 @@ def _plain_address(typed: str) -> tuple[str, str]:
         named = "." in host and " " not in host and "%" not in host
     if url.scheme not in ("http", "https") or not named or url.userinfo:
         raise _invalid("address", "That isn't a site's address. Try example.com.")
-    if url.port not in (None, 80, 443):
+    if url.port is not None:  # httpx leaves out the scheme's own
         raise _invalid("address", "Only a site at the usual address can be watched, with no port.")
     origin = f"{url.scheme}://{host}"
     if len(origin) > MAX_ADDRESS:

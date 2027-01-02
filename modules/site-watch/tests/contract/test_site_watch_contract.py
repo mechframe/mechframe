@@ -158,6 +158,8 @@ async def test_what_isn_t_a_site(browser: Browser) -> None:
         "http://[::1]/",
         "ftp://shop.example",
         "shop.example:8443",
+        "shop.example:80",
+        "http://shop.example:443",
         "https://me:secret@shop.example",
         "javascript://shop.example/%0aalert(1)",
         "two words.example",

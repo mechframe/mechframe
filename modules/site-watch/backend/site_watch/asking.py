@@ -88,6 +88,8 @@ class Finding:
     nothing: bool = False
     #: When a certificate or a domain runs out.
     until: datetime | None = None
+    #: The files nothing could be told of, as `detail` names one: whether they load isn't known.
+    untold: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -159,7 +161,8 @@ async def asked(
 def _trouble(error: BaseException) -> Finding:
     """What kept a site from answering."""
     if isinstance(error, outside.Refused):
-        return Finding("private", sure=False)
+        # An odd port is one the guard doesn't ask, and a browser would.
+        return Finding("private" if error.why == "private" else "unclear", sure=False)
     if isinstance(error, outside.NoSuchHost):
         return Finding("no_site")
     fault = outside.certificate_fault(error)
@@ -379,7 +382,8 @@ def mark(addresses: Sequence[str]) -> str:
 
 async def _there(visit: Visit, url: httpx.URL) -> bool | None:
     """Whether a file is there, its moves followed. None for what can't be told from
-    here: the site turns checkers away, or another site keeps it."""
+    here: the site turns checkers away, another site keeps it, or it's at an address the
+    kernel's guard doesn't ask."""
     first = url
     try:
         async with visit.turn():
@@ -393,6 +397,8 @@ async def _there(visit: Visit, url: httpx.URL) -> bool | None:
                 url = url.join(where).copy_with(fragment=None)
                 if not same_site(first, url):
                     return None
+    except outside.Refused:
+        return None
     except (TimeoutError, httpx.HTTPError, httpx.InvalidURL):
         pass
     return False
@@ -405,10 +411,12 @@ async def loads(visit: Visit, addresses: Sequence[str]) -> Finding:
         if each not in visit.files:
             visit.files[each] = asyncio.create_task(_there(visit, httpx.URL(each)))
     went = await asyncio.gather(*(visit.files[each] for each in addresses))
-    missing = [address for address, fine in zip(addresses, went, strict=True) if fine is False]
-    if not missing:
-        return Finding()
-    return Finding("files", detail=plain(unquote(httpx.URL(missing[0]).path), 200))
+    names = [plain(unquote(httpx.URL(each).path), 200) for each in addresses]
+    missing = [name for name, fine in zip(names, went, strict=True) if fine is False]
+    if missing:
+        return Finding("files", detail=missing[0])
+    untold = [name for name, fine in zip(names, went, strict=True) if fine is None]
+    return Finding(untold=frozenset(untold))
 
 
 @dataclass(frozen=True)

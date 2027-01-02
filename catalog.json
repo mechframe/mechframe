@@ -814,7 +814,7 @@
     {
       "id": "site-watch",
       "name": "Site watch",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "status": "experimental",
       "category": "admin",
       "summary": "Uses a site like a visitor, its forms and checkout too, and tells its owner when something breaks.",

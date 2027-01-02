@@ -1,5 +1,16 @@
 # Changelog: site-watch
 
+## 0.1.1
+
+- Fixed: a file that had broken a page, and then turned the check away, counted as one that loads again, and an email said so. The page stays broken until a look gets an answer.
+- Fixed: a registry that turned the question away took back the warning that a domain runs out. It's asked again in an hour instead.
+- Fixed: a script or a page that moves to an odd port was called missing, or not on the public internet. Neither can be told from here, so that's what it says.
+- Fixed: with more than 48 sites that all took the longest they may, the last ones were cut off each time.
+- Fixed: an address with the other scheme's port, such as `http://shop.example:443`, was watched at another place than the one typed. It's refused, as any port is.
+- Fixed: what's typed in "Change what's watched" while it saves was lost as it closed. The form holds still until the site answers.
+- "Good until" names the day the emails name, whatever the browser's own time zone.
+- **To upgrade:** `mechframe upgrade all`, or copy the module's files again over the site's. No migration, and no route changes.
+
 ## 0.1.0
 
 The first version (`dev plans/contracts/site-watch.md`, decision 0165).

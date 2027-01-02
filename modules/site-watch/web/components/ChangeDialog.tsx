@@ -236,8 +236,9 @@ export function ChangeDialog({ site, onKept, onSaved, onGone, onStale, onClose }
                 }}
               />
             ) : null}
-            {/* Held still while it asks: what's typed then would be saved with nobody asked about it. */}
-            <fieldset className="mf-site-watch-stack" disabled={conflict !== null}>
+            {/* Held still while it saves, since it closes then and what's typed meanwhile would go with it,
+                and while it asks: what's typed then would be saved with nobody asked about it. */}
+            <fieldset className="mf-site-watch-stack" disabled={busy || conflict !== null}>
               <Field label={LABELS.name} hint="What the emails call it." error={said("name")}>
                 <Input
                   value={form.name}

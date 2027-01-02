@@ -66,14 +66,14 @@ export function took(ms: number): string {
 }
 
 /** "March 4, 2027". */
-export const day = (iso: string): string => new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" });
+export const day = (iso: string, timeZone?: string): string => new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric", timeZone });
 
 const DID: Record<Thing["kind"], string> = { page: "Opened in", files: "Loaded in", form: "Worked in", certificate: "", domain: "" };
 
 /** What's known of a thing beside how it stands: "Opened in 0.4 seconds", "Good until March 4, 2027". */
 export function knownWords(thing: Pick<Thing, "kind" | "state" | "took_ms" | "until">): string {
   if (thing.state === "nothing") return "There's nothing to try just now: it's closed, or sold out.";
-  if (thing.until !== null) return thing.state === "good" ? `Good until ${day(thing.until)}` : "";
+  if (thing.until !== null) return thing.state === "good" ? `Good until ${day(thing.until, "UTC")}` : "";
   return thing.took_ms !== null && DID[thing.kind] ? `${DID[thing.kind]} ${took(thing.took_ms)}` : "";
 }
 

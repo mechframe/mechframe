@@ -131,6 +131,10 @@ describe("the words", () => {
     expect(knownWords(thing({ kind: "files" }))).toBe("Loaded in 0.4 seconds");
     expect(knownWords(thing({ kind: "form", took_ms: 2340 }))).toBe("Worked in 2.3 seconds");
     expect(knownWords(DOMAIN)).toBe("Good until March 4, 2029");
+    // The day the emails say, which are the server's: not the evening before, in New York.
+    vi.stubEnv("TZ", "America/New_York");
+    expect(knownWords({ ...DOMAIN, until: "2029-03-04T02:00:00+00:00" })).toBe("Good until March 4, 2029");
+    vi.unstubAllEnvs();
     expect(knownWords(thing({ kind: "form", state: "nothing", took_ms: null }))).toMatch(/^There's nothing to try just now/);
     expect(knownWords(thing({ state: "new", took_ms: null }))).toBe("");
     expect(thingName(thing({ kind: "files" }))).toBe("The home page: its scripts and styles");
@@ -359,6 +363,26 @@ describe("a site opened", () => {
     for (const each of held) expect(each).toBeDisabled();
     await userEvent.click(within(question).getByRole("button", { name: "Back to the form" }));
     for (const each of held) expect(each).toBeEnabled();
+  });
+
+  it("holds the form still while it saves, since it closes then", async () => {
+    const { all } = await one();
+    let answer: () => void = () => undefined;
+    const saving = new Promise<void>((done) => {
+      answer = done;
+    });
+    all[`PUT ${API}/1`] = async () => {
+      await saving;
+      return ok(opened({ version: 4, name: "The shop by the sea" }));
+    };
+    await userEvent.click(screen.getByRole("button", { name: "Change" }));
+    const dialog = screen.getByRole("dialog");
+    const name = within(dialog).getByRole("textbox", { name: "Its name" });
+    await userEvent.type(name, " by the sea");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(name).toBeDisabled();
+    answer();
+    expect(await screen.findByText("Saved. It's being looked at now.")).toBeVisible();
   });
 
   it("asks about what was typed while the save was on its way too", async () => {

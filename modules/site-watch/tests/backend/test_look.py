@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 import time
 from datetime import UTC, datetime
 from typing import Any
@@ -307,6 +308,7 @@ async def test_the_same_files_are_looked_at_each_hour(watch: Watch) -> None:
     [
         ({"/app-1.js": Says(to="/app-9.js")}, True),
         ({"/app-1.js": Says(to="https://cdn.example/app-9.js")}, True),
+        ({"/app-1.js": Says(to=f"{SHOP}:8443/app-9.js")}, True),
         ({"/app-1.js": Says(to="/")}, False),
         ({"/app-1.js": Says(to="/gone.js"), "/gone.js": Says(status=404)}, False),
         ({"/app-1.js": Says(to="/app-1.js")}, False),
@@ -325,6 +327,42 @@ async def test_a_script_that_moves_is_judged_where_it_ends_up(
     assert (await watch.stands())["files /"][0] == ("good" if fine else "broken")
     # Where another site keeps it isn't this one's to answer for.
     assert not any("cdn.example" in each for each in watch.web.asked)
+
+
+async def test_a_script_that_turns_the_look_away_isn_t_one_that_loads_again(watch: Watch) -> None:
+    """Nobody is told that it works until it's seen to."""
+    watch.says("/", WITH_FILES)
+    watch.says("/app-1.js", 404)
+    await watch.add()
+    await watch.twice()
+    assert (await watch.stands())["files /"][0] == "broken"
+    watch.told.clear()
+
+    watch.says("/app-1.js", 403)
+    await watch.twice(after=3600)
+    assert (await watch.stands())["files /"] == (
+        "broken",
+        "The home page opens, but a part of it doesn't load: /app-1.js.",
+    )
+    assert not watch.told
+    assert not await watch.waiting("again")
+
+    # Another file that can't be told of is no reason to keep it broken.
+    watch.says("/app-1.js", Says(kind="text/javascript"))
+    watch.says("/look.css", 403)
+    await watch.twice(after=3600)
+    assert (await watch.stands())["files /"] == ("good", None)
+    assert watch.heard() == ["shop.example: it works again"]
+
+
+async def test_a_page_at_an_odd_port_isn_t_called_private(watch: Watch) -> None:
+    watch.says("/a", Says(to=f"{SHOP}:8443/a"))
+    await watch.add("shop.example/a")
+    await watch.look()
+    assert (await watch.stands())["page /a"] == (
+        "unsure",
+        "The page /a couldn't be opened from here. A browser might.",
+    )
 
 
 async def test_a_file_on_every_page_is_asked_for_once(watch: Watch) -> None:
@@ -649,6 +687,26 @@ async def test_a_registry_that_doesn_t_answer_is_asked_again_in_an_hour(watch: W
     assert "domain" not in await watch.stands()
     await watch.look(after=1801)
     assert (await watch.stands())["domain"] == ("good", None)
+
+
+@pytest.mark.parametrize("status", [401, 403, 408, 429, 500])
+async def test_a_registry_that_turns_the_look_away_takes_back_nothing(
+    watch: Watch, status: int
+) -> None:
+    """A domain about to run out is still about to."""
+    runs_out(watch.web, 20)
+    await watch.add()
+    await watch.look()
+    before = (await watch.stands())["domain"]
+    assert before[0] == "soon"
+    watch.web.answers[f"{REGISTRY}/domain/shop.example"] = Says(status=status)
+    await watch.look(after=24 * 3600)
+    assert (await watch.stands())["domain"][0] == "soon"
+
+
+def test_a_round_has_the_time_for_every_site_there_can_be() -> None:
+    rounds = math.ceil(service.MAX_SITES / service.AT_ONCE)
+    assert rounds * service.LONGEST < service.ROUND_TIMEOUT
 
 
 # --- telling people -------------------------------------------------------------------------------------
