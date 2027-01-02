@@ -1,7 +1,7 @@
 {
   "id": "snag-list",
   "name": "Snag list",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "status": "experimental",
   "category": "admin",
   "summary": "Staff press what's wrong on the live page and say why; the spot and the screen are kept as a list to work through.",

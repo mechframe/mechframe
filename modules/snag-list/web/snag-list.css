@@ -149,7 +149,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--mf-space-3);
-  inline-size: min(42rem, calc(100vw - 2 * var(--mf-space-4)));
+  inline-size: min(45rem, calc(100vw - 2 * var(--mf-space-4)));
   padding: var(--mf-space-3) var(--mf-space-4);
   transform: translateX(-50%);
 }
@@ -159,8 +159,10 @@
   bottom: auto;
 }
 
+/* Room for its longest line, what links do while pointing, or the buttons go under: the bar keeps
+   its height as the pointer goes on and off things. */
 .mf-snag-bar-words {
-  flex: 1 1 14rem;
+  flex: 1 1 19.5rem;
   min-inline-size: 0;
 }
 
@@ -181,6 +183,7 @@
   }
 }
 
+/* What's under the pointer, however much it says, on one line. */
 .mf-snag-over {
   overflow: hidden;
   color: var(--mf-color-text-muted);
@@ -354,6 +357,14 @@
   gap: var(--mf-space-1);
   min-inline-size: 0;
   overflow-wrap: anywhere;
+}
+
+/* The addresses' column, room for a word whatever the words beside it take. On a phone the kit
+   draws each row as a block, where an address has the room it needs. */
+@media (min-width: 601px) {
+  .mf-snag-where {
+    min-inline-size: 6.5rem;
+  }
 }
 
 .mf-snag-row-actions {

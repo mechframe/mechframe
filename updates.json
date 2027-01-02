@@ -763,6 +763,13 @@
       "module": "kernel",
       "touches": [],
       "says": "When something on a page breaks in a visitor's browser, their browser tells the site, with nothing that says who they are. The new Page errors module lists them; without it, nothing is kept. Visitors see no difference."
+    },
+    {
+      "id": "2027-01-02-snag-list-read-whole",
+      "module": "snag-list",
+      "version": "0.1.1",
+      "touches": ["design"],
+      "says": "Only staff see these. On a computer, the bar you point with is a little wider, and says all of its second line. On the Snag list page, an address isn't broken in the middle of a word, and on a site with one theme the rows no longer name it."
     }
   ]
 }

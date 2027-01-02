@@ -5,7 +5,7 @@
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { askedFor, narrower, plural, screenWords, seenAt, themeWords, thingWords, type SnagView } from "../../web/api";
 import { CHANGE, ID, LIST, OTHER, READ, REMOVE, TEXT, held, list, ok, one, open, refused } from "./support";
@@ -20,8 +20,16 @@ const press = async (name: string | RegExp) => {
   await userEvent.click(await screen.findByRole("button", { name }));
 };
 
+const themes = (given: Record<string, string>) => {
+  for (const name of ["theme", "themeLight", "themeDark"]) Reflect.deleteProperty(document.documentElement.dataset, name);
+  Object.assign(document.documentElement.dataset, given);
+};
+
 beforeEach(() => {
   localStorage.clear();
+});
+afterEach(() => {
+  themes({});
 });
 
 describe("the words", () => {
@@ -47,7 +55,7 @@ describe("the list", () => {
   it("says what's wrong, where, on what screen and who said it", async () => {
     open(PAGE, { [LIST]: list([one(), one({ id: OTHER, words: "All of it.", selector: null, thing: "page", says: "", width: 5000, title: "", theme: "", by: null })]) });
     const [, first, second] = await within(await table()).findAllByRole("row");
-    for (const said of ["It's cut off.", "Picture “Catalyst”", "/music", "390 by 844, Safari on iPhone", "Machined light", "Ana"]) expect(first).toHaveTextContent(said);
+    for (const said of ["It's cut off.", "Picture “Catalyst”", "/music", "390 by 844, Safari on iPhone", "Ana"]) expect(first).toHaveTextContent(said);
     expect(second).toHaveTextContent("The whole page");
     expect(within(first as HTMLElement).getByRole("link", { name: "See it there: It's cut off." })).toHaveAttribute("href", `/music#snag=${ID}`);
     const wide = vi.spyOn(window, "open").mockReturnValue(null);
@@ -55,6 +63,24 @@ describe("the list", () => {
     expect(wide).toHaveBeenCalledWith(`/music#snag=${ID}`, "_blank", "popup,noopener,width=390,height=844");
     expect(within(second as HTMLElement).queryByRole("button", { name: /^Open it that wide/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Done 1,204" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it.each([
+    ["on a site that offers two", { theme: "machined-light", themeLight: "machined-light", themeDark: "machined-dark" }, true],
+    ["but not on a site with one", { theme: "machined-light" }, false],
+  ])("names the theme it was seen in %s", async (_, offered, named) => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    themes(offered);
+    open(PAGE, { [LIST]: list([one()]) });
+    expect(await screen.findByText("390 by 844, Safari on iPhone")).toBeVisible();
+    expect(screen.queryAllByText("Machined light")).toHaveLength(named ? 1 : 0);
+  });
+
+  it("breaks a long address at its parts, and keeps a first one whole", async () => {
+    open(PAGE, { [LIST]: list([one({ path: "/a/long/way/", title: "" }), one({ id: OTHER, path: "/", title: "" })]) });
+    const [long, home] = within(await table()).getAllByRole("cell", { name: /^\// });
+    expect(long?.querySelector(".mf-snag-where > span")?.innerHTML).toBe("/a/<wbr>long/<wbr>way/<wbr>");
+    expect(home).toHaveTextContent(/^\/$/);
   });
 
   it("moves one on, and shows each state's", async () => {

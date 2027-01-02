@@ -620,7 +620,7 @@ Uses a site like a visitor, its forms and checkout too, and tells its owner when
 
 No host variables of its own.
 
-### `snag-list` 0.1.0 (experimental)
+### `snag-list` 0.1.1 (experimental)
 
 Staff press what's wrong on the live page and say why; the spot and the screen are kept as a list to work through.
 

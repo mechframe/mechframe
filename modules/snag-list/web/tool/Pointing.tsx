@@ -122,7 +122,7 @@ export function Pointing({ onPick, onWhole, onStop }: { onPick: (element: Elemen
           <p className="mf-snag-strong" id={how}>
             Press what&apos;s wrong. <span className="mf-snag-keys">Or use the arrow keys and Enter; Escape stops.</span>
           </p>
-          <p className="mf-snag-over" aria-hidden="true">
+          <p className={over ? "mf-snag-over" : "mf-snag-quiet"} aria-hidden="true">
             {over ? named(over) : "Links and buttons do nothing while you point."}
           </p>
           <p className="mf-visually-hidden" role="status">

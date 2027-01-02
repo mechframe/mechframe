@@ -1,5 +1,13 @@
 # Changelog: snag-list
 
+## 0.1.1
+
+Three small faults its first site found. Nothing to migrate.
+
+- On a computer, the bar you point with says all of "Links and buttons do nothing while you point.", where the end of it was cut off.
+- On the Snag list page, an address isn't broken in the middle of a word: its column always has room for one, and a long address goes on at its next part.
+- The page names the theme each one was seen in only on a site that offers light and dark. On a site with one theme it said the same in every row. It's still kept, and **Copy as text** still says it.
+
 ## 0.1.0
 
 The first version (`dev plans/contracts/snag-list.md`, decision 0160).
