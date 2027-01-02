@@ -30,12 +30,13 @@ one is asked about again each minute.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import time
 from collections.abc import Callable, Iterator
 from contextlib import AbstractAsyncContextManager, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Final
 from urllib.parse import urlsplit
@@ -80,6 +81,8 @@ class _State:
     unsure: bool = False
     #: `time.monotonic` of when to ask again.
     due: float = 0.0
+    #: Held while the first answer is on its way: nobody goes on without it.
+    first: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
 _state = _State()
@@ -103,27 +106,37 @@ async def _read(sessions: Sessions) -> Mark | None:
         return None if row is None else Mark(row.of, row.made_at, frozenset(row.buckets))
 
 
-async def refresh(sessions: Sessions) -> None:
-    """Brings `known` and `quiet` up to date from the caller's own database: another one
-    than before starts afresh, so a worker never asks an app's that has closed. Never
-    raises: a database that doesn't answer leaves them as they were, and `quiet` while
-    it never has."""
-    if _state.mark is not None:
-        return
-    if _state.sessions is not sessions:
-        use_sessions(sessions)
-    state = _state
-    if time.monotonic() < state.due:
-        return
-    state.due = time.monotonic() + AGAIN  # one asks, and the others keep what's known
+async def _ask(state: _State, sessions: Sessions) -> None:
+    # One asks, and the others keep what's known.
+    state.due = time.monotonic() + (AGAIN if state.asked else AFTER_A_MISS)
     try:
-        state.mark = await _read(sessions)
+        mark = await _read(sessions)
     except (SQLAlchemyError, OSError) as error:
         state.due = time.monotonic() + AFTER_A_MISS
         state.unsure = not state.asked
         log.warning("Couldn't read whether this is a test copy (%s).", type(error).__name__)
         return
-    state.asked, state.unsure = True, False
+    state.mark, state.asked, state.unsure = mark, True, False
+    state.due = time.monotonic() + AGAIN
+
+
+async def refresh(sessions: Sessions) -> None:
+    """Brings `known` and `quiet` up to date from the caller's own database: another one
+    than before starts afresh, so a worker never asks an app's that has closed. Everybody
+    who comes before the first answer waits for it, as a worker's first jobs do: they
+    start at once. Never raises: a database that doesn't answer leaves them as they were,
+    and `quiet` while it never has."""
+    if _state.mark is not None:
+        return
+    if _state.sessions is not sessions:
+        use_sessions(sessions)
+    state = _state
+    if not (state.asked or state.unsure):
+        async with state.first:
+            if not (state.asked or state.unsure):
+                await _ask(state, sessions)
+    elif time.monotonic() >= state.due:
+        await _ask(state, sessions)
 
 
 def known() -> Mark | None:

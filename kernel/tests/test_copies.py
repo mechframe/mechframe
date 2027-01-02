@@ -4,6 +4,7 @@ site's buckets only read, and every page out of search."""
 
 from __future__ import annotations
 
+import asyncio
 import io
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
@@ -161,6 +162,57 @@ async def test_each_asks_its_own_database_and_never_the_last_ones(database: Data
     await copies.refresh(database.sessions)
     assert closed == []
     assert not copies.quiet()
+
+
+@pytest.mark.db
+async def test_jobs_that_start_together_all_wait_for_the_first_answer(database: Database) -> None:
+    """Codex's finding on #390: a worker's first jobs start at once, and one that didn't
+    wait for the mark went on as a live site's."""
+    asked: list[str] = []
+    answer = asyncio.Event()
+
+    @asynccontextmanager
+    async def slow() -> AsyncIterator[AsyncSession]:
+        asked.append("asked")
+        await answer.wait()
+        async with database.sessions() as db:
+            yield db
+
+    async def job() -> bool:
+        await copies.refresh(slow)
+        return copies.quiet()
+
+    async with marked(database):
+        jobs = [asyncio.create_task(job()) for _ in range(4)]
+        _, going_on = await asyncio.wait(jobs, timeout=0.05)
+        assert len(going_on) == 4
+        answer.set()
+        assert await asyncio.gather(*jobs) == [True] * 4
+    assert asked == ["asked"]
+
+
+@pytest.mark.db
+async def test_one_that_gives_up_waiting_leaves_the_asking_to_the_next(database: Database) -> None:
+    """A visitor who leaves while the first answer is on its way decides nothing."""
+    started, held = asyncio.Event(), [True]
+
+    @asynccontextmanager
+    async def sessions() -> AsyncIterator[AsyncSession]:
+        started.set()
+        if held[0]:
+            await asyncio.Event().wait()
+        async with database.sessions() as db:
+            yield db
+
+    async with marked(database):
+        first = asyncio.create_task(copies.refresh(sessions))
+        await started.wait()
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        held[0] = False
+        await copies.refresh(sessions)
+        assert copies.quiet()
 
 
 def test_a_process_with_no_database_is_no_copy() -> None:

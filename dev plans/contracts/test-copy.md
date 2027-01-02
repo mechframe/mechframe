@@ -49,7 +49,7 @@ An addition, SPEC 1.34, decision 0168, `0.1.0-dev.39`.
 | `backups` | Makes none, and never touches the second store |
 | `campaigns` | Leaves the bounce mailbox alone |
 
-While the database has never answered, `quiet` is true: what would leave waits for the next time.
+Jobs and requests that come before the first answer wait for it. While the database has never answered, `quiet` is true: what would leave waits for the next time.
 
 ## 3. The command
 
