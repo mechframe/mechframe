@@ -1,5 +1,11 @@
 # Changelog: backups
 
+## 0.1.4
+
+- Added: what becomes of its people in a test copy of the site (`privacy.py`'s `MADE_UP`, hook 21, decision 0168): the list of copies is the live site's, so none of it comes along. A test copy makes no backups and never touches the second store, whatever its variables say, and its page says so (`test_copy` on `GET /admin/status`).
+- Added: `public.py` gives the database's way out and in to other modules (`facts`, `dump`, `load`, `scratch`, `ready`, `empty`), for `test-copy`. A dump can leave tables' rows out (`leave_out`).
+- **To upgrade:** copy the module's files again over the site's. No migration, and no address moves; `GET /admin/status` also answers `test_copy`. It needs the kernel `0.1.0-dev.39` or later, so upgrade the kernel first.
+
 ## 0.1.3
 
 - Fixed: when **Show more** fails, what's shown stays and a note beside it says what didn't come, with Try again. Every row went before, and the page said the whole list couldn't be loaded. A list read again in vain keeps its rows too, and says so.

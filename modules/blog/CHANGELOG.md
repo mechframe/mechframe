@@ -1,5 +1,10 @@
 # Changelog: blog
 
+## 0.1.20
+
+- Added: what becomes of its people in a test copy of the site (`privacy.py`'s `MADE_UP`, hook 21, decision 0168): posts are the site's own words, and stay.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.39` or later, so upgrade the kernel first.
+
 ## 0.1.19
 
 - Added: a post's page says which of its words are the post's own (`server_copy.Page`'s `text`, decision 0161), so a site with `feeds` gives them whole to people who follow it in a reader. The page itself is the same.

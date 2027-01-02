@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.10
+
+- Added: what becomes of its people in a test copy of the site (`privacy.py`'s `MADE_UP`, hook 21, decision 0168): what people wrote and guests' names and addresses are made up, and a guest's link doesn't come along. Every comment stays where it was.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.39` or later, so upgrade the kernel first.
+
 ## 0.1.9
 
 - Fixed: a guest's link to stop replies, its page and a mail app's one click work while comments are switched off on Features (decision 0159). They answered Page not found.

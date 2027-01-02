@@ -1,5 +1,10 @@
 # Changelog: contact
 
+## 0.1.8
+
+- Added: what becomes of its people in a test copy of the site (`privacy.py`'s `MADE_UP`, hook 21, decision 0168): names, addresses and messages are made up; topics stay.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.39` or later, so upgrade the kernel first.
+
 ## 0.1.7
 
 - Added: the form can be tried with nothing kept (`rehearsals.py`, hook 18, decision 0165), so `site-watch` on another site can say when it stops working. No message is kept, and nobody is told.

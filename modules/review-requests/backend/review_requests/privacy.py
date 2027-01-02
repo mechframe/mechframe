@@ -6,8 +6,22 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import privacy
+from kernel import made_up, privacy
 from review_requests import service
+
+#: What a test copy makes of each column (hook 21).
+MADE_UP: made_up.MadeUp = {
+    "review_requests_request": {
+        "name": made_up.name_by("email_normal"),
+        "email": made_up.EMAIL,
+        "email_normal": made_up.EMAIL,
+        "about": made_up.WORDS,
+        "message_id": made_up.NOTHING,
+        "reminder_id": made_up.NOTHING,
+        **made_up.kept("state", "problem", "source", "key"),
+    },
+    "review_requests_stopped": {"email_normal": made_up.EMAIL, **made_up.kept("why")},
+}
 
 
 async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privacy.Exported:

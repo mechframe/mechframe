@@ -763,6 +763,54 @@
       "module": "kernel",
       "touches": [],
       "says": "When something on a page breaks in a visitor's browser, their browser tells the site, with nothing that says who they are. The new Page errors module lists them; without it, nothing is kept. Visitors see no difference."
+    },
+    {
+      "id": "2027-01-02-kernel-test-copy",
+      "module": "kernel",
+      "touches": [],
+      "says": "The new Test copy module makes a private copy of the site to try an update on, its people made up. The kernel keeps such a copy from sending mail or changing this site's files, and a label at the foot of its pages says what it is. Nothing looks different here."
+    },
+    {
+      "id": "2027-01-02-payments-test-copy",
+      "module": "payments",
+      "version": "0.1.14",
+      "touches": [],
+      "says": "A test copy of the site takes a Stripe test key and never a live one. Nothing changes here."
+    },
+    {
+      "id": "2027-01-02-shop-test-copy",
+      "module": "shop",
+      "version": "0.1.21",
+      "touches": [],
+      "says": "In a test copy of the site, the people behind its orders are made up. Nothing changes here."
+    },
+    {
+      "id": "2027-01-02-licensing-test-copy",
+      "module": "licensing",
+      "version": "0.1.9",
+      "touches": [],
+      "says": "In a test copy of the site, the people behind its licenses are made up. Nothing changes here."
+    },
+    {
+      "id": "2027-01-02-chargebacks-test-copy",
+      "module": "chargebacks",
+      "version": "0.1.2",
+      "touches": [],
+      "says": "In a test copy of the site, the people behind its chargebacks are made up. Nothing changes here."
+    },
+    {
+      "id": "2027-01-02-downloads-test-copy",
+      "module": "downloads",
+      "version": "0.1.18",
+      "touches": [],
+      "says": "In a test copy of the site, the people behind its downloads are made up. Nothing changes here."
+    },
+    {
+      "id": "2027-01-02-download-codes-test-copy",
+      "module": "download-codes",
+      "version": "0.1.1",
+      "touches": [],
+      "says": "In a test copy of the site, the people behind its codes are made up. Nothing changes here."
     }
   ]
 }

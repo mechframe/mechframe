@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.12
+
+- Added: what becomes of its people in a test copy of the site (`privacy.py`'s `MADE_UP`, hook 21, decision 0168): what people wrote, in a channel or a direct message, is made up. Channels and every conversation stay where they were.
+- Fixed: `module.json` names all eight of the module's tables. `community_channel_read` and `community_last_post` were missing from it.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.39` or later, so upgrade the kernel first.
+
 ## 0.4.11
 
 - Fixed: on a phone, the dots a channel is dragged by, on Admin › Community, are 44px wide to a finger, as 0.4.9 said they were. They were 30px. Nothing looks different: the room is the gap beside them and the first 4px of the name.

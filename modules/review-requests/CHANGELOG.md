@@ -1,5 +1,10 @@
 # Changelog: review-requests
 
+## 0.1.3
+
+- Added: what becomes of its people in a test copy of the site (`privacy.py`'s `MADE_UP`, hook 21, decision 0168): customers' names, addresses and what each was asked about are made up, and the stop list's addresses too.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.39` or later, so upgrade the kernel first.
+
 ## 0.1.2
 
 - Changed: the day the work was done offers Today and Yesterday, and says its weekday (the kit's `DatePicker`, decision 0158).

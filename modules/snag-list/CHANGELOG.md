@@ -1,5 +1,10 @@
 # Changelog: snag-list
 
+## 0.1.1
+
+- Added: what becomes of its people in a test copy of the site (`privacy.py`'s `MADE_UP`, hook 21, decision 0168): snags are staff's, about the site, and stay.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.39` or later, so upgrade the kernel first.
+
 ## 0.1.0
 
 The first version (`dev plans/contracts/snag-list.md`, decision 0160).

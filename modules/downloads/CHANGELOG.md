@@ -1,5 +1,10 @@
 # Changelog: downloads
 
+## 0.1.18
+
+- Added: what becomes of its people in a test copy of the site (`privacy.py`'s `MADE_UP`, hook 21, decision 0168): buyers' names and addresses are made up, and each key that opens a file is another; the files' list stays.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.39` or later, so upgrade the kernel first.
+
 ## 0.1.17
 
 - Fixed: a purchase whose chargeback was lost says so. It went on saying "On hold", and told its buyer that their bank was still looking into the payment. The account's Downloads and the emailed key's page say **Closed** now, and that the bank gave them the payment back. Staff read **Chargeback lost**, and why Resend download links sent nothing. The words alone change: what was closed stays closed (decision 0164).

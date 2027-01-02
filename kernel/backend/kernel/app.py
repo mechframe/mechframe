@@ -97,6 +97,7 @@ from kernel import (
     audit,
     bot,
     consent,
+    copies,
     email,
     entitlements,
     error_tracking,
@@ -104,6 +105,7 @@ from kernel import (
     jobs,
     lifecycle,
     logs,
+    made_up,
     moderation,
     notifications,
     openapi,
@@ -325,6 +327,7 @@ def assemble(
         asked = consent.build(installed)
         data_hooks = privacy.build(installed)
         settling = recovery.build(installed)
+        standing_in = made_up.build(installed)
         provers = proof.build(installed)
         rehearsals = rehearsal.build(installed)
         hearers = page_errors.build(installed)
@@ -393,6 +396,7 @@ def assemble(
     consent.install(asked)
     privacy.install(data_hooks)
     recovery.install(settling)
+    made_up.install(standing_in)
     proof.install(provers, registry)
     attention.install(needs)
     setup.install(steps)
@@ -550,6 +554,7 @@ def create_app(
     owns_database = database is None
     db = database or built.database()
     email.use_sessions(db.sessions)
+    copies.use_sessions(db.sessions)
     worker = Worker(
         built.jobs,
         registry=registry,
@@ -571,6 +576,7 @@ def create_app(
                 "MODULES allows as on until the database answers.",
                 type(error).__name__,
             )
+        await copies.refresh()
         stop = asyncio.Event()
         running = asyncio.create_task(worker.run(stop)) if config.jobs_in_web else None
         try:
@@ -670,11 +676,16 @@ def create_app(
             allow_headers=["*"],
         )
     app.add_middleware(WwwRedirect, site_url=config.site_url, old_hosts=config.old_site_hosts_list)
+
+    async def up_to_date() -> None:
+        await registry.current(db.sessions)
+        await copies.refresh()
+
     app.add_middleware(
         SecurityHeaders,
         policy=policy,
         modules_on=registry.on_cached,
-        refresh=lambda: registry.current(db.sessions),
+        refresh=up_to_date,
         hsts_max_age=config.hsts_max_age,
         noindex=config.robots_noindex,
         https_site=config.site_url.strip().lower().startswith("https://"),

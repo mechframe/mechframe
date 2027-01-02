@@ -289,6 +289,10 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
     "0.1.0-dev.38": {
         "decision 0166, an error a visitor's browser hit": r"\bpage_errors\b.*\bPageError\b",
     },
+    "0.1.0-dev.39": {
+        "decision 0168, what becomes of people in a test copy": r"\bmade_up\.(MadeUp|plan|make)\b",
+        "decision 0168, nothing leaves a test copy": r"\bcopies\.(quiet|known)\(",
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
@@ -319,6 +323,7 @@ BEFORE = {
     "0.1.0-dev.35": "0.1.0-dev.34",
     "0.1.0-dev.37": "0.1.0-dev.36",
     "0.1.0-dev.38": "0.1.0-dev.37",
+    "0.1.0-dev.39": "0.1.0-dev.38",
 }
 
 

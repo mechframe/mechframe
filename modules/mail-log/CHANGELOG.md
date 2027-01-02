@@ -1,5 +1,10 @@
 # Changelog: mail-log
 
+## 0.1.3
+
+- Added: what becomes of its people in a test copy of the site (`privacy.py`'s `MADE_UP`, hook 21, decision 0168): no email comes along, and the days' counts do.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.39` or later, so upgrade the kernel first.
+
 ## 0.1.2
 
 - Fixed: an email that staff sent again and that was then no longer wanted reads "Not sent on purpose" (decision 0159) even when the worker stopped before it could say so. It would have stayed Failed.

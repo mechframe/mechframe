@@ -71,7 +71,7 @@ from fastapi import Request
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import audit, clock, jobs
+from kernel import audit, clock, copies, jobs
 from kernel.models import Job as JobRow
 
 if TYPE_CHECKING:
@@ -162,6 +162,15 @@ class Checked:
         headers: Mapping[str, str] | None = None,
     ) -> str | None:
         check(to, subject, text, html, headers)
+        if copies.known() is not None:
+            log.info("A message was dropped: a test copy of a site sends no mail.")
+            return None
+        if copies.quiet():
+            raise MailError(
+                "The database hasn't said whether this is a test copy, which sends no mail.",
+                retryable=True,
+                reason="unreachable",
+            )
         if headers:
             return await self.inner.send(to, subject, text, html, headers)
         return await self.inner.send(to, subject, text, html)
@@ -182,8 +191,10 @@ class LogMailer:
 
 
 def sends(mailer: Mailer | None = None) -> bool:
-    """Whether the site sends mail: False while it has none set up. `mailer` is
-    the installed one unless it's given."""
+    """Whether the site sends mail: False while it has none set up, and on a test
+    copy (`kernel.copies`). `mailer` is the installed one unless it's given."""
+    if copies.known() is not None:
+        return False
     if mailer is None:
         mailer = _current().mailer
     inner = mailer.inner if isinstance(mailer, Checked) else mailer

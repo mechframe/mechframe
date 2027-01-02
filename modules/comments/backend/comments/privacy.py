@@ -11,7 +11,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from comments import service
 from comments.models import Comment, Guest
-from kernel import privacy
+from kernel import made_up, privacy
+
+#: What a test copy makes of each column (hook 21). A guest's sealed link works on the
+#: live site, so it doesn't come along.
+MADE_UP: made_up.MadeUp = {
+    "comments_comment": {
+        "guest_name": made_up.name_by("guest_id"),
+        "body": made_up.WORDS,
+        "html": made_up.html_of("body"),
+        **made_up.kept("target_type", "status", "reason"),
+    },
+    "comments_guest": {
+        "email": made_up.EMAIL,
+        "email_normal": made_up.EMAIL,
+        "token_hash": made_up.NOTHING,
+        "token_sealed": made_up.NOTHING,
+    },
+}
 
 
 def _theirs(subject: privacy.Subject):  # type: ignore[no-untyped-def]

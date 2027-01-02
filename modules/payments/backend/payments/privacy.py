@@ -9,9 +9,25 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import privacy
+from kernel import made_up, privacy
 from payments import service
 from payments.models import Checkout
+
+#: What a test copy makes of each column (hook 21): Stripe's own ids find a buyer in the
+#: live site's Stripe, so the copy has others in their place.
+MADE_UP: made_up.MadeUp = {
+    "payments_checkout": {
+        "provider_id": made_up.CODE,
+        "payment_ref": made_up.CODE,
+        **made_up.kept("purpose", "status", "currency"),
+    },
+    "payments_refund": {"provider_id": made_up.CODE, **made_up.kept("status")},
+    "payments_dispute": {
+        "provider_id": made_up.CODE,
+        **made_up.kept("currency", "reason", "status", "state"),
+    },
+    "payments_event": made_up.EMPTIED,
+}
 
 
 async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privacy.Exported:

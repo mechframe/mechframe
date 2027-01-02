@@ -1,7 +1,7 @@
 {
   "id": "chargebacks",
   "name": "Chargebacks",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "status": "experimental",
   "category": "commerce",
   "summary": "When a buyer's bank asks for the money back: what it wants, by when, and the proof, put in Stripe as a draft.",
@@ -16,7 +16,7 @@
     "You want answers sent to banks for you: this fills them in, and a person sends them in Stripe"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.32",
+    "kernel": "^0.1.0-dev.39",
     "modules": {
       "payments": "^0.1.12"
     }

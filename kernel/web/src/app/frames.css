@@ -139,4 +139,60 @@
   .mf-after-footer {
     display: contents;
   }
+
+  /* A test copy of a live site says so (`TestCopy`, decision 0168): over the foot of the page,
+     moving nothing in it. Under the notes, which are at 1000, and a tool of staff's. */
+  .mf-test-copy {
+    position: fixed;
+    inset-block-end: 0.75rem;
+    left: 0.75rem;
+    z-index: 980;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    width: fit-content;
+    max-width: min(36rem, calc(100vw - 1.5rem));
+    padding: 0.5rem 0.5rem 0.5rem 0.875rem;
+    border: 1px solid var(--mf-color-border-strong);
+    border-left: 4px solid var(--mf-color-accent);
+    border-radius: var(--mf-radius-control);
+    background: var(--mf-color-surface-raised);
+    color: var(--mf-color-text);
+    font: var(--mf-type-small);
+    letter-spacing: var(--mf-type-small-tracking);
+    text-align: start;
+  }
+
+  .mf-test-copy p {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: break-word;
+  }
+
+  .mf-test-copy strong {
+    color: var(--mf-color-text-strong);
+  }
+
+  .mf-test-copy-hide {
+    flex: none;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--mf-color-border-strong);
+    border-radius: var(--mf-radius-control);
+    background: transparent;
+    color: var(--mf-color-text-strong);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .mf-test-copy-hide:hover {
+    background: var(--mf-color-well);
+  }
+
+  @media print {
+    .mf-test-copy {
+      display: none;
+    }
+  }
 }

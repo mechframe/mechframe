@@ -19,7 +19,25 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from community import dms, reads, service
 from community.models import Channel, DirectMessage, LastPost, Message
-from kernel import privacy
+from kernel import made_up, privacy
+
+#: What a test copy makes of each column (hook 21): nobody's words, in a channel or a
+#: direct message, and every conversation where it was.
+MADE_UP: made_up.MadeUp = {
+    "community_channel": made_up.kept(
+        "slug", "topic", "read", "post", "read_roles", "post_roles", "announces"
+    ),
+    "community_message": {
+        "body": made_up.WORDS,
+        **made_up.kept("ref_type", "status", "reason"),
+    },
+    "community_dm": {"body": made_up.WORDS, **made_up.kept("status", "reason")},
+    "community_conversation": {},
+    "community_block": {},
+    "community_channel_read": {},
+    "community_last_post": {},
+    "community_presence": {},
+}
 
 
 def _row(message: Message, slugs: dict[Any, str]) -> dict[str, Any]:

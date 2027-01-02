@@ -53,6 +53,7 @@ export const TEST_SITE: Site = {
   card_image: "",
   same_as: [],
   consent: { mode: "ask", categories: [] },
+  test_copy: null,
 };
 
 /** A signed-in person: a member with nothing extra, unless `overrides` says otherwise. */

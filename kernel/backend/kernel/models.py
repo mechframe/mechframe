@@ -32,7 +32,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, INET, JSONB, REGCONFIG, TSVECT
 from sqlalchemy.dialects.postgresql import base as postgresql_types
 from sqlalchemy.orm import Mapped, mapped_column
 
-from kernel.db import Base
+from kernel.db import Base, one_row_only
 
 
 class ModuleState(Base):
@@ -581,3 +581,19 @@ class Trash(Base):
     )
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class CopyMark(Base):
+    """What makes a database a test copy's (decision 0168, `kernel.copies`): one row, in a
+    copy alone. It came with the data, so a copy knows what it is whatever its host's
+    variables say."""
+
+    __tablename__ = "kernel_copy_mark"
+    __table_args__ = (one_row_only("kernel_copy_mark"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    #: The live site's own host, such as `example.com`.
+    of: Mapped[str] = mapped_column(String(255))
+    made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    #: The live site's buckets, each as `copies.bucket` makes it: never its name.
+    buckets: Mapped[list[str]] = mapped_column(ARRAY(String(64)))

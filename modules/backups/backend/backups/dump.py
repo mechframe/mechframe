@@ -28,7 +28,7 @@ import contextlib
 import os
 import re
 import shutil
-from collections.abc import AsyncGenerator, AsyncIterator, Mapping
+from collections.abc import AsyncGenerator, AsyncIterator, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -209,6 +209,11 @@ def _database(url: str) -> str:
     return f"--dbname=dbname='{name}'"
 
 
+def _named(name: str) -> str:
+    """A name as the tools' patterns take it to the letter."""
+    return '"' + name.replace('"', '""') + '"'
+
+
 async def _end(process: asyncio.subprocess.Process) -> None:
     """The tool gone, whatever it was doing."""
     if process.returncode is None:
@@ -217,10 +222,13 @@ async def _end(process: asyncio.subprocess.Process) -> None:
         await asyncio.shield(process.wait())
 
 
-async def dump(url: str, found: Facts) -> AsyncGenerator[bytes]:
+async def dump(
+    url: str, found: Facts, *, leave_out: Iterable[tuple[str, str]] = ()
+) -> AsyncGenerator[bytes]:
     """The database at `url` as `found` saw it, in `pg_dump`'s own format, a
     piece at a time. Take it inside `contextlib.aclosing`, so the tool ends
-    when the taking does. `DumpFailed` if it stops before the end."""
+    when the taking does. `DumpFailed` if it stops before the end. The tables
+    in `leave_out`, each `(schema, table)`, come with no rows."""
     path = await tool("pg_dump", found.postgres)
     process = await asyncio.create_subprocess_exec(
         path,
@@ -228,6 +236,7 @@ async def dump(url: str, found: Facts) -> AsyncGenerator[bytes]:
         f"--snapshot={found.snapshot}",
         f"--lock-wait-timeout={LOCK_WAIT}",
         "--no-password",
+        *(f"--exclude-table-data={_named(schema)}.{_named(table)}" for schema, table in leave_out),
         _database(url),
         stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE,

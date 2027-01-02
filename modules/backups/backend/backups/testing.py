@@ -14,6 +14,7 @@ passed: the database's user may not make a database, the copy is over
 
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 from collections.abc import AsyncIterator
@@ -112,20 +113,18 @@ async def _compare(url: str, made: manifest.Manifest) -> str | None:
     return f"The rows that came back aren't as many as were copied: {named}."
 
 
-async def _restored(url: str, store: Store, made: manifest.Manifest, *, max_mb: int) -> str | None:
-    """The copy put back in a database of its own and compared."""
-    if made.database_bytes > max_mb * 1024 * 1024:
-        raise Unable(
-            f"The database is over {max_mb:,} MB, the most a test takes on (Settings), since a "
-            "test needs that much room again."
-        )
+@asynccontextmanager
+async def scratch(url: str) -> AsyncIterator[tuple[str, int]]:
+    """An empty database of its own on the server `url` is on, and that server's version,
+    dropped with the block whatever happens in it: its address, for `dump.load` to fill.
+    `Unable` when one can't be made."""
     async with connected(url) as server:
         may = await server.scalar(
             text("SELECT rolcreatedb OR rolsuper FROM pg_roles WHERE rolname = current_user")
         )
         if not may:
             raise Unable(
-                "The site's database user isn't allowed to make a database, which a test needs."
+                "The site's database user isn't allowed to make a database, which this needs."
             )
         major = await dump.major_version(server)
         await dump.tool("pg_restore", major)
@@ -135,16 +134,24 @@ async def _restored(url: str, store: Store, made: manifest.Manifest, *, max_mb: 
             # template0: what a site added to its server's template1 isn't in the copy twice.
             await server.execute(text(f"CREATE DATABASE {name} TEMPLATE template0"))
         except DBAPIError as error:
-            raise Unable(
-                f"Postgres wouldn't make a database to test in ({_code(error)})."
-            ) from None
+            raise Unable(f"Postgres wouldn't make a database for it ({_code(error)}).") from None
         try:
-            into = with_database(url, name)
-            async with aclosing(manifest.content(store, made)) as content:
-                await dump.load(into, major, content)
-            return await _compare(into, made)
+            yield with_database(url, name), major
         finally:
-            await _drop(server, name)
+            await asyncio.shield(_drop(server, name))
+
+
+async def _restored(url: str, store: Store, made: manifest.Manifest, *, max_mb: int) -> str | None:
+    """The copy put back in a database of its own and compared."""
+    if made.database_bytes > max_mb * 1024 * 1024:
+        raise Unable(
+            f"The database is over {max_mb:,} MB, the most a test takes on (Settings), since a "
+            "test needs that much room again."
+        )
+    async with scratch(url) as (into, major):
+        async with aclosing(manifest.content(store, made)) as content:
+            await dump.load(into, major, content)
+        return await _compare(into, made)
 
 
 async def test(sessions: Sessions, store: Store, url: str, name: str, *, max_mb: int) -> str | None:

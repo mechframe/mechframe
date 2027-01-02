@@ -224,7 +224,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `autoplay_next` | bool | `true` | Play the next track in the queue when one ends |
 | `count_after_seconds` | int | `30` | Seconds really heard before a play counts, from 5 to 120 (or the whole of a shorter track) |
 
-### `backups` 0.1.3 (experimental)
+### `backups` 0.1.4 (experimental)
 
 Copies the database and files to a second store each night, encrypted, and tests every week that they restore.
 
@@ -247,7 +247,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `files_days` | int | `30` | How many days a file's copy stays after the site deleted or replaced the file |
 | `test_max_mb` | int | `2048` | The largest database the weekly test restores, in MB: a test needs that much room again |
 
-### `blog` 0.1.19 (stable)
+### `blog` 0.1.20 (stable)
 
 Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.
 
@@ -255,7 +255,7 @@ No host variables of its own.
 
 **From the kernel:** Covers come from media, so storage too; Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.
 
-### `campaigns` 0.1.13 (experimental)
+### `campaigns` 0.1.14 (experimental)
 
 The site's newsletter: sign-ups confirmed by email, emails sent with one-click unsubscribe, bounces set aside.
 
@@ -278,13 +278,13 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `footer_note` | string | `You're getting this because you asked for news from ${site_name}.` | The footer's first line; ${site_name} is the site's name |
 | `send_per_hour` | int | `400` | How many newsletter copies may go out in an hour, 1 to 10,000: a sixtieth each minute. 400 by default, under a Spacemail mailbox's 500 with room for the site's own mail |
 
-### `chargebacks` 0.1.1 (experimental)
+### `chargebacks` 0.1.2 (experimental)
 
 When a buyer's bank asks for the money back: what it wants, by when, and the proof, put in Stripe as a draft.
 
 No host variables of its own.
 
-### `comments` 0.1.9 (experimental)
+### `comments` 0.1.10 (experimental)
 
 Discussions under posts and work
 
@@ -300,7 +300,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `max_links` | int | `2` | Links one comment may hold; past it, it's held as spam |
 | `badges` | json | `["artist"]` | The roles, by key, whose name shows beside a commenter's as a badge |
 
-### `community` 0.4.11 (stable)
+### `community` 0.4.12 (stable)
 
 Live channels where members talk, reply in threads and mention each other, and direct messages between members
 
@@ -319,7 +319,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `member_badge` | string | `Fan` | The badge of a member who holds none of those roles |
 | `direct_messages` | bool | `true` | Members can message each other; off, the inbox leaves the page and its conversations are kept |
 
-### `contact` 0.1.7 (experimental)
+### `contact` 0.1.8 (experimental)
 
 The site's contact form, and an Inbox where its people read each message, reply from their own email and set spam aside.
 
@@ -350,7 +350,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `show_explicit_badge` | bool | `true` | The Parental Advisory label on explicit releases and tracks |
 | `show_lyrics` | bool | `true` | Lyrics on a track's page, for tracks that have them |
 
-### `dishes` 0.1.3 (experimental)
+### `dishes` 0.1.4 (experimental)
 
 Dishes with their parts, versions and allergens, private until signed off; no amounts, ever.
 
@@ -362,13 +362,13 @@ A site's guides: Markdown files kept with its code, drawn at /docs with a side m
 
 No host variables of its own.
 
-### `download-codes` 0.1.0 (experimental)
+### `download-codes` 0.1.1 (experimental)
 
 A code printed on a CD, a tag or a card: whoever has it gets the files, with no account.
 
 No host variables of its own.
 
-### `downloads` 0.1.17 (experimental)
+### `downloads` 0.1.18 (experimental)
 
 Private files bought through shop or granted, downloaded by short signed links, a few times each.
 
@@ -448,7 +448,7 @@ Set in the site's admin on Hours, not on the host (Admin → Settings can't save
 | `place` | json | a list (see the module's MODULE.md) | What kind of place it is, its address and its phone number; changed on Hours alone |
 | `holidays` | bool | `true` | Whether US holidays are asked about; changed on Hours alone |
 
-### `licensing` 0.1.8 (experimental)
+### `licensing` 0.1.9 (experimental)
 
 Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.
 
@@ -466,7 +466,7 @@ Finds the site's dead links, missing pictures and videos or songs that stopped p
 
 No host variables of its own.
 
-### `mail-log` 0.1.2 (experimental)
+### `mail-log` 0.1.3 (experimental)
 
 Shows what became of every email the site sent, tried to send or chose not to, by address, and never what it said.
 
@@ -478,7 +478,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `keep_days` | int | `30` | How many days an email stays in the log; the counts by day stay 13 months, with nobody's address |
 
-### `media` 0.2.25 (experimental)
+### `media` 0.2.26 (experimental)
 
 Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.
 
@@ -492,7 +492,7 @@ What's in one serving, in the US label's format: typed in, rounded for visitors,
 
 No host variables of its own.
 
-### `pages` 0.1.7 (experimental)
+### `pages` 0.1.8 (experimental)
 
 The site's fixed pages, About to Privacy, written in Markdown and placed in the header's and footer's menus.
 
@@ -500,7 +500,7 @@ No host variables of its own.
 
 **From the kernel:** Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.
 
-### `payments` 0.1.13 (stable)
+### `payments` 0.1.14 (stable)
 
 Takes money for any module through Stripe's own hosted Checkout, with signed notices, whole refunds and disputes.
 
@@ -519,7 +519,7 @@ Set in the site's admin on Marketplace → Payments, not on the host (Admin → 
 | `seller_address` | string | blank | The seller's postal address, on receipts |
 | `policies_url` | string | blank | The page of the site's shipping, returns and refund policies, on receipts and Stripe's page |
 
-### `portfolio` 0.1.12 (experimental)
+### `portfolio` 0.1.13 (experimental)
 
 Paintings, design, animation and video by discipline, each with its picture, artist and page.
 
@@ -533,7 +533,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `lead` | string | blank | The line under the Art page's title |
 | `commission_link` | string | blank | Where "Commission work like this" goes: a path on the site or an https address; empty hides it |
 
-### `reactions` 0.2.3 (experimental)
+### `reactions` 0.2.4 (experimental)
 
 Reactions on posts, comments and messages
 
@@ -553,7 +553,7 @@ Sends old addresses to where their pages are now, and lists the ones people ask 
 
 No host variables of its own.
 
-### `review-requests` 0.1.2 (experimental)
+### `review-requests` 0.1.3 (experimental)
 
 One email asking a customer for a review after the work is done. Nothing goes out until the site's owner says so.
 
@@ -578,7 +578,7 @@ Set in the site's admin (Admin → Settings), not on the host. Only Content → 
 | `remind_days` | int | `7` | How many days after the email its reminder goes, 3 to 30 |
 | `per_day` | int | `50` | The most review emails in any 24 hours, 1 to 500 |
 
-### `roster` 0.1.10 (experimental)
+### `roster` 0.1.11 (experimental)
 
 A page per member of a collective, band or team: photo, what they do, bio, links and their work.
 
@@ -608,7 +608,7 @@ Set in the site's admin on SEO, not on the host (Admin → Settings can't save t
 | `make_pictures` | bool | `false` | Make a share picture for every page that has none; changed on SEO alone |
 | `colours` | json | a list (see the module's MODULE.md) | The colours those pictures are drawn in, read from the site's theme when the switch is turned on |
 
-### `shop` 0.1.20 (experimental)
+### `shop` 0.1.21 (experimental)
 
 Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.
 
@@ -620,13 +620,13 @@ Uses a site like a visitor, its forms and checkout too, and tells its owner when
 
 No host variables of its own.
 
-### `snag-list` 0.1.0 (experimental)
+### `snag-list` 0.1.1 (experimental)
 
 Staff press what's wrong on the live page and say why; the spot and the screen are kept as a list to work through.
 
 No host variables of its own.
 
-### `social` 0.1.3 (experimental)
+### `social` 0.1.4 (experimental)
 
 Shares a published post, release or product to the site's social channels through Buffer, from its own admin page.
 
@@ -644,6 +644,12 @@ Set in the site's admin (Admin → Settings), not on the host:
 ### `swap-picker` 0.1.4 (experimental)
 
 A section where a visitor picks a base or a swap; its picture, color, words and allergen line change with it.
+
+No host variables of its own.
+
+### `test-copy` 0.1.0 (experimental)
+
+Makes a private copy of the live site to try an update on: its content is real, its people are made up, and its mail and payments are off.
 
 No host variables of its own.
 

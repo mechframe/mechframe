@@ -1,5 +1,10 @@
 # Changelog: shop
 
+## 0.1.21
+
+- Added: what becomes of its people in a test copy of the site (`privacy.py`'s `MADE_UP`, hook 21, decision 0168): buyers' names, emails and addresses are made up, tracking numbers go, and each key that opens an order is another; what was bought, prices and stock stay.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.39` or later, so upgrade the kernel first.
+
 ## 0.1.20
 
 - Added: the checkout can be tried with nothing kept (`rehearsals.py`, hook 18, decision 0165), so `site-watch` on another site can say when it stops working. One thing that's for sale is taken through it: the checkout is started at Stripe and ended there at once, so nobody can pay it, and no stock is held, no order kept and no order number used up. A shop that isn't open, or has nothing in stock, says there's nothing to try.

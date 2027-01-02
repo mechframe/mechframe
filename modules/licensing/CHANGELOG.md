@@ -1,5 +1,10 @@
 # Changelog: licensing
 
+## 0.1.9
+
+- Added: what becomes of its people in a test copy of the site (`privacy.py`'s `MADE_UP`, hook 21, decision 0168): buyers' and askers' names, addresses and words are made up. Each license gets another number, its agreement's text is made up and its PDF doesn't come along, since a license's number says whose it is on the live site. Beats, prices, agreements and who shares a beat stay.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.39` or later, so upgrade the kernel first.
+
 ## 0.1.8
 
 - Fixed: a license whose chargeback was lost says so. It went on saying "On hold", and told its buyer that their bank was still looking into the payment. The buyer reads that their bank gave them the payment back, and staff **Chargeback lost**, with how to sell an exclusive's beat again (decision 0164). What was closed stays closed.

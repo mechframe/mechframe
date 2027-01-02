@@ -10,7 +10,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from contact import service
 from contact.models import Message
-from kernel import privacy
+from kernel import made_up, privacy
+
+#: What a test copy makes of each column (hook 21).
+MADE_UP: made_up.MadeUp = {
+    "contact_message": {
+        "name": made_up.name_by("user_id", "email_normal"),
+        "email": made_up.EMAIL,
+        "email_normal": made_up.EMAIL,
+        "message": made_up.WORDS,
+        **made_up.kept("topic", "topic_label", "status", "held_reason"),
+    },
+}
 
 
 def _theirs(subject: privacy.Subject) -> sa.ColumnElement[bool]:

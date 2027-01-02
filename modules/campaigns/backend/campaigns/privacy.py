@@ -12,7 +12,31 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from campaigns import service
 from campaigns.models import SetAside, Subscriber
-from kernel import privacy
+from kernel import made_up, privacy
+
+#: What a test copy makes of each column (hook 21). The link that unsubscribes somebody
+#: works on the live site, so it doesn't come along: a blank one can't be opened, and
+#: `service` makes another when it's asked for.
+MADE_UP: made_up.MadeUp = {
+    "campaigns_subscriber": {
+        "email": made_up.EMAIL,
+        "email_normal": made_up.EMAIL,
+        "name": made_up.name_by("user_id", "email_normal"),
+        "token_hash": made_up.CODE,
+        "token_sealed": made_up.BLANK,
+        **made_up.kept("source", "status"),
+    },
+    # `detail` is a mail server's own words, which can quote the address.
+    "campaigns_set_aside": {
+        "email_normal": made_up.EMAIL,
+        "detail": made_up.BLANK,
+        **made_up.kept("why"),
+    },
+    "campaigns_email": made_up.kept("kind", "subject", "preview", "body", "status"),
+    "campaigns_delivery": {"email_normal": made_up.EMAIL},
+    "campaigns_hold": {},
+    "campaigns_webhook_seen": made_up.EMPTIED,
+}
 
 
 def _theirs(subject: privacy.Subject) -> sa.ColumnElement[bool]:

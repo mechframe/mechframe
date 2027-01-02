@@ -28,7 +28,7 @@ from typing import Any, cast
 from sqlalchemy import and_, delete, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Problem, attention, clock, crypto, server_copy, setup
+from kernel import Problem, attention, clock, copies, crypto, server_copy, setup
 from kernel import settings as module_settings
 from social import buffer
 from social.models import NOT_POSTED, WAITING, Channel, Share
@@ -57,6 +57,7 @@ UNREADABLE_SAVED = (
     "The saved Buffer token can't be read, which happens when the server's ENCRYPTION_KEYS change. "
     "An admin can save it again in Settings, under Social."
 )
+TEST_COPY = "This is a test copy of the site, so nothing is posted from it."
 NOT_LISTED = "Buffer's channels aren't listed yet. Check the channels, then share."
 
 #: How a share's state reads in a sentence.
@@ -140,6 +141,12 @@ def buffer_failed(error: buffer.BufferError) -> Problem:
     if isinstance(error, buffer.Refused):
         return Problem("social.buffer_refused", 422, str(error))
     return Problem("social.buffer_failed", 502, str(error))
+
+
+def _must_be_live() -> None:
+    """Nothing is posted, or taken back, from a test copy of the site (decision 0168)."""
+    if copies.quiet():
+        raise Problem("social.test_copy", 409, TEST_COPY)
 
 
 # --- the channels ---------------------------------------------------------------------------
@@ -415,6 +422,7 @@ async def send(db: AsyncSession, body: ShareSend, *, user: Any) -> dict[str, Any
     """Shares the thing to the chosen channels, each refusal before anything
     leaves (§2). Commits the shares as `sending` before Buffer is asked, then
     each as it's answered."""
+    _must_be_live()
     thing = content_id(body.id)
     admin_path = _admin_path(body.admin_path)
     token = await token_in_use(db)
@@ -558,6 +566,7 @@ async def refresh(db: AsyncSession, content_type: str, thing: uuid.UUID) -> dict
 
 async def take_back(db: AsyncSession, share_id: uuid.UUID) -> dict[str, Any]:
     """Takes a post still waiting in Buffer, queued or a draft, back out of it."""
+    _must_be_live()
     row = await db.get(Share, share_id, populate_existing=True)
     if row is None:
         raise Problem("social.share_not_found", 404, "That share isn't recorded.")

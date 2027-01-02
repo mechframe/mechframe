@@ -1,5 +1,10 @@
 # Changelog: dishes
 
+## 0.1.4
+
+- Added: what becomes of its people in a test copy of the site (`privacy.py`'s `MADE_UP`, hook 21, decision 0168): dishes are the site's own words, and stay.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.39` or later, so upgrade the kernel first.
+
 ## 0.1.3
 
 - Fixed: on a phone, a dish can be dragged by its dots. A finger could only press Move up and Move down.

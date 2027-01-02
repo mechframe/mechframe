@@ -115,6 +115,13 @@ function State({ status }: { status: Status }) {
 /** The steps before the first copy, the variables still missing by name. */
 function SetUp({ status }: { status: Status }) {
   const { tone, label } = STATES.not_set_up;
+  if (status.test_copy) {
+    return (
+      <Card title="No backups on a test copy" actions={<Pill tone={tone}>Off here</Pill>}>
+        <p className="mf-backups-words">This is a test copy of the site, so it makes no backups. The live site goes on making its own.</p>
+      </Card>
+    );
+  }
   return (
     <Card
       title="Set up backups"

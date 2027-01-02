@@ -179,6 +179,8 @@ export interface components {
             missing: string[];
             /** Problems */
             problems: string[];
+            /** Test Copy */
+            test_copy: boolean;
             /** Same Address */
             same_address: boolean;
         };

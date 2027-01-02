@@ -6,8 +6,15 @@ from __future__ import annotations
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import privacy
+from kernel import made_up, privacy
 from snag_list.models import Snag
+
+#: What a test copy makes of each column (hook 21): a snag is staff's, about the site.
+MADE_UP: made_up.MadeUp = {
+    "snag_list_snag": made_up.kept(
+        "state", "words", "path", "query", "title", "selector", "thing", "says", "theme", "device"
+    ),
+}
 
 
 async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privacy.Exported:

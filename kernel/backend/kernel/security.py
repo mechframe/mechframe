@@ -47,6 +47,7 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import RedirectResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from kernel import copies
 from kernel.errors import Problem
 
 log = logging.getLogger(__name__)
@@ -166,7 +167,7 @@ class SecurityHeaders:
         extra = [*_ALWAYS, ("Content-Security-Policy", self.policy.render(self.modules_on()))]
         if self.hsts_max_age > 0 and (self.https_site or scope.get("scheme") == "https"):
             extra.append(("Strict-Transport-Security", f"max-age={self.hsts_max_age}"))
-        if self.noindex:
+        if self.noindex or copies.known() is not None:  # a test copy's never in search
             extra.append(("X-Robots-Tag", "noindex"))
         return extra
 

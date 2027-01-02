@@ -57,6 +57,7 @@ function status(overrides: Partial<Status> = {}): Status {
     next_at: "2029-12-30T08:15:00+00:00",
     missing: [],
     problems: [],
+    test_copy: false,
     same_address: false,
     ...overrides,
   };
@@ -179,6 +180,17 @@ describe("the state on top", () => {
     await waitFor(() => {
       expect(screen.queryByRole("heading", { name: "The copies" })).not.toBeInTheDocument();
     });
+  });
+
+  it("says a test copy of the site makes none, in place of the steps", async () => {
+    open({
+      [STATUS]: ok(status({ state: "not_set_up", last_copy: null, last_test: null, missing: ["BACKUPS_BUCKET"], test_copy: true })),
+      [LIST]: list(),
+    });
+    const said = await card("No backups on a test copy");
+    expect(within(said).getByText(/The live site goes on making its own/)).toBeInTheDocument();
+    expect(screen.queryByText("BACKUPS_BUCKET")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Back up now" })).not.toBeInTheDocument();
   });
 
   it("warns when the copies share the files' storage account", async () => {

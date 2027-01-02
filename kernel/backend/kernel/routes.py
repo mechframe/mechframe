@@ -36,6 +36,7 @@ from kernel import (
     attention,
     audit,
     consent,
+    copies,
     entitlements,
     moderation,
     notifications,
@@ -113,9 +114,16 @@ class SiteConsent(Answer):
     categories: list[Literal["analytics", "marketing", "media"]]
 
 
+class SiteTestCopy(Answer):
+    """What a test copy is a copy of (`kernel.copies`): the live site's host, and when."""
+
+    of: str
+    made_at: When
+
+
 class Site(Answer):
-    """The site's identity as the web app reads it (`useSite`), and what it
-    asks consent for (`useConsent`)."""
+    """The site's identity as the web app reads it (`useSite`), what it asks
+    consent for (`useConsent`), and the live site it's a test copy of, if it is one."""
 
     name: str
     description: str
@@ -124,6 +132,7 @@ class Site(Answer):
     card_image: str
     same_as: list[str]
     consent: SiteConsent
+    test_copy: SiteTestCopy | None
 
 
 class AuditRole(Answer):
@@ -440,6 +449,7 @@ async def site(request: Request, db: AsyncSession = Depends(get_db)) -> dict[str
     server."""
     found = await server_copy.identity(db)
     on = await request.app.state.modules.on(db)
+    mark = copies.known()
     return {
         "name": found.name,
         "description": found.description,
@@ -451,6 +461,7 @@ async def site(request: Request, db: AsyncSession = Depends(get_db)) -> dict[str
             "mode": request.app.state.config.consent_mode,
             "categories": consent.categories(on),
         },
+        "test_copy": None if mark is None else {"of": mark.of, "made_at": mark.made_at.isoformat()},
     }
 
 

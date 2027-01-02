@@ -7,9 +7,14 @@ from __future__ import annotations
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import lifecycle, privacy, search
+from kernel import lifecycle, made_up, privacy, search
 from portfolio import service
 from portfolio.models import Piece
+
+#: What a test copy makes of each column (hook 21): a piece is the site's own words.
+MADE_UP: made_up.MadeUp = {
+    "portfolio_piece": made_up.kept("title", "slug", "about", "video_url", "video_id", "status"),
+}
 
 
 async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privacy.Exported:

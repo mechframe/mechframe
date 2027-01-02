@@ -9,7 +9,17 @@ from __future__ import annotations
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargebacks import service
-from kernel import privacy
+from kernel import made_up, privacy
+
+#: What a test copy makes of each column (hook 21): the words to a bank name their buyer.
+MADE_UP: made_up.MadeUp = {
+    "chargebacks_case": {
+        "words": made_up.WORDS,
+        "email": made_up.EMAIL,
+        **made_up.kept("sold", "told_state"),
+    },
+    "chargebacks_state": made_up.kept("unheard"),
+}
 
 
 async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privacy.Exported:

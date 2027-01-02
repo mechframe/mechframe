@@ -105,6 +105,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from kernel import copies
 from kernel.settings import settings
 
 if TYPE_CHECKING:  # kernel.modules names Pages for InstalledModule
@@ -1134,9 +1135,9 @@ def install(
 
 
 def hidden() -> bool:
-    """Whether every answer of this site asks not to be indexed (ROBOTS_NOINDEX),
-    as a site not open yet does (decision 0149)."""
-    return _site.hidden
+    """Whether every answer of this site asks not to be indexed: ROBOTS_NOINDEX, as
+    a site not open yet has (decision 0149), and a test copy always (decision 0168)."""
+    return _site.hidden or copies.known() is not None
 
 
 def named() -> Identity:

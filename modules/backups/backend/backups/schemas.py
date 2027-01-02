@@ -75,6 +75,8 @@ class Status(Answer):
     #: The variables still to set, by name, and what's wrong with the ones that are.
     missing: list[str]
     problems: list[str]
+    #: A test copy of a live site (decision 0168), which makes no backups.
+    test_copy: bool
     #: The copies sit at the storage address the site's own files are at.
     same_address: bool
 

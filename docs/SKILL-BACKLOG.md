@@ -49,6 +49,8 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 
 **Hook 20, an error in a visitor's browser (decision 0166):** `module-contract-lint`'s hooks section and `mechframe-module-extractor`'s step have it. Their account copies need the same edits at the next batch, with `mechframe-hook-designer`'s batch table (hook 20's row).
 
+**Hook 21, people in a test copy (decision 0168):** `module-contract-lint`'s hooks section and `mechframe-module-extractor`'s step have it. Their account copies need the same edits at the next batch, with `mechframe-hook-designer`'s batch table (hook 21's row).
+
 ## Waiting to be built
 
 | Skill | What it would do | Raised | Blocks anything? |
@@ -97,6 +99,8 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 | `quiet-alarm-rules` | Goes through any alert, monitor or notification and says which would cry wolf: no second look, no check of its own connection first, one email for each of fifty things, no word when it's over, a limit that's always crossed; then writes the better rule and the test for it | 2027-01-01 | No. Done by hand for `site-watch` |
 | `browser-errors-at-home` | Gives any web app its own list of the errors visitors' browsers hit, with no outside service: what to catch, what to leave out (extensions, old tabs, dropped connections, crawlers), hidden source maps read on the server alone, one row an error by its line's words rather than its number, and a test that breaks the built app on purpose | 2027-01-01 | No. Done by hand for hook 20 (decision 0166) |
 | `nothing-that-says-who` | Goes through any log, error report or analytics event for what could lead to a person: an address with an id in it, words in quotes, a token, a browser's full name, a time beside a place; then gives the shape to keep instead and a test that sends each one and looks for it in the database | 2027-01-01 | No. Done by hand for `error-desk` |
+| `safe-copy-of-production` | Makes a copy of any app's live database that's safe to hand to a developer: each column given a stand-in by name, one that nobody named stops it, people made up beside the live database before anything leaves, the same person the same stand-in everywhere, and a mark in the data that turns mail, charges and posts off | 2027-01-02 | No. Done by hand for hook 21 (decision 0168) |
+| `what-leaves-this-app` | Lists everything an app does to the outside (mail, charges, posts, webhooks, files, mailboxes it empties), where each is in the code, and whether a staging copy started with the live variables would do it too; then adds one switch and a test for each | 2027-01-02 | No. Done by hand for `test-copy` |
 | `print-sheet-that-lines-up` | Any run of small printed things, cards, tags, tickets or labels, as a PDF for a sheet people can buy (its real measurements, crosses to cut by, a page printed first and laid over the sheet), each with its own number and QR code, and one QR code read back from a picture of the page before hundreds are printed | 2026-12-31 | No. Done by hand for `download-codes` |
 
 ## Dropped

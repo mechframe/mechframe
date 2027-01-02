@@ -7,8 +7,13 @@ from __future__ import annotations
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import privacy
+from kernel import made_up, privacy
 from reactions.models import Reaction
+
+#: What a test copy makes of each column (hook 21): who pressed is an account, made up there.
+MADE_UP: made_up.MadeUp = {
+    "reactions_reaction": made_up.kept("target_type", "key"),
+}
 
 
 async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privacy.Exported:

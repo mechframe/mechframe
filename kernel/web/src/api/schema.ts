@@ -4039,8 +4039,8 @@ export interface components {
         };
         /**
          * Site
-         * @description The site's identity as the web app reads it (`useSite`), and what it
-         *     asks consent for (`useConsent`).
+         * @description The site's identity as the web app reads it (`useSite`), what it asks
+         *     consent for (`useConsent`), and the live site it's a test copy of, if it is one.
          */
         Site: {
             /** Name */
@@ -4059,6 +4059,7 @@ export interface components {
             /** Same As */
             same_as: string[];
             consent: components["schemas"]["SiteConsent"];
+            test_copy: components["schemas"]["SiteTestCopy"] | null;
         };
         /**
          * SiteConsent
@@ -4074,6 +4075,19 @@ export interface components {
             mode: "ask" | "off";
             /** Categories */
             categories: ("analytics" | "marketing" | "media")[];
+        };
+        /**
+         * SiteTestCopy
+         * @description What a test copy is a copy of (`kernel.copies`): the live site's host, and when.
+         */
+        SiteTestCopy: {
+            /** Of */
+            of: string;
+            /**
+             * Made At
+             * Format: date-time
+             */
+            made_at: string;
         };
         /** StepUp */
         StepUp: {

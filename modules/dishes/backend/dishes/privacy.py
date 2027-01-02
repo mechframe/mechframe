@@ -9,7 +9,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dishes import service
 from dishes.models import Dish
-from kernel import privacy
+from kernel import made_up, privacy
+
+#: What a test copy makes of each column (hook 21): a dish is the site's own words.
+MADE_UP: made_up.MadeUp = {
+    "dishes_dish": made_up.kept(
+        "name", "slug", "tagline", "summary", "allergens", "render", "color", "home", "status"
+    ),
+    "dishes_part": made_up.kept("name", "job", "render"),
+    "dishes_version": made_up.kept("name", "change"),
+}
 
 
 async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privacy.Exported:

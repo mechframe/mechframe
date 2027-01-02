@@ -1,7 +1,7 @@
 {
   "id": "download-codes",
   "name": "Download codes",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "status": "experimental",
   "category": "commerce",
   "summary": "A code printed on a CD, a tag or a card: whoever has it gets the files, with no account.",
@@ -16,7 +16,7 @@
     "You want a code that takes money off an order: that's a discount, not a download"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.33",
+    "kernel": "^0.1.0-dev.39",
     "modules": {
       "downloads": "^0.1.16"
     }
