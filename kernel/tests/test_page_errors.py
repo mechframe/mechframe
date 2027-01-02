@@ -368,9 +368,20 @@ async def test_one_in_another_shape_is_refused(
 async def test_a_source_map_is_never_served(site: Callable[..., Client]) -> None:
     async with site() as client:
         assert (await client.get(f"/assets/{NAME}")).status_code == 200
-        for name in (f"{NAME}.map", f"{NAME}.MAP", f"{NAME}%2Emap"):
-            answer = await client.get(f"/assets/{name}")
-            assert answer.status_code == 404
+        ways = (
+            ".map",
+            ".MAP",
+            "%2Emap",
+            ".map/",
+            ".map//",
+            ".map%2F",
+            ".map/.",
+            ".map/%2E",
+            ".map/x/%2E%2E",
+        )
+        for way in ways:
+            answer = await client.get(f"/assets/{NAME}{way}", follow_redirects=True)
+            assert (way, answer.status_code) == (way, 404)
             assert "useCart" not in answer.text
 
 

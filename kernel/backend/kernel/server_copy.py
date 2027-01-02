@@ -1537,8 +1537,9 @@ def leaves(path: str) -> bool:
 def app_file(root: Path, full_path: str) -> Path | None:
     """The file `full_path` names inside the built app, or None: never
     anything outside it, a folder, the shell itself, or a source map, which
-    holds the site's own code (decision 0166)."""
-    if not full_path or full_path.casefold().endswith(".map"):
+    holds the site's own code (decision 0166): looked for in the file that was
+    found, since an address may name one in more ways than its own."""
+    if not full_path:
         return None
     try:
         base = root.resolve()
@@ -1546,6 +1547,7 @@ def app_file(root: Path, full_path: str) -> Path | None:
         if (
             found.is_relative_to(base)
             and found.is_file()
+            and found.suffix.casefold() != ".map"
             and str(found).casefold() != str(base / "index.html").casefold()
         ):
             return found
