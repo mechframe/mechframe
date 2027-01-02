@@ -952,6 +952,7 @@ async def test_the_site_route_answers_the_identity_to_anyone(
             "card_image": "https://cdn.test/card.png",
             "same_as": ["https://social.test/us"],
             "consent": {"mode": "ask", "categories": []},
+            "test_copy": None,
         }
     finally:
         form = await settings.form(db, server_copy.SECTION)

@@ -62,7 +62,7 @@ def host(config: KernelConfig) -> str:
 
 async def _is_live(database: Database) -> None:
     copies.use_sessions(database.sessions)
-    await copies.refresh()
+    await copies.refresh(database.sessions)
     if (mark := copies.known()) is not None:
         raise Refused(
             f"This is a test copy itself, of {mark.of}. Run this where the live site runs."

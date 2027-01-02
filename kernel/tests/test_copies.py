@@ -70,21 +70,20 @@ async def test_a_copy_knows_it_is_one_for_good(
 ) -> None:
     now = [100.0]
     monkeypatch.setattr(copies.time, "monotonic", lambda: now[0])
-    copies.use_sessions(database.sessions)
-    await copies.refresh()
+    await copies.refresh(database.sessions)
     assert copies.known() is None
     assert not copies.quiet()
     async with marked(database, LIVES):
-        await copies.refresh()
+        await copies.refresh(database.sessions)
         assert copies.known() is None  # asked a moment ago
         now[0] += copies.AGAIN
-        await copies.refresh()
+        await copies.refresh(database.sessions)
         assert copies.known() == copies.Mark(
             "studio.test", MADE, frozenset({copies.bucket(ENDPOINT, LIVES)})
         )
         assert copies.quiet()
     now[0] += copies.AGAIN
-    await copies.refresh()
+    await copies.refresh(database.sessions)
     assert copies.quiet()  # a copy stays one until its process ends
 
 
@@ -102,8 +101,7 @@ async def test_one_row_is_all_it_holds(database: Database) -> None:
 async def test_a_database_without_the_table_is_no_copy(empty_database_url: str) -> None:
     old = Database(empty_database_url, pool_size=1, max_overflow=0)
     try:
-        copies.use_sessions(old.sessions)
-        await copies.refresh()
+        await copies.refresh(old.sessions)
         assert copies.known() is None
         assert not copies.quiet()
     finally:
@@ -125,8 +123,7 @@ async def test_while_nobody_can_say_nothing_leaves(
         async with database.sessions() as db:
             yield db
 
-    copies.use_sessions(sessions)
-    await copies.refresh()
+    await copies.refresh(sessions)
     assert copies.known() is None
     assert copies.quiet()
     capture = CapturingMailer()
@@ -136,16 +133,33 @@ async def test_while_nobody_can_say_nothing_leaves(
     assert not capture.to("rosa@mail.test")
 
     down[0] = False
-    await copies.refresh()
+    await copies.refresh(sessions)
     assert copies.quiet()  # it's left alone for a moment
     now[0] += copies.AFTER_A_MISS
-    await copies.refresh()
+    await copies.refresh(sessions)
     assert not copies.quiet()
 
     # Once it has said no, a database that's down for a minute changes nothing.
     down[0] = True
     now[0] += copies.AGAIN
-    await copies.refresh()
+    await copies.refresh(sessions)
+    assert not copies.quiet()
+
+
+@pytest.mark.db
+async def test_each_asks_its_own_database_and_never_the_last_ones(database: Database) -> None:
+    """A worker that starts where an app has closed opens nothing on that app's pool."""
+    closed: list[str] = []
+
+    @asynccontextmanager
+    async def gone() -> AsyncIterator[AsyncSession]:
+        closed.append("asked")
+        raise OperationalError("SELECT", {}, Exception("closed"))
+        yield
+
+    copies.use_sessions(gone)
+    await copies.refresh(database.sessions)
+    assert closed == []
     assert not copies.quiet()
 
 

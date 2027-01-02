@@ -235,7 +235,7 @@ class Worker:
         except Exception as error:  # it can't be read, so nobody can run it again
             await self._finish(claimed, "dead", wipe=True, last_error=type(error).__name__)
             return
-        await copies.refresh()
+        await copies.refresh(self.database.sessions)
         context = Context(claimed.id, claimed.name, claimed.tries, self.database, self.mailer)
         self._running[claimed.id] = claimed.tries
         #: How it ended, once that's written as this worker's own.

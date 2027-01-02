@@ -103,15 +103,21 @@ async def _read(sessions: Sessions) -> Mark | None:
         return None if row is None else Mark(row.of, row.made_at, frozenset(row.buckets))
 
 
-async def refresh() -> None:
-    """Brings `known` and `quiet` up to date. Never raises: a database that doesn't
-    answer leaves them as they were, and `quiet` while it never has."""
+async def refresh(sessions: Sessions) -> None:
+    """Brings `known` and `quiet` up to date from the caller's own database: another one
+    than before starts afresh, so a worker never asks an app's that has closed. Never
+    raises: a database that doesn't answer leaves them as they were, and `quiet` while
+    it never has."""
+    if _state.mark is not None:
+        return
+    if _state.sessions is not sessions:
+        use_sessions(sessions)
     state = _state
-    if state.sessions is None or state.mark is not None or time.monotonic() < state.due:
+    if time.monotonic() < state.due:
         return
     state.due = time.monotonic() + AGAIN  # one asks, and the others keep what's known
     try:
-        state.mark = await _read(state.sessions)
+        state.mark = await _read(sessions)
     except (SQLAlchemyError, OSError) as error:
         state.due = time.monotonic() + AFTER_A_MISS
         state.unsure = not state.asked

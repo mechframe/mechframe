@@ -576,7 +576,7 @@ def create_app(
                 "MODULES allows as on until the database answers.",
                 type(error).__name__,
             )
-        await copies.refresh()
+        await copies.refresh(db.sessions)
         stop = asyncio.Event()
         running = asyncio.create_task(worker.run(stop)) if config.jobs_in_web else None
         try:
@@ -679,7 +679,7 @@ def create_app(
 
     async def up_to_date() -> None:
         await registry.current(db.sessions)
-        await copies.refresh()
+        await copies.refresh(db.sessions)
 
     app.add_middleware(
         SecurityHeaders,
