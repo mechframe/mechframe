@@ -911,7 +911,7 @@
       "version": "0.1.0",
       "status": "experimental",
       "category": "admin",
-      "summary": "Makes a private copy of the live site to try an update on: its content is real, its people are made up, and its mail and payments are off.",
+      "summary": "A private copy of the live site to try an update on: real content, made-up people, mail and payments off.",
       "use_when": [
         "An update, a new module or a redesign should be tried on the site's own content before visitors get it",
         "Something only goes wrong with the real site's data, and nobody should go looking in the live one",

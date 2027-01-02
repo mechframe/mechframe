@@ -797,20 +797,6 @@
       "version": "0.1.2",
       "touches": [],
       "says": "In a test copy of the site, the people behind its chargebacks are made up. Nothing changes here."
-    },
-    {
-      "id": "2027-01-02-downloads-test-copy",
-      "module": "downloads",
-      "version": "0.1.18",
-      "touches": [],
-      "says": "In a test copy of the site, the people behind its downloads are made up. Nothing changes here."
-    },
-    {
-      "id": "2027-01-02-download-codes-test-copy",
-      "module": "download-codes",
-      "version": "0.1.1",
-      "touches": [],
-      "says": "In a test copy of the site, the people behind its codes are made up. Nothing changes here."
     }
   ]
 }
