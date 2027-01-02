@@ -1004,7 +1004,7 @@
    "step": "error-desk",
    "status": "done",
    "status_label": "Done",
-   "prs": "",
+   "prs": "#386",
    "decisions": "0166",
    "note": "Rated by the owner, 2026-12-30, and picked to be built next, 2027-01-01 (dev plans/contracts/error-desk.md): what breaks in a visitor's browser, one row an error however often, with its page, its browser and its line of code, and nothing that says who. With it, hook 20, and a new site's build makes source maps that are never served. On no site yet"
   },
