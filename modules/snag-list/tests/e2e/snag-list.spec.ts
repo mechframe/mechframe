@@ -1,9 +1,10 @@
 // The snag list in a browser (`dev plans/contracts/snag-list.md` §6): an editor points at a
 // link, a playing video from another site and a heading, by mouse, keys and a finger, and none
 // of them hears it; each is found again after a reload, opened from the admin and seen to be
-// good; a visitor and a member get none of it. Then the tool and the admin page at their worst, the answers
-// given by the test, as a computer and a phone draw them: nothing serious for axe, nothing
-// wider than the screen, in both themes.
+// good; a visitor and a member get none of it. Then, the answers given by the test, as a computer
+// and a phone draw them: the words that are to be read whole, the theme named where a site has
+// two, and the tool and the admin page at their worst: nothing serious for axe, nothing wider
+// than the screen, in both themes.
 import { randomBytes } from "node:crypto";
 
 import { expect, test, type Page } from "@playwright/test";
@@ -242,6 +243,68 @@ async function fits(page: Page): Promise<void> {
     document.adoptedStyleSheets = [];
   });
 }
+
+/** The theme's words in the list's rows, read on the site at `address`. */
+async function themesNamed(page: Page, address: string): Promise<number> {
+  const editor = await makeUser(page.request, "snag-editor", { roles: ["member", "editor"], totp: true });
+  await signInTo(page, editor, address);
+  await expect(page.getByRole("main").getByText("390 by 844, Safari on iPhone").first()).toBeVisible();
+  return page.getByRole("main").getByText("Machined light").count();
+}
+
+test("what's to be read is read whole: the bar's words, and a page's address", async ({ page, request }) => {
+  const editor = await makeUser(request, "snag-editor", { roles: ["member", "editor"], totp: true });
+  await page.route(/\/api\/snag-list\/admin\/here\?/, (route) => route.fulfill({ json: { items: [] } }));
+  await signInTo(page, editor, "/contact");
+  await flag(page).click();
+  await tool(page).getByRole("button", { name: "Point at it" }).click();
+  const hint = tool(page).getByText("Links and buttons do nothing while you point.");
+  for (const width of [1440, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(hint).toBeVisible();
+    expect(await hint.evaluate((words) => words.scrollWidth - words.clientWidth), `cut off at ${String(width)}`).toBe(0);
+  }
+
+  // The words beside them long, as they squeeze the addresses most.
+  const words = "The prices sit too close to the pictures, and on the last row they run into the line under it.";
+  const long = { words, says: "Spring tour T-shirt in black, size medium, from the 2026 collection", device: "Chrome on Windows" };
+  let items: SnagView[] = [];
+  await page.route(/\/api\/snag-list\/admin\/snags(\?.*)?$/, (route) => route.fulfill({ json: { items, next_cursor: null, counts: COUNTS } }));
+  // Too long for one line on a phone, an address goes on at its next part.
+  for (const [path, piece] of [
+    ["/marketplace", "/marketplace"],
+    ["/collective/margaret-example", "margaret"],
+  ] as const) {
+    items = [snag(1, { ...long, path, title: "" }), snag(2, { ...long, path: "/", title: "" })];
+    await page.goto("/admin/snags");
+    const cell = page.getByRole("cell", { name: path });
+    await expect(cell).toBeVisible();
+    for (const width of [1440, 1024, 768, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const lines = await cell.evaluate((each, looked) => {
+        const walk = document.createTreeWalker(each, NodeFilter.SHOW_TEXT, (node) => (node.nodeValue?.includes(looked) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP));
+        const node = walk.nextNode() as Text;
+        const drawn = document.createRange();
+        drawn.setStart(node, node.data.indexOf(looked));
+        drawn.setEnd(node, node.data.indexOf(looked) + looked.length);
+        return drawn.getClientRects().length; // one for each line it's on
+      }, piece);
+      expect(lines, `${piece} at ${String(width)}`).toBe(1);
+    }
+  }
+});
+
+test("a row names its theme on a site that offers two, and not on a site with one", async ({ page, browser, baseURL }) => {
+  const site = new URL(baseURL ?? "");
+  site.port = String(Number(site.port) + 1); // the one that offers light and dark (playwright.config.ts)
+  const two = await (await browser.newContext({ baseURL: site.origin })).newPage();
+  for (const each of [page, two]) {
+    await each.route(/\/api\/snag-list\/admin\/snags(\?.*)?$/, (route) => route.fulfill({ json: { items: [snag(1), snag(2)], next_cursor: null, counts: COUNTS } }));
+  }
+  expect(await themesNamed(page, "/admin/snags")).toBe(0);
+  expect(await themesNamed(two, "/admin/snags")).toBe(2);
+  await two.context().close();
+});
 
 for (const [name, canvas] of Object.entries(THEMES)) {
   test(`the tool and the admin page at their worst (${name})`, async ({ page, request }) => {

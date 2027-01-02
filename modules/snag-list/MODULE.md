@@ -13,6 +13,7 @@ Staff press what's wrong on the live page and say why. The page, the spot and th
 
 **The page,** `/admin/snags`, "Snag list": **To fix**, **To check** and **Done**, newest first.
 
+- Each says its page, the screen it was seen on, and who said it when. On a site that offers light and dark it names the theme too.
 - **See it there** opens the page with that one shown. **Open it that wide** opens it in a window as wide as it was seen in, when that was narrower than this one.
 - **Change it:** its words, or take it off the list for good.
 - **Copy as text:** everything to fix, page by page, with the page's address, a CSS selector, the thing's own words and the screen. Paste it to whoever fixes the site.

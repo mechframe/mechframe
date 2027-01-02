@@ -1,10 +1,10 @@
 // The Snag list, /admin/snags (`dev plans/contracts/snag-list.md` §2): what's to fix, what's
 // fixed and to be looked at, and what's done, each with its page, its spot and its screen.
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
-import { AdminPage, ApiProblem, Attention, Button, Card, Chip, LoadError, Table, TimeAgo, failureWords, useToast, type Column } from "@/kernel";
+import { AdminPage, ApiProblem, Attention, Button, Card, Chip, LoadError, Table, TimeAgo, failureWords, useColorScheme, useToast, type Column } from "@/kernel";
 
 import { LIST, STATE_WORDS, api, change, count, narrower, readAgain, screenWords, seenAt, themeWords, thingWords, type SnagView, type State } from "../api";
 import { ChangeDialog } from "../components/ChangeDialog";
@@ -36,6 +36,22 @@ function openAsWide(one: SnagView): void {
   window.open(seenAt(one), "_blank", `popup,noopener,width=${String(one.width)},height=${String(Math.min(one.height, window.screen.availHeight || one.height))}`);
 }
 
+/** An address too long for its column goes on at its next part, not in the middle of a word. */
+function Address({ path }: { path: string }) {
+  const [first = "", ...parts] = path.split("/").slice(1);
+  return (
+    <span>
+      {`/${first}`}
+      {parts.map((part, at) => (
+        <Fragment key={at}>
+          /<wbr />
+          {part}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
 export default function AdminSnags() {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -45,6 +61,8 @@ export default function AdminSnags() {
   /** The pressed one, where the focus goes once a row has gone. */
   const chip = useRef<HTMLButtonElement>(null);
   const hidden = useFlagHidden();
+  /** One theme is every row's, and says nothing. */
+  const twoThemes = useColorScheme() !== null;
   const { state, label, none } = STATES.find((each) => each.state === params.get("show")) ?? TO_FIX;
   const list = useInfiniteQuery({
     queryKey: ["get", LIST, { params: { query: { state } } }, "pages"],
@@ -93,8 +111,8 @@ export default function AdminSnags() {
       key: "page",
       header: "Page",
       cell: (one) => (
-        <span className="mf-snag-cell">
-          <span>{one.path}</span>
+        <span className="mf-snag-cell mf-snag-where">
+          <Address path={one.path} />
           {one.title ? <span className="mf-snag-quiet">{one.title}</span> : null}
         </span>
       ),
@@ -105,7 +123,7 @@ export default function AdminSnags() {
       cell: (one) => (
         <span className="mf-snag-cell">
           <span>{screenWords(one)}</span>
-          {one.theme ? <span className="mf-snag-quiet">{themeWords(one.theme)}</span> : null}
+          {one.theme && twoThemes ? <span className="mf-snag-quiet">{themeWords(one.theme)}</span> : null}
         </span>
       ),
     },
