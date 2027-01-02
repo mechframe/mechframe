@@ -1,5 +1,13 @@
-"""What other modules may ask of backups: when the last copy and the last test
-that worked were, for a page that says how the site is doing."""
+"""What other modules may ask of backups:
+
+- `latest`: when the last copy and the last test that worked were, for a page
+  that says how the site is doing;
+- the database out and in by Postgres's own tools (`dump`, `restore`, `testing`),
+  for the `test-copy` module, which makes another kind of copy (decision 0168):
+  `begin_reading` and `facts` of one instant, `dump` of it, `load` into an empty
+  database, a `scratch` database on the same server, whether another is `ready`
+  to take it, `counts` of what's in one, and `empty` to take it all out again.
+"""
 
 from __future__ import annotations
 
@@ -9,7 +17,30 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backups.dump import DumpFailed, Facts, begin_reading, counts, dump, facts, load
 from backups.models import Copy
+from backups.restore import Refused, Site, empty, ready, this_site
+from backups.testing import Unable, connected, scratch
+
+__all__ = [
+    "DumpFailed",
+    "Facts",
+    "Latest",
+    "Refused",
+    "Site",
+    "Unable",
+    "begin_reading",
+    "connected",
+    "counts",
+    "dump",
+    "empty",
+    "facts",
+    "latest",
+    "load",
+    "ready",
+    "scratch",
+    "this_site",
+]
 
 
 @dataclass(frozen=True)

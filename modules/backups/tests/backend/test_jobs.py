@@ -17,7 +17,7 @@ from backups import testing as weekly
 from backups.models import CopiedFile, Copy, Erased, Health
 from sqlalchemy import delete, func, select, update
 
-from kernel import Database, clock, storage
+from kernel import Database, Problem, clock, copies, storage
 from kernel import jobs as kernel_jobs
 from kernel.config import reset_config
 from kernel.email import LogMailer
@@ -134,6 +134,23 @@ async def test_nothing_runs_while_the_second_store_isn_t_set_up(
         said = await service.status(db)
         assert (said["state"], said["missing"]) == ("not_set_up", [store.SEAL_KEY])
         assert await service.items(db) == []
+
+
+async def test_a_test_copy_of_the_site_leaves_the_second_store_alone(
+    site: Any, database: Database
+) -> None:
+    """Decision 0168: a copy started with every one of the live site's variables."""
+    with copies.pretend("studio.test", clock.now()):
+        await _night(database)
+        await jobs.copy_files.run(_context(database, service.FILES_JOB), {})
+        await jobs.erased.run(_context(database, service.ERASED_JOB), {})
+        async with database.sessions() as db:
+            said = await service.status(db)
+            with pytest.raises(Problem, match="isn't set up"):
+                await service.ask(db, uuid.uuid4(), None)
+    assert (said["state"], said["test_copy"], said["problems"]) == ("not_set_up", True, [])
+    assert names(site) == []
+    assert await _copies(database) == []
 
 
 async def test_a_copy_that_fails_is_tried_again_twice_and_staff_hear_once(

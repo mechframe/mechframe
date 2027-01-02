@@ -36,6 +36,7 @@ import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { RouteFocus } from "../ui/RouteFocus";
 import { ScrollMemory } from "../ui/ScrollMemory";
 import { onStay } from "../ui/unsaved";
+import { TestCopy } from "./TestCopy";
 import { useKernelSetup } from "./context";
 
 /**
@@ -56,7 +57,7 @@ function FreshLinks() {
   return null;
 }
 
-/** Every page: focus moved to its heading, scroll kept per page and landed on its place (`ScrollMemory`), the loaded menus kept current. */
+/** Every page: focus moved to its heading, scroll kept per page and landed on its place (`ScrollMemory`), the loaded menus kept current, and a test copy saying it's one. */
 export function Root() {
   return (
     <>
@@ -64,6 +65,7 @@ export function Root() {
       <ScrollMemory />
       <FreshLinks />
       <Outlet />
+      <TestCopy />
     </>
   );
 }

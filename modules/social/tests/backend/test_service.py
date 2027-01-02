@@ -21,7 +21,7 @@ from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from harness.fake_buffer import FakeBuffer
-from kernel import Database, Problem, privacy, server_copy
+from kernel import Database, Problem, clock, copies, privacy, server_copy
 from kernel.settings import settings
 
 from ..conftest import make_person
@@ -118,6 +118,28 @@ async def test_two_sends_of_one_thing_at_once_share_once(
 
     assert sorted(await asyncio.gather(press(), press())) == [200, 409]
     assert len(fake.made()) == 1
+
+
+async def test_nothing_is_posted_or_taken_back_from_a_test_copy(
+    db: AsyncSession, fake: FakeBuffer
+) -> None:
+    """Decision 0168: the channels are the live site's own."""
+    body = ShareSend(
+        type="blog.post",
+        id=str(uuid.uuid4()),
+        admin_path="/admin/blog/race",
+        channel_ids=["one"],
+        text="Race",
+        when="draft",
+    )
+    with copies.pretend("studio.test", clock.now()):
+        with pytest.raises(Problem) as sent:
+            await service.send(db, body, user=None)
+        with pytest.raises(Problem) as taken:
+            await service.take_back(db, uuid.uuid4())
+    assert (sent.value.status, sent.value.code) == (409, "social.test_copy")
+    assert taken.value.code == "social.test_copy"
+    assert fake.made() == []
 
 
 def test_a_second_share_names_the_day_month_first() -> None:

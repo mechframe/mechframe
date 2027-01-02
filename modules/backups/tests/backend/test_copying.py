@@ -343,3 +343,31 @@ def test_a_copy_that_failed_its_test_holds_no_other_s_place() -> None:
     assert copying.stays([older, bad, good], cfg) == staying  # nor while it's tested again
     newest = _row(10)
     assert copying.stays([older, bad, good, newest], cfg) == {newest.id: ("daily",)}
+
+
+async def test_a_dump_leaves_out_the_rows_it_s_told_to(
+    empty_database_url: str, server_url: str, postgres_tools: None
+) -> None:
+    """For `test-copy` (decision 0168): the table comes, whatever it's called, and not a row."""
+    odd = '"public"."an ""odd"" Name*"'
+    async with testing.connected(empty_database_url) as db:
+        for table in (odd, "public.plain"):
+            await db.execute(text(f"CREATE TABLE {table} (id int)"))
+            await db.execute(text(f"INSERT INTO {table} VALUES (1), (2)"))  # noqa: S608
+    database = Database(empty_database_url, pool_size=1, max_overflow=0)
+    try:
+        async with database.sessions() as read, testing.scratch(empty_database_url) as (to, major):
+            await dump.begin_reading(read)
+            found = await dump.facts(read)
+            left_out = [("public", 'an "odd" Name*')]
+            async with aclosing(
+                dump.dump(empty_database_url, found, leave_out=left_out)
+            ) as content:
+                await dump.load(to, major, content)
+            async with testing.connected(to) as there:
+                assert await dump.counts(there) == {'public.an "odd" Name*': 0, "public.plain": 2}
+    finally:
+        await database.dispose()
+    async with testing.connected(server_url) as server:
+        names = text("SELECT count(*) FROM pg_database WHERE datname LIKE 'mf\\_check\\_%'")
+        assert await server.scalar(names) == 0, "the one in between is gone"

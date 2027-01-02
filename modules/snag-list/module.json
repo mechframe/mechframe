@@ -1,7 +1,7 @@
 {
   "id": "snag-list",
   "name": "Snag list",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "status": "experimental",
   "category": "admin",
   "summary": "Staff press what's wrong on the live page and say why; the spot and the screen are kept as a list to work through.",
@@ -16,7 +16,7 @@
     "You want tasks with dates and people assigned: use a project tool"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.34",
+    "kernel": "^0.1.0-dev.39",
     "modules": {}
   },
   "conflicts": [],

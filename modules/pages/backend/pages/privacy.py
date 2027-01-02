@@ -7,8 +7,16 @@ from __future__ import annotations
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import privacy
+from kernel import made_up, privacy
 from pages.models import Page
+
+#: What a test copy makes of each column (hook 21): a page is the site's own words.
+MADE_UP: made_up.MadeUp = {
+    "pages_page": made_up.kept(
+        "title", "address", "body", "search_title", "search_description", "status"
+    ),
+    "pages_move": made_up.kept("address"),
+}
 
 
 async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privacy.Exported:

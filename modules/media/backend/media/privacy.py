@@ -7,9 +7,18 @@ from __future__ import annotations
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Problem, privacy
+from kernel import Problem, made_up, privacy
 from media import service, videos
 from media.models import MediaImage, MediaVideo
+
+#: What a test copy makes of each column (hook 21): the library is the site's.
+MADE_UP: made_up.MadeUp = {
+    "media_image": made_up.kept("content_type", "sha256", "filename", "alt"),
+    "media_use": made_up.kept("owner", "label", "link"),
+    "media_video": made_up.kept(
+        "key", "content_type", "filename", "title", "captions_key", "youtube_url", "youtube_id"
+    ),
+}
 
 
 def _address(row: MediaImage) -> str | None:

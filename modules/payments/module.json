@@ -1,7 +1,7 @@
 {
   "id": "payments",
   "name": "Payments",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "status": "stable",
   "category": "commerce",
   "summary": "Takes money for any module through Stripe's own hosted Checkout, with signed notices, whole refunds and disputes.",
@@ -16,7 +16,7 @@
     "Nothing is sold: the module adds nothing on its own"
   ],
   "requires": {
-    "kernel": "^0.1",
+    "kernel": "^0.1.0-dev.39",
     "modules": {}
   },
   "conflicts": [],

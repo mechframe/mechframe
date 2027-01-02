@@ -8,7 +8,8 @@
   aside each address whose own token the report returns, tells the kernel which
   email bounced or was marked as spam (hook 14), and moves each report to the
   folder of read ones, one it can't read too. A mailbox that can't be
-  reached ends the run quietly, and the rest go on.
+  reached ends the run quietly, and the rest go on. A test copy of the site
+  leaves the mailbox alone (decision 0168).
 - `campaigns.prune`, daily at 03:40 UTC: unconfirmed sign-ups and a sent email's
   queued rows after 30 days, replay ids after 7.
 """
@@ -23,7 +24,7 @@ from contextlib import AbstractAsyncContextManager
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from campaigns import bounces, sending, service
-from kernel import email, jobs
+from kernel import copies, email, jobs
 
 log = logging.getLogger(__name__)
 
@@ -96,6 +97,8 @@ async def read_mailbox(
 
 @jobs.scheduled("*/15 * * * *", "campaigns.bounces", timeout=600)
 async def read_bounces(ctx: jobs.Context) -> None:
+    if copies.quiet():
+        return  # a test copy: the reports are the live site's to read, and to move
     handled = await read_mailbox(ctx.sessions, bounces.login_from())
     if handled:
         log.info("Bounce reports read.", extra={"count": handled})

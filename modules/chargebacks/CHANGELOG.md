@@ -1,5 +1,10 @@
 # Changelog: chargebacks
 
+## 0.1.2
+
+- Added: what becomes of its people in a test copy of the site (`privacy.py`'s `MADE_UP`, hook 21, decision 0168): the words to a bank and the buyer's address are made up; what was bought stays.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.39` or later, so upgrade the kernel first.
+
 ## 0.1.1
 
 - Fixed: with no chargebacks, the page's note stands in a card, in the kit's dashed box. It stood bare at the left of the page.

@@ -17,7 +17,7 @@ from campaigns.schemas import NewCampaignEmail
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Database, Problem, clock
+from kernel import Database, Problem, clock, copies
 from kernel import email as kernel_email
 from kernel import events as kernel_events
 
@@ -411,6 +411,24 @@ async def test_a_post_is_taken_only_with_email_subscribers_and_a_path_on_the_sit
 
 
 # --- the jobs, as the worker runs them ---------------------------------------------------------
+
+
+async def test_a_test_copy_leaves_the_bounce_mailbox_alone(
+    database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Decision 0168: read there, a report would be moved before the live site saw it."""
+    read = []
+
+    async def read_mailbox(*args: object) -> int:
+        read.append(args)
+        return 0
+
+    monkeypatch.setattr(jobs, "read_mailbox", read_mailbox)
+    with copies.pretend("studio.test", clock.now()):
+        await jobs.read_bounces.run(Ctx(database), {})  # type: ignore[arg-type]
+    assert read == []
+    await jobs.read_bounces.run(Ctx(database), {})  # type: ignore[arg-type]
+    assert len(read) == 1
 
 
 async def test_the_jobs_run_as_the_worker_runs_them(

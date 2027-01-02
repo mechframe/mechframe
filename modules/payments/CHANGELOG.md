@@ -1,5 +1,10 @@
 # Changelog: payments
 
+## 0.1.14
+
+- Added: what becomes of its people in a test copy of the site (`privacy.py`'s `MADE_UP`, hook 21, decision 0168): Stripe's ids are others, and its notices don't come along; amounts and states stay. A test copy takes a Stripe test key only: a live one is refused on Connect Stripe, in the key's own field.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.39` or later, so upgrade the kernel first.
+
 ## 0.1.13
 
 - Added: `payments.public`'s `lost(db, checkout_ids)`, the payments among these the bank gave to the buyer, told from the ones it's still deciding. It's for a seller's words alone: what's closed is still `held`'s to say, and nothing about it changes. One let go, or with another chargeback still open, isn't among them.

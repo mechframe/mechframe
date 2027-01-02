@@ -22,6 +22,7 @@ from harness.stripe_fake import (
     TEST_KEY,
     WEBHOOK_SECRET,
 )
+from kernel import clock, copies
 
 from .conftest import CHECK, CHECKOUTS, MONEY, PAGE, SITE, STRIPE, WEBHOOK, Browser, unique
 
@@ -82,6 +83,18 @@ async def test_the_keys_need_a_recent_sign_in(browser: Browser) -> None:
     assert stale.json()["code"] == "auth.step_up_required"
     assert (await browser.http.delete(STRIPE)).json()["code"] == "auth.step_up_required"
     assert (await browser.page())["connected"] is False
+
+
+async def test_a_test_copy_of_the_site_takes_a_test_key_alone(browser: Browser) -> None:
+    """Decision 0168: nobody's card is charged from a copy."""
+    await browser.as_new("owner")
+    assert (await browser.http.delete(STRIPE)).status_code == 204
+    with copies.pretend("studio.test", clock.now()):
+        refused = await browser.connect(LIVE_KEY)
+        assert refused.status_code == 422, refused.text
+        assert "test copy" in refused.json()["errors"]["secret_key"][0]
+        assert (await browser.page())["connected"] is False
+        assert (await browser.connect()).status_code == 200
 
 
 async def test_a_key_stripe_refuses_is_not_kept(browser: Browser) -> None:

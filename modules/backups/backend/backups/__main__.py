@@ -15,37 +15,12 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import importlib
 import sys
 from collections.abc import Callable, Sequence
 from datetime import UTC
 
 from backups import files, manifest, restore, seal, store
 from kernel import storage
-
-
-def this_site() -> restore.Site:
-    """The site this runs in, by its template's own names (`app/`)."""
-    app = importlib.import_module("app")
-    module_ids = importlib.import_module("app.modules").MODULE_IDS
-    options = importlib.import_module("app.site.options").OPTIONS
-    pages = importlib.import_module("app.site.pages").SITE_PAGES
-    migrations = importlib.import_module("app.migrations")
-    from alembic.script import ScriptDirectory
-
-    from kernel.app import assemble
-
-    return restore.Site(
-        assemble=lambda: assemble(
-            modules=app.installed(module_ids), role="worker", site=pages, options=options
-        ),
-        # The site ran them all before, the destructive ones confirmed at the time.
-        upgrade=lambda url: migrations.upgrade(url, confirm_destructive=True),
-        revisions=lambda: {
-            script.revision
-            for script in ScriptDirectory.from_config(migrations.config()).walk_revisions()
-        },
-    )
 
 
 def _size(count: int) -> str:
@@ -122,7 +97,7 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: Sequence[str], *, site: Callable[[], restore.Site] = this_site) -> int:
+def main(argv: Sequence[str], *, site: Callable[[], restore.Site] = restore.this_site) -> int:
     asked = _parser().parse_args(argv)
     if asked.command == "key":
         print(seal.new_key())

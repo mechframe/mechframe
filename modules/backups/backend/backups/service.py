@@ -20,6 +20,7 @@ from backups import copying, store
 from backups.models import DOUBTED, MAX_REASON, CopiedFile, Copy, Health
 from backups.schemas import Settings
 from kernel import Problem, attention, audit, clock, jobs, notifications
+from kernel import copies as test_copy
 from kernel import settings as kernel_settings
 from kernel.config import get_config
 from kernel.db import for_saving
@@ -58,7 +59,10 @@ async def settings(db: AsyncSession) -> Settings:
 
 
 def set_up() -> store.Place | None:
-    """The second store, or None while it isn't set up."""
+    """The second store, or None while it isn't set up. Never on a test copy of the
+    site, whatever its variables say: the store has the live site's copies."""
+    if test_copy.quiet():
+        return None
     try:
         return store.place()
     except store.NotSetUp:
@@ -307,6 +311,7 @@ async def status(db: AsyncSession) -> dict[str, Any]:
         "next_at": _when(_next(clock.now())),
         "missing": list(store.missing(os.environ)),
         "problems": list(store.problems(os.environ, get_config())),
+        "test_copy": test_copy.known() is not None,
         "same_address": place is not None and store.same_address(place, get_config()),
     }
 

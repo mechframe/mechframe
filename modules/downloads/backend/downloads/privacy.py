@@ -9,7 +9,21 @@ from __future__ import annotations
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from downloads import service
-from kernel import privacy
+from kernel import made_up, privacy
+
+#: What a test copy makes of each column (hook 21): a grant's key is a link on the live site.
+MADE_UP: made_up.MadeUp = {
+    "downloads_file": made_up.kept("key", "title", "filename", "content_type"),
+    "downloads_grant": {
+        "email": made_up.EMAIL,
+        "name": made_up.name_by("user_id", "email"),
+        "key_hash": made_up.CODE,
+        **made_up.kept("source"),
+    },
+    "downloads_forgotten": {"digest": made_up.CODE},
+    "downloads_hold": made_up.kept("source"),
+    "downloads_refund": made_up.kept("source"),
+}
 
 
 async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privacy.Exported:

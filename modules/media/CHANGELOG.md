@@ -1,5 +1,10 @@
 # Changelog: media
 
+## 0.2.26
+
+- Added: what becomes of its people in a test copy of the site (`privacy.py`'s `MADE_UP`, hook 21, decision 0168): the library stays.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.39` or later, so upgrade the kernel first.
+
 ## 0.2.25
 
 - Fixed: a WebP is taken with Pillow 13.1.0, which MechFrame's pins now name. That release reads an opened WebP's own notes again as it's saved, and this module had just emptied them, so every WebP upload would have failed. The stored file is the same as before.

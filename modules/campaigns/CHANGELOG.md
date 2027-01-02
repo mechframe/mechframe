@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.14
+
+- Added: what becomes of its people in a test copy of the site (`privacy.py`'s `MADE_UP`, hook 21, decision 0168): subscribers get made-up names and addresses, and the links in their emails don't come along. A test copy leaves the bounce mailbox alone: read there, a report would be moved before the live site saw it.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.39` or later, so upgrade the kernel first.
+
 ## 0.1.13
 
 - Added: the newsletter's sign-up can be tried with nothing kept (`rehearsals.py`, hook 18, decision 0165), so `site-watch` on another site can say when it stops working. No subscriber is kept and no email goes.

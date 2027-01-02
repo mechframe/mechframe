@@ -140,9 +140,13 @@ def _address() -> str:
     return f"reader.{uuid.uuid4().hex[:10]}@site.test"
 
 
+#: An order's number no time and no id can hold: 1001 turned up in a time's 510019 microseconds.
+ORDER = "KZWQ"
+
+
 async def _receipt(app: FastAPI, to: str) -> None:
     async with app.state.database.sessions() as db:
-        await email.queue(db, "shop.receipt", to, {"number": "1001", "link": "https://x.test/k"})
+        await email.queue(db, "shop.receipt", to, {"number": ORDER, "link": "https://x.test/k"})
         await db.commit()
 
 
@@ -186,7 +190,7 @@ async def test_it_hears_no_subject_and_no_word(build: Build) -> None:
     await _receipt(app, _address())
     await app.state.worker.run_due()
     said = repr((hears.asked, hears.over))
-    assert "1001" not in said
+    assert ORDER not in said
     assert "x.test/k" not in said
 
 

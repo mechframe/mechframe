@@ -59,7 +59,18 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from kernel import Problem, attention, audit, clock, crypto, email, entitlements, events, setup
+from kernel import (
+    Problem,
+    attention,
+    audit,
+    clock,
+    copies,
+    crypto,
+    email,
+    entitlements,
+    events,
+    setup,
+)
 from kernel import settings as module_settings
 from payments import stripe_api
 from payments.events import CheckoutCompleted, CheckoutExpired, RefundIssued
@@ -122,6 +133,10 @@ CURRENCY_LOCK = {"class": 84712086, "id": 1}
 SETTINGS_LOCK = {"class": 84712086, "id": 2}
 
 NOT_CONNECTED = "The Marketplace can't take payments yet: Stripe isn't connected."
+#: On a test copy of the site (decision 0168): a real card is charged on the live one alone.
+NO_LIVE_KEY = (
+    "This is a test copy of the site, so it takes a test key only: one starts rk_test_ or sk_test_."
+)
 CLOSED = "The Marketplace is opening soon: it isn't taking orders yet."
 UNREADABLE = (
     "The kept Stripe key can't be read: the site's encryption keys changed. Connect Stripe again."
@@ -895,6 +910,8 @@ async def connect(db: AsyncSession, *, secret_key: str, webhook_secret: str, by:
     errors: dict[str, list[str]] = {}
     if (problem := key_problem(secret_key.strip())) is not None:
         errors["secret_key"] = [problem]
+    elif copies.quiet() and mode_of(secret_key.strip()) == "live":
+        errors["secret_key"] = [NO_LIVE_KEY]
     if (problem := signing_problem(webhook_secret.strip())) is not None:
         errors["webhook_secret"] = [problem]
     if errors:

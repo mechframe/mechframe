@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MechFrame kernel",
-    "version": "0.1.0-dev.38"
+    "version": "0.1.0-dev.39"
   },
   "paths": {
     "/api/kernel/health": {
@@ -11273,6 +11273,16 @@
           },
           "consent": {
             "$ref": "#/components/schemas/SiteConsent"
+          },
+          "test_copy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteTestCopy"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -11284,10 +11294,11 @@
           "logo",
           "card_image",
           "same_as",
-          "consent"
+          "consent",
+          "test_copy"
         ],
         "title": "Site",
-        "description": "The site's identity as the web app reads it (`useSite`), and what it\nasks consent for (`useConsent`)."
+        "description": "The site's identity as the web app reads it (`useSite`), what it asks\nconsent for (`useConsent`), and the live site it's a test copy of, if it is one."
       },
       "SiteConsent": {
         "properties": {
@@ -11320,6 +11331,27 @@
         ],
         "title": "SiteConsent",
         "description": "What the web app asks consent for (kernel.consent, hook 6): CONSENT_MODE,\nand the categories the modules on name in their CSP entries, other than\n`necessary`, in the order `analytics`, `marketing`, `media`."
+      },
+      "SiteTestCopy": {
+        "properties": {
+          "of": {
+            "type": "string",
+            "title": "Of"
+          },
+          "made_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Made At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "of",
+          "made_at"
+        ],
+        "title": "SiteTestCopy",
+        "description": "What a test copy is a copy of (`kernel.copies`): the live site's host, and when."
       },
       "StepUp": {
         "properties": {

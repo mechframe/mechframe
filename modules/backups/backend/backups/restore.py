@@ -21,6 +21,7 @@ erased again takes its files with it.
 from __future__ import annotations
 
 import asyncio
+import importlib
 from collections.abc import Callable, Iterable
 from contextlib import aclosing
 from dataclasses import dataclass
@@ -53,6 +54,30 @@ class Site:
     revisions: Callable[[], Iterable[str]]
 
 
+def this_site() -> Site:
+    """The site this runs in, by its template's own names (`app/`)."""
+    app = importlib.import_module("app")
+    module_ids = importlib.import_module("app.modules").MODULE_IDS
+    options = importlib.import_module("app.site.options").OPTIONS
+    pages = importlib.import_module("app.site.pages").SITE_PAGES
+    migrations = importlib.import_module("app.migrations")
+    from alembic.script import ScriptDirectory
+
+    from kernel.app import assemble
+
+    return Site(
+        assemble=lambda: assemble(
+            modules=app.installed(module_ids), role="worker", site=pages, options=options
+        ),
+        # The site ran them all before, the destructive ones confirmed at the time.
+        upgrade=lambda url: migrations.upgrade(url, confirm_destructive=True),
+        revisions=lambda: {
+            script.revision
+            for script in ScriptDirectory.from_config(migrations.config()).walk_revisions()
+        },
+    )
+
+
 #: Anything of a person's or a program's in a database: tables, views, sequences,
 #: but for what an extension brought.
 _ANYTHING = """
@@ -73,23 +98,24 @@ SELECT format('%I', nspname), nspname = 'public' FROM pg_catalog.pg_namespace
 """
 
 
-async def _look(db: AsyncConnection, made: manifest.Manifest) -> int:
-    """The server's major version, once the database is one to restore into."""
+async def ready(db: AsyncConnection, postgres: int) -> int:
+    """The server's major version, once the database is one a copy made by Postgres
+    `postgres` can go into: empty, and no older. `Refused` if it isn't."""
     if await db.scalar(text(_ANYTHING)):
         raise Refused(
             "That database already has something in it. A copy only goes into an empty one: "
             "make a new database and give its address."
         )
     major = await dump.major_version(db)
-    if major < made.postgres:
+    if major < postgres:
         raise Refused(
-            f"The copy was made by Postgres {made.postgres} and that database is Postgres "
-            f"{major}: use one of version {made.postgres} or later."
+            f"The copy was made by Postgres {postgres} and that database is Postgres "
+            f"{major}: use one of version {postgres} or later."
         )
     return major
 
 
-async def _empty(url: str) -> None:
+async def empty(url: str) -> None:
     """The database as it was: with nothing in it."""
     async with connected(url) as db:
         for name, public in (await db.execute(text(_SCHEMAS))).all():
@@ -113,7 +139,7 @@ async def into(site: Site, store: Store, name: str, url: str) -> list[str]:
                 f"{', '.join(unknown)}, which isn't here. Deploy that code first."
             )
         async with connected(url) as db:
-            major = await _look(db, made)
+            major = await ready(db, made.postgres)
         async with aclosing(manifest.content(store, made)) as content:
             await dump.load(url, major, content)
     except (seal.SealError, manifest.ManifestRefused, StoreFailed, dump.DumpFailed) as error:
@@ -126,7 +152,7 @@ async def into(site: Site, store: Store, name: str, url: str) -> list[str]:
         await asyncio.to_thread(site.upgrade, url)
         return await _settle(store, made, url)
     except BaseException as error:
-        await asyncio.shield(_empty(url))
+        await asyncio.shield(empty(url))
         if isinstance(error, StoreFailed | seal.SealError):
             why = str(error)
         elif isinstance(error, recovery.SettleFailed):

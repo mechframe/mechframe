@@ -519,6 +519,8 @@ _SEED = [
     "'down', now())",
     "INSERT INTO error_desk_error (id, mark, saw, name, message, build, first_at, last_at) VALUES "
     "(gen_random_uuid(), 'a mark', 'nothing', 'TypeError', 'It broke.', 'index.js', now(), now())",
+    "INSERT INTO kernel_copy_mark (id, of, made_at, buckets) "
+    "VALUES (gen_random_uuid(), 'site.test', now(), ARRAY['0f'])",
 ]
 
 

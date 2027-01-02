@@ -10,8 +10,33 @@ import sqlalchemy as sa
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import privacy
+from kernel import made_up, privacy
 from social.models import Share
+
+#: What a test copy makes of each column (hook 21): a post is the site's, and the name of
+#: who sent it is their address where they gave none.
+MADE_UP: made_up.MadeUp = {
+    "social_channel": made_up.kept(
+        "id", "name", "service", "descriptor", "avatar", "organization_id"
+    ),
+    "social_share": {
+        "sent_by_name": made_up.name_by("sent_by_id"),
+        **made_up.kept(
+            "content_type",
+            "admin_path",
+            "channel_id",
+            "channel_name",
+            "service",
+            "text",
+            "link",
+            "mode",
+            "state",
+            "buffer_post_id",
+            "error",
+            "external_link",
+        ),
+    },
+}
 
 
 def _theirs(subject: privacy.Subject) -> sa.ColumnElement[bool]:

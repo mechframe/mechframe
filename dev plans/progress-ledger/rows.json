@@ -988,11 +988,11 @@
    "gate": "",
    "step_order": 6,
    "step": "test-copy",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "done",
+   "status_label": "Done",
+   "prs": "#390",
+   "decisions": "0168",
+   "note": "Rated by the owner, 2026-12-30, and picked with the roadmap's next modules, 2027-01-02 (dev plans/contracts/test-copy.md): a private copy of a live site to try an update on, its content real, its people made up before anything leaves the live server, and its mail and payments off. With it, hook 21, and every module that keeps something about people says what becomes of it. A command, never a button. On no site yet"
   },
   {
    "milestone": "After v1.0",

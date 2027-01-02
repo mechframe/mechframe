@@ -8,9 +8,17 @@ from __future__ import annotations
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import privacy
+from kernel import made_up, privacy
 from roster import service
 from roster.models import Profile, Work
+
+#: What a test copy makes of each column (hook 21): a member's page is public, and the
+#: site's own words. The account it's linked to is made up, as everyone's is.
+MADE_UP: made_up.MadeUp = {
+    "roster_profile": made_up.kept("name", "slug", "line", "bio", "badge", "links"),
+    "roster_slug_move": made_up.kept("slug"),
+    "roster_work": made_up.kept("ref_type"),
+}
 
 
 async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privacy.Exported:

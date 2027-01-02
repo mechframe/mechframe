@@ -15,7 +15,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backups import service, store
 from backups.models import Copy, Erased
-from kernel import clock, jobs, privacy
+from kernel import clock, jobs, made_up, privacy
+
+#: What a test copy makes of each table (hook 21): the live site's copies aren't its own.
+MADE_UP: made_up.MadeUp = {
+    "backups_copy": made_up.EMPTIED,
+    "backups_file": made_up.EMPTIED,
+    "backups_erased": made_up.EMPTIED,
+    "backups_health": made_up.EMPTIED,
+}
 
 
 async def delete_user_data(db: AsyncSession, subject: privacy.Subject) -> None:

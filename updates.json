@@ -769,7 +769,41 @@
       "module": "snag-list",
       "version": "0.1.1",
       "touches": ["design"],
-      "says": "Only staff see these. On a computer, the bar you point with is a little wider, and says all of its second line. On the Snag list page, an address isn't broken in the middle of a word, and on a site with one theme the rows no longer name it."
+      "says": "Only staff see these. On a computer, the bar you point with is a little wider, and says all of its hint about links and buttons. On the Snag list page, a long address goes on at its next part where it can, rather than in the middle of a word, and on a site with one theme the rows no longer name it."
+    },
+    {
+      "id": "2027-01-02-kernel-test-copy",
+      "module": "kernel",
+      "touches": [],
+      "says": "The new Test copy module makes a private copy of the site to try an update on, its people made up. The kernel keeps such a copy from sending mail or changing this site's files, and a label at the foot of its pages says what it is. Nothing looks different here."
+    },
+    {
+      "id": "2027-01-02-payments-test-copy",
+      "module": "payments",
+      "version": "0.1.14",
+      "touches": [],
+      "says": "A test copy of the site takes a Stripe test key and never a live one. Nothing changes here."
+    },
+    {
+      "id": "2027-01-02-shop-test-copy",
+      "module": "shop",
+      "version": "0.1.21",
+      "touches": [],
+      "says": "In a test copy of the site, the people behind its orders are made up. Nothing changes here."
+    },
+    {
+      "id": "2027-01-02-licensing-test-copy",
+      "module": "licensing",
+      "version": "0.1.9",
+      "touches": [],
+      "says": "In a test copy of the site, the people behind its licenses are made up. Nothing changes here."
+    },
+    {
+      "id": "2027-01-02-chargebacks-test-copy",
+      "module": "chargebacks",
+      "version": "0.1.2",
+      "touches": [],
+      "says": "In a test copy of the site, the people behind its chargebacks are made up. Nothing changes here."
     }
   ]
 }

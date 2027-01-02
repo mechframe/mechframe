@@ -8,7 +8,16 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from blog.models import Post
-from kernel import privacy
+from kernel import made_up, privacy
+
+#: What a test copy makes of each column (hook 21): a post is the site's own words.
+MADE_UP: made_up.MadeUp = {
+    "blog_post": made_up.kept(
+        "title", "slug", "summary", "body", "search_title", "search_description", "status"
+    ),
+    "blog_post_related": {},
+    "blog_slug_move": made_up.kept("slug"),
+}
 
 
 async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privacy.Exported:

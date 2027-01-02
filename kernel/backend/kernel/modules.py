@@ -218,6 +218,9 @@ class InstalledModule:
     #: Hears of each error a visitor's browser hit (kernel.page_errors, decision 0166,
     #: hook 20): its `page_errors.py`'s `HEAR`, `async (db, error) -> None`, or None.
     hear_page_error: Hearer | None = None
+    #: What becomes of each column in a test copy (kernel.made_up, decision 0168, hook 21):
+    #: its `privacy.py`'s `MADE_UP`, `{table: {column: stand-in}}`, or None.
+    made_up: Any = None
 
     @property
     def id(self) -> str:
@@ -322,7 +325,8 @@ def load_module(manifest: Path) -> InstalledModule:
     - `<id_>/__init__.py`'s `BOT_PROVIDER`, a bot check for public forms
       (kernel.bot);
     - `<id_>/privacy.py`'s `export_user_data` and `delete_user_data`, what
-      it holds about a person (kernel.privacy);
+      it holds about a person (kernel.privacy), and `MADE_UP`, what becomes of
+      each column in a test copy (kernel.made_up);
     - `<id_>/recovery.py`'s `settle`, what it makes safe after a restore
       (kernel.recovery);
     - `<id_>/dashboard.py`'s `ATTENTION` and `SETUP`, its "Needs you" items
@@ -382,6 +386,7 @@ def load_module(manifest: Path) -> InstalledModule:
         proof=_attribute(f"{package}.proof", "PROOF"),
         rehearsals=tuple(_attribute(f"{package}.rehearsals", "REHEARSALS") or ()),
         hear_page_error=_attribute(f"{package}.page_errors", "HEAR"),
+        made_up=_attribute(f"{package}.privacy", "MADE_UP"),
     )
 
 

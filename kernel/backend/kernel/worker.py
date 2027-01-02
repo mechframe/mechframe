@@ -51,7 +51,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import and_, exists, func, or_, select, update
 
-from kernel import clock, crypto
+from kernel import clock, copies, crypto
 from kernel.jobs import (
     LEASE,
     LONGEST_RETRY_AFTER,
@@ -235,6 +235,7 @@ class Worker:
         except Exception as error:  # it can't be read, so nobody can run it again
             await self._finish(claimed, "dead", wipe=True, last_error=type(error).__name__)
             return
+        await copies.refresh(self.database.sessions)
         context = Context(claimed.id, claimed.name, claimed.tries, self.database, self.mailer)
         self._running[claimed.id] = claimed.tries
         #: How it ended, once that's written as this worker's own.
@@ -600,6 +601,7 @@ def create_worker(
         server_copy.serve(built.public, built.registry.on, Path(web_dist) if web_dist else None)
     database = database or built.database()
     email.use_sessions(database.sessions)
+    copies.use_sessions(database.sessions)
     return Worker(
         built.jobs,
         registry=built.registry,

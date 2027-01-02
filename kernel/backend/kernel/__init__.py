@@ -31,7 +31,8 @@ buyer's bank asks. Hook 17 (decision 0154): `server_copy.Finder`, where an
 address the site doesn't have went. Hook 19 (decision 0161): `server_copy.Files`,
 a file a module makes, such as a feed. Hook 18 (decision 0165): `rehearsal`, what a
 visitor does on the site, tried for real with nothing kept. Hook 20 (decision 0166):
-`page_errors`, what broke on a page in a visitor's browser.
+`page_errors`, what broke on a page in a visitor's browser. Hook 21 (decision 0168):
+`made_up`, what becomes of each column in a test copy, and `copies`, whether this is one.
 """
 
 from kernel import (
@@ -40,12 +41,14 @@ from kernel import (
     audit,
     bot,
     consent,
+    copies,
     crypto,
     email,
     entitlements,
     events,
     jobs,
     lifecycle,
+    made_up,
     moderation,
     notifications,
     outside,
@@ -107,6 +110,7 @@ __all__ = [
     "bot",
     "client_address",
     "consent",
+    "copies",
     "create_app",
     "crypto",
     "current_user",
@@ -119,6 +123,7 @@ __all__ = [
     "jobs",
     "lifecycle",
     "load_module",
+    "made_up",
     "moderation",
     "notifications",
     "one_row_only",

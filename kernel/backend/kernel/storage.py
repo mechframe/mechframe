@@ -28,6 +28,9 @@ on a live site, set up the way R2 needs (path-style addressing, SigV4, region
   attachment, and every signed link signs `attachment` in, so a page uploaded
   as a file never renders on the store's address. `<img>`, `<audio>` and
   `<video>` still play an attachment.
+- **A test copy only reads** the live site's buckets (`kernel.copies`, decision
+  0168): a delete there does nothing, and anything that would store is
+  `CopyOnlyReads`.
 - **Keys** follow `check_key`; a module's keys start with its id. A bad key, a
   bad content type or a file that can't seek is the caller's bug: ValueError,
   raised before anything else.
@@ -59,7 +62,9 @@ from boto3.exceptions import Boto3Error
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
+from kernel import copies
 from kernel.config import get_config, storage_missing
+from kernel.errors import Problem
 
 MAX_KEY = 512
 #: The longest key a store holds, in bytes, whoever made it.
@@ -106,6 +111,20 @@ class StorageNotConfigured(RuntimeError):
 class StorageError(RuntimeError):
     """The store refused or couldn't be reached. Says which, with the store's
     error code, and nothing of the key or the credentials."""
+
+
+class CopyOnlyReads(Problem, StorageError):
+    """A test copy was asked to write to the live site's bucket (decision 0168). A
+    `Problem`, so a route that says nothing of it still answers in words."""
+
+    def __init__(self) -> None:
+        Problem.__init__(
+            self,
+            "kernel.copy_only_reads",
+            409,
+            "This is a test copy: it shows the live site's files, and can't add to them or "
+            "change them. Give it buckets of its own to try an upload.",
+        )
 
 
 class FileTooLarge(ValueError):
@@ -305,6 +324,22 @@ def _configured(public: bool) -> tuple[Any, str, int]:
     return client, bucket, config.storage_max_bytes
 
 
+def _writing(public: bool) -> tuple[Any, str, int]:
+    """`_configured`, for a call that stores something. `CopyOnlyReads` on a test
+    copy whose bucket is the live site's."""
+    found = _configured(public)
+    if _live_sites(found[1]):
+        raise CopyOnlyReads
+    return found
+
+
+def _live_sites(bucket: str) -> bool:
+    """Whether `bucket` is another site's, which this one is a test copy of."""
+    if copies.quiet() and copies.known() is None:
+        raise StorageError("The database hasn't said whether this is a test copy: nothing changed.")
+    return copies.holds(get_config().storage_endpoint_url, bucket)
+
+
 def _code(error: ClientError) -> str:
     return str(error.response.get("Error", {}).get("Code") or "unknown")
 
@@ -344,7 +379,7 @@ async def put(
         raise ValueError(
             f"The bytes aren't {content_type}: a file stored inline must be what it says."
         )
-    client, bucket, max_bytes = _configured(public)
+    client, bucket, max_bytes = _writing(public)
     if size > max_bytes:
         raise FileTooLarge(f"The file is {size} bytes; STORAGE_MAX_BYTES allows {max_bytes}.")
     extra = {"ContentType": content_type, "ContentDisposition": "inline" if inline else disposition}
@@ -403,9 +438,12 @@ async def download(key: str, into: BinaryIO, *, public: bool = False) -> bool:
 
 
 async def delete(key: str, *, public: bool = False) -> None:
-    """Removes the file at `key`. No error if it's already gone."""
+    """Removes the file at `key`. No error if it's already gone. On a test copy the
+    live site's file stays, and the copy has let go of it all the same."""
     check_key(key)
     client, bucket, _ = _configured(public)
+    if _live_sites(bucket):
+        return
     await _call("delete a file", client.delete_object, Bucket=bucket, Key=key)
 
 
@@ -450,7 +488,7 @@ async def signed_put(
     if not 1 <= expires_in <= MAX_UPLOAD_LINK_SECONDS:
         raise ValueError(f"A signed upload's expires_in is 1 to {MAX_UPLOAD_LINK_SECONDS} seconds.")
     disposition = _attachment(filename)
-    client, bucket, max_bytes = _configured(public)
+    client, bucket, max_bytes = _writing(public)
     if size > max_bytes:
         raise FileTooLarge(f"The file is {size} bytes; STORAGE_MAX_BYTES allows {max_bytes}.")
     url = client.generate_presigned_url(
@@ -476,7 +514,7 @@ async def begin_parts(
     check_key(key)
     _check_type(content_type)
     disposition = _attachment(filename)
-    client, bucket, _ = _configured(public)
+    client, bucket, _ = _writing(public)
     answer = await _call(
         "begin a file in parts",
         client.create_multipart_upload,
@@ -508,7 +546,7 @@ async def signed_part(
         raise ValueError("A part's size is at least 1 byte.")
     if not 1 <= expires_in <= MAX_UPLOAD_LINK_SECONDS:
         raise ValueError(f"A signed part's expires_in is 1 to {MAX_UPLOAD_LINK_SECONDS} seconds.")
-    client, bucket, _ = _configured(public)
+    client, bucket, _ = _writing(public)
     url = client.generate_presigned_url(
         "upload_part",
         Params={
@@ -566,7 +604,7 @@ async def join_parts(
     """The parts made one file at `key`, on the store's side, all at once: a
     reader sees the whole file or nothing."""
     check_key(key)
-    client, bucket, _ = _configured(public)
+    client, bucket, _ = _writing(public)
     await _call(
         "join a file's parts",
         client.complete_multipart_upload,
@@ -581,9 +619,11 @@ async def join_parts(
 
 async def drop_parts(key: str, parts_id: str, *, public: bool = False) -> None:
     """The parts gone, and the file never made. No error when there are none,
-    and a file already joined stays."""
+    and a file already joined stays. On a test copy, nothing of the live site's."""
     check_key(key)
     client, bucket, _ = _configured(public)
+    if _live_sites(bucket):
+        return
 
     def drop() -> None:
         try:
@@ -601,7 +641,7 @@ async def copy(source: str, key: str, *, public: bool = False) -> None:
     app. A copy is what `source` held when it was made."""
     check_key(source)
     check_key(key)
-    client, bucket, _ = _configured(public)
+    client, bucket, _ = _writing(public)
     await _call(
         "copy a file",
         client.copy_object,
@@ -748,7 +788,7 @@ async def put_back(file: StoredFile, data: BinaryIO, *, public: bool = False) ->
     body, _, head = _source(data)
     test = INLINE_IMAGES.get(file.content_type)
     inline = file.inline and test is not None and test(head)
-    client, bucket, _ = _configured(public)
+    client, bucket, _ = _writing(public)
     extra = {
         "ContentType": file.content_type,
         "ContentDisposition": "inline" if inline else _attachment(file.filename),

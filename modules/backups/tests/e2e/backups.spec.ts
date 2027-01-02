@@ -41,7 +41,8 @@ const WORKING: Status = {
   next_at: "2029-12-30T08:15:00+00:00",
   missing: [],
   problems: [],
-  same_address: false,
+  test_copy: false,
+    same_address: false,
 };
 const none = { tested_at: null, test_state: null } as const;
 const failed: Copy = { ...COPY, ...none, state: "failed", bytes: null, files_at: null, kept: [] };
