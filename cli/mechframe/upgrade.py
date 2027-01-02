@@ -165,6 +165,8 @@ class Outcome:
     modules: list[Moved] = field(default_factory=list)
     #: the site's modules `--from` doesn't have, which `all` leaves as they are
     absent: list[str] = field(default_factory=list)
+    #: the site's modules not taken, whose libraries' new pins are
+    left: list[str] = field(default_factory=list)
     verdicts: list[Verdict] = field(default_factory=list)
     dry_run: bool = False
     wrote: bool = False
@@ -964,6 +966,11 @@ def _run(
         what=what,
         modules=moved,
         absent=absent,
+        left=(
+            sorted(set(installed) - set(ids))
+            if any(each.path in new.REQUIREMENTS and each.kind in TAKEN for each in verdicts)
+            else []
+        ),
         verdicts=verdicts,
         dry_run=dry_run,
         unread=unread,
@@ -1123,6 +1130,13 @@ def lines(outcome: Outcome) -> list[str]:
             f"Left as they are, since {outcome.ref} has no such module: "
             + ", ".join(outcome.absent)
         )
+    if outcome.left and not outcome.conflicts:
+        found.append(
+            "The Python pins are new, and these modules are left as they are: "
+            + ", ".join(outcome.left)
+            + ". A library's new version can break a module's old copy: take them too, with "
+            "`mechframe upgrade all`, before this goes live."
+        )
     if outcome.unread:
         found.append(
             "Not compared, since .env.example has no SITE_NAME to write in: "
@@ -1198,6 +1212,7 @@ def as_json(outcome: Outcome) -> dict[str, Any]:
         ],
         "migrations": [each.as_json() for each in outcome.migrations],
         "updates": [each.as_json() for each in outcome.updates],
+        "left": outcome.left,
         "held": [each.as_json() for each in outcome.held],
         "next": next_commands(outcome),
     }

@@ -269,6 +269,32 @@ def test_a_module_and_the_kernel_build_it_needs_land_together(
     clean(site, repo)
 
 
+@pytest.mark.parametrize("extra", [(), ("--dry-run",)])
+def test_new_pins_without_every_module_name_the_modules_left_behind(
+    repo: Path,
+    site: Path,
+    upgrade: Upgrade,
+    capsys: pytest.CaptureFixture[str],
+    extra: tuple[str, ...],
+) -> None:
+    """Pillow 13.1.0 broke media's old copy (#387): the pins come with the kernel, so the kernel
+    alone would have left a site unable to take a WebP, and said nothing."""
+    write(repo / KERNEL_FILE, "SESSIONS = 2\n")
+    commit(repo, "the kernel alone")
+    assert upgrade("kernel", *extra) == 0
+    assert "left as they are" not in capsys.readouterr().out
+    write(repo / "requirements.txt", "# requirements.txt, pinned again\n")
+    commit(repo, "the pins")
+    assert upgrade("kernel", "fixture-pins", "--json", "--dry-run") == 0
+    assert json.loads(capsys.readouterr().out)["left"] == ["fixture-notes"]
+    assert upgrade("kernel", *extra) == 0
+    out = capsys.readouterr().out
+    assert "left as they are: fixture-notes, fixture-pins." in out
+    assert "mechframe upgrade all" in out
+    assert upgrade("all", *extra) == 0
+    assert "left as they are" not in capsys.readouterr().out
+
+
 def test_one_conflict_anywhere_stops_all_of_it(repo: Path, site: Path, upgrade: Upgrade) -> None:
     write(site / SITE_ROUTER, "router = 'ours'\n")
     write(repo / ROUTER, "router = 2\n")
