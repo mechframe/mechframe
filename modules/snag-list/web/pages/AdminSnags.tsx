@@ -36,7 +36,7 @@ function openAsWide(one: SnagView): void {
   window.open(seenAt(one), "_blank", `popup,noopener,width=${String(one.width)},height=${String(Math.min(one.height, window.screen.availHeight || one.height))}`);
 }
 
-/** An address too long for its column goes on at its next part, not in the middle of a word. */
+/** An address too long for its column goes on at its next part. A part too long for it still breaks. */
 function Address({ path }: { path: string }) {
   const [first = "", ...parts] = path.split("/").slice(1);
   return (
